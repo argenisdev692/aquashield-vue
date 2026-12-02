@@ -1,5 +1,5 @@
 ---
-description: Audits a module or the whole app against the architecture, security, audit-trail and test rules. Produces a PASS/FAIL/WARN checklist with file:line, fixes what is safely fixable, then re-verifies. The rules live in the skills — this command is only the report format and the loop.
+description: Audits a module or the whole app against the architecture, security, audit-trail and test rules. Produces a PASS/FAIL/WARN checklist with file:line and a prioritized plan. Read-only; it does not modify files unless the user explicitly authorizes fixes afterwards. The rules live in the skills.
 ---
 
 # MANDATORY CODEBASE MEMORY WORKFLOW
@@ -70,23 +70,11 @@ Before creating or changing anything:
 
 Respect existing project rules and architecture decisions.
 
-## 5. Implementation Workflow
+## 5. Read-only mode
 
-When implementation is explicitly requested:
+This command audits. Do not edit, create or delete files, install dependencies, change schema, or run codegen or `npm run module:done` (both rewrite files). Read-only checks are allowed: `composer analyse`, `composer pint:test`, `composer audit`, `php artisan test`.
 
-1. Understand the complete dependency graph.
-2. Identify affected modules and potential regressions.
-3. Inspect relevant implementations and tests.
-4. Implement the smallest complete solution.
-5. Add or update unit, feature, and integration tests as appropriate.
-6. Run targeted tests and relevant quality checks.
-7. Review the final diff.
-8. Re-index affected files when necessary.
-9. Validate graph coverage and changed-file relationships.
-
-Do not assume Git-based change detection includes uncommitted changes.
-
-Use `detect_changes` when available, but manually inspect uncommitted diffs and changed files as needed.
+Use `detect_changes` when available, but manually inspect uncommitted diffs as needed.
 
 ## 6. Token & Context Optimization
 
@@ -130,15 +118,14 @@ At the end of every task, report:
 - Files read directly and why.
 - Grep/search fallbacks and why they were necessary.
 - Tests and quality checks executed.
-- Files changed, if implementation was requested.
-- Re-indexing and graph coverage validation.
+- Graph coverage validation.
 - Remaining limitations or unverified relationships.
 
 **STRICT RULE: Never sacrifice correctness, security, or testing for token savings.**
 
 # BACKEND AUDIT
 
-## . Read the rules first — the checklist is generated from them, not remembered
+## Rules first: read them — the checklist is generated from them, not remembered
 
 | Scope                        | Read                                                                    |
 | ---------------------------- | ----------------------------------------------------------------------- |
@@ -149,48 +136,22 @@ At the end of every task, report:
 Do not paste a checklist from memory. If a rule exists in a skill, it is a checklist item; if it does
 not, it is not — unless you are proposing a new rule, in which case mark it `PROPOSED` separately.
 
-## 2. Establish the truth of the repo first
+## Establish the truth of the repo
 
 ```bash
 composer show laravel/framework spatie/laravel-data   # installed, not declared
+ls src/Modules                                        # the module list, from disk
 ```
 
-`src/Modules/` holds `ActivityLog`, `Backups`, `CompanyData`, `Users` and `LeadAppointment` today, so
-name the module in scope. An audit that only covers the `app/` + `src/Shared/` shell must say so
-rather than reporting a vacuous pass.
+Name the module in scope. An audit that only covers `app/` + `src/Shared/` must say so rather than reporting a vacuous pass.
 
-## 3. Produce the checklist
+## Checklist rules
 
-For every applicable rule: `PASS` · `FAIL` (with `file:line` and one sentence) · `WARN` (judgement
-call, state it) · `N/A` (state why). Include the invariant registry rows from
-`SKILL-ARCHITECTURE.md` §3 with their declared enforcement — a row marked `review` that nobody
-reviewed is a `FAIL`, not a `PASS`.
+For every applicable rule: `PASS` · `FAIL` (with `file:line` and one sentence) · `WARN` (judgement call, state it) · `N/A` (state why). Include the invariant registry rows from `SKILL-ARCHITECTURE.md` §3 with their declared enforcement — a row marked `review` that nobody reviewed is a `FAIL`.
 
-Weights that matter most here:
-
-- **Security items are never `WARN`.** Missing authorisation, missing 403 coverage, a `JsonResource`
-  bypassing the generated types, secrets in logs — these are `FAIL` or the audit did not happen.
-- **An architecture invariant with no enforcing test** is a `WARN` at best, per the no-lock rule.
-- **Doc-vs-code drift counts.** If a skill claims something the generator or the code does not do,
-  that is a `FAIL` against the skill, and the skill is what needs fixing.
-
-## 4. Fix only what is unambiguous
-
-Auto-fix: wrong namespaces, missing `declare(strict_types=1)`, a `with()` missing explicit columns, a
-missing `whereUuid`, a deprecated API, a formatting issue.
-
-Never auto-fix: a mode change, a layer added or removed, a test deleted or weakened, an authorisation
-decision. Those are decisions — propose them with a diff and let the human choose.
-
-## 5. Re-verify and report
-
-```bash
-npm run module:done     # or module:codegen if a Data/enum/model/controller changed
-```
-
-Report: score, the `FAIL` list with `file:line`, what you fixed, what you propose and did not do, and
-the real gate output. If any step failed, say so with the output — never report a module clean on a
-partial run.
+- **Security items are never `WARN`.** Missing authorisation, missing 403 coverage, a `JsonResource` bypassing the generated types, secrets in logs — these are `FAIL`.
+- **An architecture invariant with no enforcing test** is a `WARN` at best.
+- **Doc-vs-code drift counts.** If a skill claims something the code does not do, that is a `FAIL` against the skill.
 
 # Staff / Senior Backend Engineer — Laravel 13 Audit
 
@@ -200,7 +161,7 @@ Audit `$ARGUMENTS`. If empty, audit the entire Laravel backend, prioritizing `ap
 
 Stack target: Laravel 13, PHP 8.6, Eloquent ORM, queues/jobs, REST APIs, and modern database architecture.
 
-STRICTLY AUDIT ONLY. Never modify project files.
+STRICTLY AUDIT ONLY. Never modify project files. Respond in English.
 
 ## 1. Project Discovery & Rules
 
@@ -276,7 +237,7 @@ Apply SOLID, DRY, KISS, YAGNI, and Clean Code.
 
 Audit:
 
-- Controllers, Services, Actions, DTOs, Form Requests, Resources, and Policies.
+- Controllers, Services, Actions, Spatie `Data`, Form Requests, and Policies (a `JsonResource` is a FAIL here).
 - Business logic separation.
 - Dependency injection and service container usage.
 - Eloquent model responsibilities.
@@ -468,7 +429,7 @@ Audit:
 
 - RESTful routes and HTTP semantics.
 - Form Requests and validation.
-- API Resources and consistent response structures.
+- Spatie `Data` response shapes (no `JsonResource`) and consistent structures.
 - Pagination, filtering, and sorting.
 - Authentication and authorization.
 - Policies, Gates, and object-level permissions.
@@ -663,7 +624,7 @@ Include:
 
 End by asking:
 
-"¿Quieres que aplique las correcciones fase por fase?"
+"Would you like me to apply the fixes phase by phase?"
 
 ---
 

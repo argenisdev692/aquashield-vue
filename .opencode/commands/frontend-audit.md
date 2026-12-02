@@ -1,71 +1,75 @@
 ---
-description: Audits frontend code against the token, TanStack Query/Table, shadcn/Base UI, TypeScript, accessibility and security rules. Produces a PASS/FAIL/WARN checklist with file:line, fixes what is unambiguous, re-verifies. The rules live in the skills — this command is only the report format and the loop.
+description: Read-only, evidence-based audit of the frontend (Vue 3.5 target, React code today). Produces a PASS/FAIL/WARN report with file:line evidence and a prioritized plan; does not modify application files.
 ---
 
 # FRONTEND AUDIT
 
-## 1. Read the rules first
+**Target:** `$ARGUMENTS`. If empty, audit `resources/js/` and the Laravel/Inertia points that affect it.
 
-| Scope                                   | Read                                                     |
-| --------------------------------------- | -------------------------------------------------------- |
-| APIs, TanStack, table, tokens, a11y     | `.opencode/skills/frontend/SKILL.md`                     |
-| File placement + the 5 layer invariants | `.opencode/skills/frontend/SKILL-ARCHITECTURE.md` §3, §4 |
-| Security                                | `.opencode/skills/owasp/SKILL.md` §12, §14, §15.5        |
+**Read-only.** Do not edit application files, install dependencies, run migrations or touch
+production. The only file this run may create is the report.
 
-The checklist is generated from the skills, not from memory. If a rule is not in a skill, it is not a
-checklist item — unless you are proposing a new rule, marked `PROPOSED` separately.
+## 0. Mandatory first step: codebase memory
 
-## 2. Establish the truth of the repo first
+**Complete this before reading, planning or editing any code.**
 
-```bash
-npm ls react @inertiajs/react @tanstack/react-query @tanstack/react-table @base-ui/react shadcn
-ls resources/js/Components/ui        # the primitives that actually exist
-```
+1. `index_status`: is the graph present and fresh? Re-index only if missing or stale.
+2. `get_architecture`: which modules own what.
+3. `search_graph` → `trace_path` → `get_code_snippet` for the code in scope.
+4. `check_index_coverage` for every path you will cite or change; confirm negative claims with search.
 
-`resources/js/Pages/` holds the Auth set, Dashboard, Welcome, Users, Backups, Settings, CompanyData
-and ActivityLog. **An audit with no module in scope is a shell audit** — say so rather than
-reporting a vacuous pass.
+Read files directly for routes, configuration, templates and anything the graph cannot address. If the
+tool is unavailable, say so and use targeted search; never skip silently. Report the calls actually
+made. Details: `docs/agent/codebase-graph.md`.
 
-## 3. Produce the checklist
+## 1. Prepare
 
-Per applicable rule: `PASS` · `FAIL` (`file:line`, one sentence) · `WARN` (state the judgement) ·
-`N/A` (state why). Always include the five layer invariants from `SKILL-ARCHITECTURE.md` §4 with
-their enforcement status.
+1. Orient from the graph (`docs/agent/codebase-graph.md`). The graph resolves `.vue` templates poorly:
+   read the file before calling a component, prop or emit unused.
+2. Read `.opencode/skills/frontend/SKILL.md`, `SKILL-ARCHITECTURE.md`, `owasp/`, and the sections of
+   `frontend/REFERENCE-review.md` that the scope touches. `PRINCIPLES/SKILL.md` governs any
+   abstraction you recommend.
+3. Detect what is installed (`package.json`, lockfile, `tsconfig.json`, `vite.config.js`,
+   `components.json`, `composer.json`).
+4. **If the code is React**, say so first. Audit `.tsx` against `SKILL-REACT-LEGACY.md`, assess Vue
+   migration readiness against `docs/VUE-MIGRATION.md`, and do not report React code as a Vue defect.
+5. Verify version-sensitive claims (`docs/agent/research.md`). Documentation must match the installed
+   major.
 
-The failures that matter most on this stack:
+## 2. Audit
 
-- **`any` / `as any` / `@ts-ignore` anywhere** — hard fail, no exceptions
-- a hand-written interface mirroring a backend `Data` class — hard fail, it is the source of the `any`s
-- a **TanStack Table v8** API in the v9 codebase: `useReactTable`, `get*RowModel()` options,
-  `sortingFn`, `table.getState()` — v9 requires `useTable` + `features` + `table.state`
-- a table sorting, filtering or paginating client-side when the endpoint is paginated
-- missing `staleTime` or `gcTime` on a query; a paginated list without `placeholderData`
-- a query defined inline instead of a `queryOptions()` factory, or a suspense panel with no
-  `<Suspense>`/`Skeleton` fallback
-- a page that receives a list as an Inertia prop **and** queries the same endpoint with TanStack Query
-- TanStack Query imported by a page or component instead of `Modules/{ctx}/hooks/`
-- a hardcoded colour (hex, `bg-red-600`, `bg-[#…]`) in markup, a variant, or JS
-- `dangerouslySetInnerHTML` on user input; a secret or raw error text reaching the client
-- a Radix import or a second UI library; a call-site `className` war against a shadcn primitive
-- a client-side-only authorisation check (the server must re-check)
-- only delete, without restore, on a row-selectable screen
-- a `hover:` / `focus-visible:` state with no `transition-*`
+For each area in scope, trace real execution paths (interaction → component → composable or visit →
+route → controller → response → UI):
 
-## 4. Fix only what is unambiguous
+types and contracts · state ownership (Inertia / URL / local / Pinia / Colada) · reactivity and
+rendering · memory and lifecycle · async races · tables · forms · accessibility · security ·
+performance and bundle · testing and observability · architecture and the invariants in
+`SKILL-ARCHITECTURE.md` §4.
 
-Auto-fix: a missing `staleTime`/`gcTime`, a missing `<label for>` or `aria-describedby`, a
-hardcoded colour replaced by its token, a `radix-ui` import replaced by the installed Base UI
-primitive, a `window.confirm()` replaced by the kit's `Dialog`.
+Run read-only checks that exist (`npm run types:check`, `npm run lint`, `npm run test:unit`).
 
-Never auto-fix: a component split, a table rewritten to TanStack Table, a schema changed, an API call
-added or moved, a `useMemo` deleted purely on compiler theory. Propose those with a diff.
+## 3. Findings
 
-## 5. Re-verify and report
+Each finding has: `file:line`, evidence, failure mechanism, impact, smallest fix, how to verify,
+confidence (HIGH / MEDIUM / LOW) and status (CONFIRMED / POTENTIAL RISK / NOT VERIFIED).
 
-```bash
-npm run module:done
-```
+Severity: **CRITICAL** security, data exposure or outage · **HIGH** broken workflow, race, serious
+performance or accessibility barrier · **MEDIUM** reliability, accessibility or architecture ·
+**LOW** optional.
 
-Report: score, the `FAIL` list with `file:line`, what you fixed, what you propose and did not do, and
-the real gate output. Note explicitly if `resources/js/generated/generated.d.ts` is still a stub — the
-whole generated-types rule is unverifiable until the first module exists.
+Never invent a finding, measurement or tool call. No performance claim without a measurement.
+
+## 4. Report
+
+Write `frontend-audit-report.md` at the project root (or the requested path, never inside served or
+source folders):
+
+1. **Summary** — overall health, PASS / FAIL / WARN / NOT VERIFIED by area.
+2. **Stack inventory** — detected versions; unknown stays unknown.
+3. **Findings** — grouped by severity.
+4. **Vue migration assessment** — blockers, phases, rollback, acceptance criteria.
+5. **Action plan** — quick wins, security and reliability, structure, optional.
+6. **Verification log** — graph tools used, files read, commands and results, docs consulted, what was
+   not verified (browser automation is not installed).
+
+End with: "Would you like me to apply the corrections phase by phase?"

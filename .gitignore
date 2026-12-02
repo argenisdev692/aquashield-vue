@@ -7,7 +7,7 @@
 .phpunit.result.cache
 /.codex
 /.cursor/
-/.claude/
+
 /.idea
 /.nova
 /.phpunit.cache
@@ -30,3 +30,6 @@ Thumbs.db
 /GUIDE
 /backup
 /screenshots
+
+# Machine-local agent settings: never commit.
+/.claude/settings.local.json

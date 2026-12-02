@@ -1,73 +1,64 @@
 ---
-description: Generates the frontend for an existing backend module — Inertia pages, TanStack Query hooks, TanStack Table v9, Zod schemas — from the module's generated TypeScript types. Run it only after the backend module exists and its types are generated.
+description: Builds a production-ready frontend module on the project's Vue 3.5 target stack, following the frontend skills, with tests and the closing gate.
 ---
 
-# FRONTEND NEW — screen set for a module
+# FRONTEND NEW — Vue 3.5
 
-## 1. Preconditions — verify, do not assume
+**Feature request:** `$ARGUMENTS`. If empty, ask for the module scope; do not invent a feature.
 
-```bash
-ls resources/js/generated/generated.d.ts    # must exist and not be only a header
-ls src/Modules/{Module}                     # the backend module must be there
-```
+## 0. Mandatory first step: codebase memory
 
-Types are generated from the module's Spatie `Data` classes. If the file is a stub, stop and run
-`npm run module:codegen` on the backend first. Writing the types by hand is a hard fail — it is how
-`any` and silent drift get in.
+**Complete this before reading, planning or editing any code.**
 
-## 2. Read, in this order
+1. `index_status`: is the graph present and fresh? Re-index only if missing or stale.
+2. `get_architecture`: which modules own what.
+3. `search_graph` → `trace_path` → `get_code_snippet` for the code in scope.
+4. `check_index_coverage` for every path you will cite or change; confirm negative claims with search.
 
-1. `.opencode/skills/frontend/SKILL.md` — React 19 APIs, Inertia v3, TanStack, shadcn, Zod, a11y, tokens
-2. `.opencode/skills/frontend/SKILL-ARCHITECTURE.md` — where each file goes, and the 5 invariants
-3. `resources/js/generated/generated.d.ts` — **this is the contract**; every prop type comes from it
-4. `.opencode/skills/owasp/SKILL.md` §14, §15.5 — pagination, double validation, upload/signed-URL rules
+Read files directly for routes, configuration, templates and anything the graph cannot address. If the
+tool is unavailable, say so and use targeted search; never skip silently. Report the calls actually
+made. Details: `docs/agent/codebase-graph.md`.
 
-## 3. Research the API, not the framework
+## Migration gate
 
-**Context7 is authoritative for React 19, Inertia v3 React, TanStack Query v5, TanStack Table v9,
-shadcn/Base UI, Tailwind and Zod** — scoped to the installed major. Two traps:
+Check that Vue is installed (`resources/js/app.ts`, `@inertiajs/vue3` in `package.json`). While the
+app is still React, do not add `.vue` files: stop and ask whether the task belongs to the migration
+(`docs/VUE-MIGRATION.md`) or should be built following `SKILL-REACT-LEGACY.md`.
 
-- **TanStack Table v9** is not v8: it is `useTable` + a required `features` object
-  (`tableFeatures`/`stockFeatures`), row models on that object, `sortFn` not `sortingFn`, and
-  `table.state` not `table.getState()`. v8 snippets from a blog post will not compile.
-- **shadcn/ui defaults to Base UI** (since July 2026). Composition is the `render` prop, not
-  Radix's `asChild`. Radix is not installed; do not add it.
+## 1. Understand
 
-Check installed versions with `npm ls <pkg>` before writing an import. The UI catalogue is
-`ls resources/js/Components/ui`; components are source you own, not an npm library.
+1. Restate behaviour, acceptance criteria and exclusions. Ask only about blocking ambiguity
+   (permissions, destructive actions, data meaning).
+2. Find the closest existing module.
+3. Read `.opencode/skills/frontend/SKILL.md`, `SKILL-ARCHITECTURE.md` and `owasp/`; open the sections
+   of `frontend/REFERENCE-review.md` that apply, and `PRINCIPLES/SKILL.md` before adding an abstraction.
+4. Check installed versions; research only version-sensitive behaviour (`docs/agent/research.md`).
 
-## 4. Build in this order
+## 2. Design
 
-1. `Modules/{ctx}/hooks/` — **only if the screen has a client-owned async panel** (polling, live
-   inbox, dashboard widget). It is the only place network I/O lives (invariant 1): a
-   `queryOptions()` factory + `useQuery`/`useSuspenseQuery` + `staleTime`/`gcTime`;
-   `X-XSRF-TOKEN` from `lib/http.ts` for writes. A normal page visit uses Inertia props instead.
-2. `Modules/{ctx}/schemas/*.ts` — Zod schema + `z.infer<>`
-3. `Pages/{Ctx}/Index.tsx` — Inertia props + `router.visit` (or `useVisitPending()` for the
-   table's loading state), server-side table (`manualPagination` / `manualSorting` /
-   `manualFiltering`), filters wired to the query string, export built from `lib/table.ts`
-4. `Show.tsx` / `Create.tsx` / `Edit.tsx` — `<AppLayout>`, `<Head>`, `useZodForm` + the Forms kit,
-   Base UI `Dialog` for destructive confirmation; each waiting panel gets `<Suspense>` +
-   `Skeleton` (or `Deferred` for an Inertia deferred prop)
-5. Page-private components in `Pages/{Ctx}/components/`
+State, briefly, before writing:
 
-Pages never import an HTTP client and never import `@tanstack/*` directly. Forms never hand-roll
-validation in a submit handler.
+- Data source per screen: Inertia props, or a Colada query for a panel that outlives the visit.
+- Client state owner, if any, and the URL shape for filters, sort and page.
+- Files to create, using only the folders `SKILL-ARCHITECTURE.md` §8 justifies.
+- Backend contract: generated types, routes, permissions. Backend gaps go through `/backend-new`.
+- Loading, empty, error, success and unauthorized states.
 
-## 5. Before merging
+## 3. Build
 
-- [ ] Types imported from `generated/`, never re-declared
-- [ ] Zero `any`, zero `as any`, zero `@ts-ignore`
-- [ ] React 19 APIs used correctly: `useId`, `ref` as prop, `useEffectEvent`, `<Activity>` where it fits
-- [ ] React Compiler is not fought: no reflexive `useMemo` / `useCallback`, no mutation after render
-- [ ] Every query declares `staleTime` **and** `gcTime` through a `queryOptions()` factory; lists
-      use `placeholderData: keepPreviousData`
-- [ ] Every waiting panel has `<Suspense>` + a `Skeleton` that matches its final layout
-- [ ] Table is server-side; the browser does not sort, slice, filter or paginate
-- [ ] No hardcoded colour and no raw Tailwind palette class, including any JS-side colour
-- [ ] Row actions expose delete **and** restore; destructive action confirmed via `Dialog`
-- [ ] Keyboard reachable, labelled, focus ring intact
-- [ ] `npm run module:done`
+Smallest complete solution, reusing `Components/ui`, the table kit, the form kit and `lib/`. Follow the
+skills; do not restate them here. Add accessibility as you build, not afterwards. No placeholders, no
+speculative features, no unrelated changes, no new dependency without a stated reason.
 
-Report 5 lines: files created, the endpoints consumed, the schemas added, anything you could not
-build without a backend change, and the gate result.
+## 4. Test and verify
+
+- Main flow, validation and server errors, empty and loading states, permissions, cancellation or
+  unmount where async exists, keyboard access for custom interaction.
+- Run `npm run module:done` (`module:codegen` if backend contracts changed). Report real output.
+- E2E tooling is not installed: say it was not verified.
+- Review the diff, then re-index if symbols changed.
+
+## 5. Report
+
+Module and files · state and data decisions · dependencies added · checks run with results ·
+accessibility and manual checks done or not done · limitations.

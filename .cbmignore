@@ -3,7 +3,7 @@
 # get_code_snippet, so only GENERATED output or SUPERSEDED documents belong here.
 # Anything an agent might need to answer a question stays INDEXED.
 #
-# After editing: index_repository(repo_path: "C:/Users/Lenovo/Herd/aquashield-react", mode: "full")
+# After editing: index_repository(repo_path: "C:/Users/Lenovo/Herd/aquashield", mode: "full")
 # and confirm the new entries appear under `not_indexed` in index_status.
 
 # --- Generated / runtime state ------------------------------------------------
@@ -17,6 +17,13 @@ storage/inertia-devtools/
 storage/logs/
 # Vite production output.
 public/build/
+
+# --- Generated agent mirrors ---------------------------------------------------
+# Copies of .opencode/ written by `npm run syn`. Indexing them duplicates every rule.
+.agents/
+.claude/
+.cursor/
+.codex/
 
 # --- Superseded frontend -------------------------------------------------------
 # The Vue 3.5 / Pinia Colada / PrimeVue app and its React-migration backups. They
@@ -32,7 +39,8 @@ package.json.bak
 # --- Superseded documentation -------------------------------------------------
 # Deprecated 2026-08 snapshot of GUIDE/ (~350 kB). The live rules and skills in
 # .opencode/ supersede it; leaving it indexed lets an agent quote stale rules.
-docs/archive/GUIDE-2026-08/
+# Frozen snapshots (old GUIDE/, old agent commands).
+docs/archive/
 
 # --- Foreign trees at the repo root -------------------------------------------
 # An imported module reference (Appointment/Meeting/Availability) that is not

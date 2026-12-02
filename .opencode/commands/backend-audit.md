@@ -1,59 +1,64 @@
 ---
-description: Audits a module or the whole app against the architecture, security, audit-trail and test rules. Produces a PASS/FAIL/WARN checklist with file:line, fixes what is safely fixable, then re-verifies. The rules live in the skills — this command is only the report format and the loop.
+description: Audits a module or the whole backend against the architecture, security, audit-trail and test rules. Produces a PASS/FAIL/WARN checklist with file:line and a prioritized plan. Read-only; it does not modify files unless the user explicitly authorizes fixes afterwards.
 ---
 
 # BACKEND AUDIT
 
-## 1. Read the rules first — the checklist is generated from them, not remembered
+**Target:** `$ARGUMENTS`. If empty, audit `app/`, `src/`, `routes/`, `database/`, `config/` and tests.
 
-| Scope                        | Read                                                                    |
-| ---------------------------- | ----------------------------------------------------------------------- |
-| Language / framework         | `.opencode/skills/backend-php/SKILL.md`                                 |
-| Layers, invariants, triggers | `.opencode/skills/backend-php/SKILL-ARCHITECTURE.md` §2, §3, §5, §6     |
-| Security                     | `.opencode/skills/owasp/SKILL.md` (all 17 items) + `owasp/STACK.md` §17 |
+**Read-only.** Do not edit, create or delete files, install dependencies, change schema, or run codegen
+or `module:done` (both rewrite files). Allowed: `composer analyse`, `composer pint:test`,
+`composer audit`, `php artisan test`.
 
-Do not paste a checklist from memory. If a rule exists in a skill, it is a checklist item; if it does
-not, it is not — unless you are proposing a new rule, in which case mark it `PROPOSED` separately.
+## 0. Mandatory first step: codebase memory
 
-## 2. Establish the truth of the repo first
+**Complete this before reading, planning or editing any code.**
 
-```bash
-composer show laravel/framework spatie/laravel-data   # installed, not declared
-```
+1. `index_status`: is the graph present and fresh? Re-index only if missing or stale.
+2. `get_architecture`: which modules own what.
+3. `search_graph` → `trace_path` → `get_code_snippet` for the code in scope.
+4. `check_index_coverage` for every path you will cite or change; confirm negative claims with search.
 
-`src/Modules/` holds `ActivityLog`, `Backups`, `CompanyData`, `Users` and `LeadAppointment` today, so
-name the module in scope. An audit that only covers the `app/` + `src/Shared/` shell must say so
-rather than reporting a vacuous pass.
+Read files directly for routes, configuration, templates and anything the graph cannot address. If the
+tool is unavailable, say so and use targeted search; never skip silently. Report the calls actually
+made. Details: `docs/agent/codebase-graph.md`.
 
-## 3. Produce the checklist
+## 1. Prepare
 
-For every applicable rule: `PASS` · `FAIL` (with `file:line` and one sentence) · `WARN` (judgement
-call, state it) · `N/A` (state why). Include the invariant registry rows from
-`SKILL-ARCHITECTURE.md` §3 with their declared enforcement — a row marked `review` that nobody
-reviewed is a `FAIL`, not a `PASS`.
+1. Orient from the graph (`docs/agent/codebase-graph.md`); list `src/Modules` from disk and name the
+   scope. An audit of only the shell must say so.
+2. Read the rules. **The checklist is generated from them, not remembered:**
+   `.opencode/rules/rules.md`, `backend-php/SKILL.md`, `SKILL-ARCHITECTURE.md` (§2, §3, §5, §11) and
+   `owasp/SKILL.md` + `STACK.md`.
+3. Open the sections of `backend-php/REFERENCE-review.md` that the scope touches.
+4. Check installed versions (`composer show`); verify version-sensitive claims
+   (`docs/agent/research.md`). Check known items in `docs/agent/security-status.md`.
 
-Weights that matter most here:
+## 2. Checklist
 
-- **Security items are never `WARN`.** Missing authorisation, missing 403 coverage, a `JsonResource`
-  bypassing the generated types, secrets in logs — these are `FAIL` or the audit did not happen.
-- **An architecture invariant with no enforcing test** is a `WARN` at best, per the no-lock rule.
-- **Doc-vs-code drift counts.** If a skill claims something the generator or the code does not do,
-  that is a `FAIL` against the skill, and the skill is what needs fixing.
+For every applicable rule: `PASS` · `FAIL` (`file:line` + one sentence) · `WARN` (judgement, state it)
+· `N/A` (state why). Include each invariant row of `SKILL-ARCHITECTURE.md` §3 with its enforcement; a
+`review` row nobody reviewed is a `FAIL`.
 
-## 4. Fix only what is unambiguous
+- Security items are never `WARN`.
+- An invariant with no enforcing test is a `WARN` at best.
+- A skill that claims something the code does not do is a `FAIL` against the skill.
+- A rule not in a skill is `PROPOSED`, listed separately.
 
-Auto-fix: wrong namespaces, missing `declare(strict_types=1)`, a `with()` missing explicit columns, a
-missing `whereUuid`, a deprecated API, a formatting issue.
+## 3. Findings
 
-Never auto-fix: a mode change, a layer added or removed, a test deleted or weakened, an authorisation
-decision. Those are decisions — propose them with a diff and let the human choose.
+`file:line`, evidence, impact, smallest fix, how to verify, confidence (HIGH / MEDIUM / LOW).
+Severity: **CRITICAL** security or data corruption · **HIGH** broken workflow, serious performance or
+concurrency · **MEDIUM** reliability, query inefficiency, architecture · **LOW** optional.
 
-## 5. Re-verify and report
+Never invent findings, measurements or tool results. Preferences are not defects.
 
-```bash
-npm run module:done     # or module:codegen if a Data/enum/model/controller changed
-```
+## 4. Report
 
-Report: score, the `FAIL` list with `file:line`, what you fixed, what you propose and did not do, and
-the real gate output. If any step failed, say so with the output — never report a module clean on a
-partial run.
+1. Summary and score.
+2. Checklist.
+3. Findings by severity.
+4. Action plan: security and integrity, performance, reliability, structure, optional.
+5. What is well done, and what was not verified (commands run, graph tools, docs consulted).
+
+End with: "Would you like me to apply the fixes phase by phase?"

@@ -2,7 +2,7 @@
 description: Builds production-grade Laravel backend modules using evidence-driven architecture, security-first design, minimal justified layers, tests, code generation, and verified gates. Progressive architecture is earned by explicit triggers; otherwise prefer a flat CRUD module.
 ---
 
-# BACKEND NEW STACK — Staff / Senior Laravel Module Builder
+# BACKEND NEW — Staff / Senior Laravel Module Builder
 
 ## Mission
 
@@ -212,7 +212,7 @@ Before implementation, define only the contracts required by the task.
 - Define schema changes, constraints, relationships, and transaction boundaries.
 - Identify external side effects and failure/retry behavior.
 - Preserve established API conventions and compatibility unless a change is requested.
-- Avoid leaking internal models or sensitive fields; use established DTO/Resource patterns.
+- Avoid leaking internal models or sensitive fields: response shapes are Spatie `Data`, never `JsonResource`.
 - Validate at the appropriate boundary. Do not duplicate validation logic without a reason.
 - Treat authorization as a backend-enforced requirement, not a UI assumption.
 
@@ -326,7 +326,7 @@ Design around actual access patterns and database capabilities.
 
 - Follow the repository's route naming, middleware, authentication, and API version conventions.
 - Use Form Requests or the project's standard validation boundary.
-- Use established Resources/DTOs for predictable response contracts.
+- Use Spatie `Data` for Inertia props and JSON; the frontend types are generated from it.
 - Whitelist sort/filter fields and validate date ranges, timezone, and boundaries.
 - Use consistent error handling and HTTP semantics.
 - Add/maintain Scramble/OpenAPI annotations or conventions if installed and required.
@@ -336,6 +336,12 @@ Design around actual access patterns and database capabilities.
 - Prevent CSV/XLSX formula injection.
 - Ensure temp files have an explicit lifecycle.
 - Do not add an export subsystem or API versioning scheme without a real requirement.
+
+---
+
+### Frontend contract
+
+This command builds the backend. UI work goes through `/frontend-new` (target: Vue 3.5; see `.opencode/skills/frontend/SKILL.md` for the migration state). Keep Inertia prop names stable and regenerate types with `npm run module:codegen`.
 
 ---
 

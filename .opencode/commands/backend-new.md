@@ -1,79 +1,77 @@
 ---
-description: Generates a PROGRESSIVE (layered) Laravel 13 module for domains with invariants, multi-step flows or cross-module orchestration. Read the architecture skill and confirm the escalation triggers first — most modules do not qualify.
+description: Builds production-grade Laravel backend modules using evidence-driven architecture, security-first design, minimal justified layers, tests, code generation and verified gates. Progressive architecture is earned by explicit triggers; otherwise a flat CRUD module.
 ---
 
-# BACKEND NEW — intermediate / PROGRESSIVE module
+# BACKEND NEW
 
-## 1. Prove the escalation before writing anything
+**Request:** `$ARGUMENTS`. If empty, ask for the module scope. This command implements.
 
-`SKILL-ARCHITECTURE.md` §4: FLAT → PROGRESSIVE requires **≥2** of 4 triggers. State which ones, with
-evidence. If fewer than 2 fire, this is `/backend-new-crud` — say so and stop.
+## 0. Mandatory first step: codebase memory
 
-Typical qualifying combinations: ≥3 models with real business rules; an invariant that cannot be
-violated; tests that must substitute persistence; a roadmap to extract the module.
+**Complete this before reading, planning or editing any code.**
 
-Never promote "because enterprise". A 4-layer CRUD where nobody can name the load-bearing part is
-worse than a flat one.
+1. `index_status`: is the graph present and fresh? Re-index only if missing or stale.
+2. `get_architecture`: which modules own what.
+3. `search_graph` → `trace_path` → `get_code_snippet` for the code in scope.
+4. `check_index_coverage` for every path you will cite or change; confirm negative claims with search.
 
-Before you commit, read `.opencode/skills/PRINCIPLES/SKILL.md` §3 — **PROGRESSIVE is an OCP bet**,
-and Uncle Bob himself called the OCP "a big lie … that depended upon prescience and perfect
-foresight". That is not an argument against layering; it is an argument for the de-escalation rule
-being real, and for writing down the date the bet is reviewed.
+Read files directly for routes, configuration, templates and anything the graph cannot address. If the
+tool is unavailable, say so and use targeted search; never skip silently. Report the calls actually
+made. Details: `docs/agent/codebase-graph.md`.
 
-## 2. Read, in this order
+## 1. Scope
 
-1. `.opencode/skills/backend-php/SKILL-ARCHITECTURE.md` — **fully**: §2 boundary matrix, §3 invariant
-   registry, §4 triggers, §5 optionality, §6 CQRS
-2. `.opencode/skills/backend-php/SKILL.md` — framework and Spatie patterns
-3. `stubs/architecture/ARCHITECTURE.PROGRESSIVE.md` — copy, do not invent the format
-4. `.opencode/skills/owasp/SKILL.md` + `STACK.md`
+1. State behaviour, acceptance criteria, constraints and exclusions. Ask only about blocking
+   ambiguity: authorization, tenancy, destructive behaviour, data meaning, external side effects.
+2. Route it: simple CRUD (one aggregate, 3–8 fields, no invariants) → `/backend-new-crud`. Unclear or
+   large scope → `SSD/SKILL.md`.
+3. No destructive or production operations unless explicitly requested and scoped.
 
-## 3. Check the current stack before designing against it
+## 2. Discover
 
-```bash
-composer show <package>        # what is INSTALLED
-```
+1. Orient from the graph (`docs/agent/codebase-graph.md`); find the closest module and affected
+   consumers.
+2. Read `.opencode/rules/rules.md`, `backend-php/SKILL.md`, `SKILL-ARCHITECTURE.md`, `owasp/`, and
+   `PRINCIPLES/SKILL.md` before adding any abstraction.
+3. Check installed packages (`composer show`); research proportionally (`docs/agent/research.md`).
+   No dependency changes without approval.
 
-Then research, never recall: **Tavily** (`time_range: "month"`) for release state, **Context7** for the
-installed major's API. A version written from memory is the most common way this command produces
-plausible, wrong code.
+## 3. Plan
 
-## 4. Lay out the layer boundaries, not the file list
+Before writing files (skip the ceremony for trivial changes):
 
-For each row of the boundary matrix (§2): which classes sit in it, and which row of the invariant
-registry (§3) enforces it. If a layer has no test, it does not get created — that is the no-lock rule.
+- FLAT or PROGRESSIVE, with the trigger evidence (`SKILL-ARCHITECTURE.md` §4).
+- Invariants, and the test that enforces each.
+- Contracts: inputs, validation, `Data` responses, errors, permissions and ownership.
+- Schema: constraints, indexes for real access patterns, transaction boundaries, data safety.
+- Side effects: jobs, events, external calls, retry and idempotency behaviour.
+- Files and their responsibilities.
 
-Optional folders (`Domain/Repositories/`, `Application/Queries/`, `Domain/ValueObjects/`, …) each need
-their own trigger from §5. Write the trigger in `ARCHITECTURE.md` or do not create the folder.
-`tests/Architecture/DesignSmellsTest.php` fails a module that declares a class nothing references,
-or that ships a `Contracts/`, `Interfaces/`, `Abstracts/`, `Base/`, `Concerns/` or `Traits/` folder —
-a generic interface folder is speculative by construction.
+## 4. Implement
 
-Two questions before you add anything, both from `PRINCIPLES/SKILL.md`:
+Schema → domain and application behaviour → persistence and adapters → HTTP (validation,
+authorization, mapping) → routes and provider → audit trail. In PROGRESSIVE, define ports inside and
+let adapters conform. Add only what the request needs: no export, cache, queue or API version without a
+requirement. Open the relevant sections of `backend-php/REFERENCE-review.md`.
 
-- **Rule of Three.** Two real cases are a coincidence; extract on the third. And the test is whether
-  the abstraction carries **knowledge** (a rule) or just shares a **shape** (a coincidence).
-- **Small is not the goal.** A big module with a small interface beats three small modules with three
-  interfaces. A wrapper that only forwards its own arguments is a failing test.
+UI work goes through `/frontend-new`. Keep Inertia prop names stable.
 
-## 5. Build in the order the invariants demand
+## 5. Test
 
-Domain → Application → Infrastructure → Http → Routes → Provider. The dependency arrow points inward
-(§2), so an Infrastructure class that does not compile against a finished port means the port is
-wrong, not the order.
+Per `SKILL-ARCHITECTURE.md` §3 row 15: happy path, 401, 403, 422, invariants and state transitions;
+a DB-free test with a fake port for PROGRESSIVE; filters, jobs, exports and concurrency where they
+exist. Test behaviour. Never weaken a test to pass.
 
-## 6. Test to the invariant, not to the class
+## 6. Verify
 
-- Every module: 401 / 403 / 422 + happy path
-- Every PROGRESSIVE module: ≥1 DB-free handler test with a mocked port — that test is what makes
-  `Domain/` a layer instead of a folder
-- Per the no-lock rule: if deleting a layer breaks no test, delete the layer
+- `npm run module:codegen` when a `Data` class, enum, model or controller changed; otherwise
+  `npm run module:done` (`docs/agent/gate.md`).
+- Separate failures you caused from baseline failures, with evidence.
+- Review the diff: no unrelated changes, secrets, debug code or dependency drift; authorization and
+  migrations checked; no unjustified layer.
+- Re-index changed symbols.
 
-## 7. Close
+## 7. Report
 
-```bash
-npm run module:codegen
-```
-
-Report 5 lines: the triggers that fired, the layers created and the file enforcing each, the test
-coverage, the accepted debt, and the gate result.
+Module and mode (with evidence) · files · security and invariants · database decisions · exact
+commands and results, including what was not run · graph tools used · limitations and accepted debt.

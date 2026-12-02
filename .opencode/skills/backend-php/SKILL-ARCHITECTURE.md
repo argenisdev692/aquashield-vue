@@ -6,10 +6,7 @@ description: Directory tree, layer boundaries and module layout for src/Modules 
 # BACKEND ARCHITECTURE — directory tree, layers, complexity modes
 
 > Read with `backend-php/SKILL.md` (language + framework rules) and `owasp/SKILL.md` (always on).
-> Current state: `src/Modules/` holds eleven modules — `AccessControl`, `ActivityLog`, `Blog`,
-> `CompanyData`, `ContactSupport` and `Users` (FLAT), plus `Backups`, `Campaigns`, `LeadAppointment`,
-> `Post` and `SocialMedia` (PROGRESSIVE).
-> Everything below is the contract they must satisfy; see §10.
+> The module list and modes are in `AGENTS.md`; each module's `ARCHITECTURE.md` is authoritative.
 
 ## 0. The one rule that matters
 
@@ -186,7 +183,7 @@ merge, status transitions) still get an Action. Extracting `DeleteLeadAction` ar
 ### Transport, not business state
 
 Invariant 3 does **not** forbid one route serving two transports. In this stack a single route
-legitimately answers an Inertia page visit and a plain JSON data request (what a TanStack Query hook
+legitimately answers an Inertia page visit and a plain JSON data request (what a client-side query
 calls), selected by request format. That is one route, one serialization contract, two
 representations.
 
@@ -226,16 +223,8 @@ Writing only the "when to promote" rule produces irreversible debt. The inverse:
 > quarters** and its `Domain/` has no invariants covered by tests. Demoting means moving the files
 > back to flat — not deleting logic.
 
-**Why that rule exists, and what PROGRESSIVE actually is.** Uncle Bob, in _CleanCoders_ episode 10,
-tears down his own Open/Closed Principle: the promise is "in fact a big lie… an illusion that
-depended upon prescience and perfect foresight." Declaring `mode: PROGRESSIVE` _is_ an OCP bet — an
-extensibility point bought with Fowler's two costs (build, and delay even when the prediction is
-right). The de-escalation rule is the discipline that makes the bet safe, and it is the part almost
-nobody writes down. A bet with a scheduled review is a bet; a bet with only a trigger is a trap.
-
-OCP is also the only one of the five SOLID principles that costs you up front — SRP, LSP, ISP and DIP
-are close to free. **When a change is expensive and you cannot yet prove it is needed, that is the
-argument for FLAT.** Full treatment: `PRINCIPLES/SKILL.md` §3.
+Declaring PROGRESSIVE is a bet that costs up front; the de-escalation rule makes it safe. **When a
+change is expensive and you cannot prove it is needed, choose FLAT** (`PRINCIPLES/SKILL.md` §3).
 
 ### The no-lock rule
 
@@ -277,31 +266,8 @@ that substitutes it is dead code. Neither is `Interfaces/`, `Abstracts/`, `Base/
 implementations or a test that substitutes it. `tests/Architecture/DesignSmellsTest.php` fails all
 of these by folder name, and fails any class a module declares that nothing else references.
 
-**Rule of Three.** Two occurrences are a coincidence; the third is the pattern. Write the second copy
-when the second case is real, and extract on the third — not on the second, which is YAGNI wearing a
-DRY costume, and not after the fifth, which is the debt Fowler does want paid. And ask _what knowledge
-the abstraction carries_: two copies of a **rule** is a DRY fail; two copies of a **shape** with no
-shared rule is not duplication of anything. Full treatment: `PRINCIPLES/SKILL.md` §1.
-
-**Small is not the goal.** Ousterhout's test is whether the interface is much simpler than the
-implementation, not how few lines the module has. A big module with a small interface beats three
-small modules with three interfaces, and a method whose entire body forwards its own arguments is
-both a dumb pass-through (Henney) and a shallow module (Ousterhout). That last one is now a failing
-test. Note the inverse case: a wrapper that _transforms_ an argument is doing work and is correct —
-`R2StorageAdapter::delete()` normalising the key is not a smell.
-
-**Duplication that is allowed.** Naming the exceptions is what stops an absolute rule from being
-applied where it hurts. Accept: two identical controller actions in two modules (they will diverge);
-test setup that repeats production's shape (independence is the point); two React hooks with the same
-shape and different endpoints; test code mirroring production structure. Never acceptable: a second
-definition of a business rule, a permission name, an owner scope or a filter. Full table:
-`PRINCIPLES/SKILL.md` §8.
-
-**Separate only along a boundary you can name.** "It belongs in another layer", "it might change
-independently" and "it's cleaner over there" are not boundaries. If you cannot name it, leave it
-local — locality of behavior beats separation when the boundary is imaginary, and an agent that
-splits a coherent unit across nine files loses the ability to see it.
-`PRINCIPLES/SKILL.md` §7.
+Extraction, shallow modules, allowed duplication and locality are owned by `PRINCIPLES/SKILL.md`
+(§1, §4, §7, §8). `tests/Architecture/DesignSmellsTest.php` fails dumb pass-throughs and orphan code.
 
 ---
 
@@ -390,7 +356,7 @@ Rules:
 }
 ```
 
-`resources/js/` is intentionally **not** mapped — it holds `.tsx` sources resolved by the Vite `@`
+`resources/js/` is intentionally **not** mapped — it holds frontend sources resolved by the Vite `@`
 alias, not PHP.
 
 Run `composer dump-autoload` after adding a new root.
@@ -432,31 +398,12 @@ module's migration goes in the project's `database/migrations/` — which is wha
 
 ---
 
-## 10. Reading this repo: what exists and what does not
+## 10. Reading this repo
 
-This section exists because a skill that describes a tree can be read as a description of a codebase.
-
-| Path                      | State                                                                                                                                                                                                                                                                                                                                                  |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `src/Modules/`            | eleven modules — `AccessControl`, `ActivityLog`, `Blog`, `Backups`, `Campaigns`, `CompanyData`, `ContactSupport`, `LeadAppointment`, `Post`, `SocialMedia` and `Users` — each with `ARCHITECTURE.md` and tests.                                                                                                                                        |
-| `tests/Architecture/`     | four suites - `ModuleComplexityTest.php` (declared modes, layer boundaries, global hygiene), `DesignSmellsTest.php` (dumb pass-throughs, orphan module code), `FrontendBoundariesTest.php` (frontend import/token/no-`any` rules) and `FrontendRouteLinksTest.php` (nav/link resolution). **72 tests green** against the eleven modules on 2026-12-02. |
-| `resources/js/generated/` | `generated.d.ts` + the transformer manifest — regenerated by `typescript:transform`.                                                                                                                                                                                                                                                                   |
-| `stubs/architecture/`     | both variants present, ready to copy                                                                                                                                                                                                                                                                                                                   |
-| `src/Shared/`             | populated — ports, adapters, DTOs, `SharedServiceProvider`                                                                                                                                                                                                                                                                                             |
-| `app/`                    | the framework shell: Fortify actions, `User`, Inertia middleware, providers                                                                                                                                                                                                                                                                            |
-
-Consequences you must respect:
-
-- **The invariant registry in §3 is live.** The eleven modules are checked by the architecture suites;
-  a new module must satisfy the same rows, which is why it is generated by `module-make` and keeps its
-  `ARCHITECTURE.md`.
-- **Do not claim a module, screen, DTO or policy exists** because a rule above names it — check the
-  module's `ARCHITECTURE.md` and the disk.
-- The 401/403/422 coverage in invariant 15 is emitted by `scripts/module-make.mjs`. Writing a module
-  by hand means writing those three cases by hand.
-- `phpstan.neon` analyses `app`, `src/Shared` and `src/Modules`; all three roots are populated now.
-  Level 5 is global; raising it per module is a manual edit, not an automatic ratchet — treat it as a
-  deliberate, dated decision.
+A tree in a skill is a contract, not a description of the disk. Check the module's `ARCHITECTURE.md`
+and the disk before claiming a module, screen, DTO or policy exists. `tests/Architecture/` checks the
+registry in §3; `module-make` generates the 401/403/422 cases, so a hand-written module writes them
+by hand.
 
 ---
 
@@ -472,14 +419,11 @@ Consequences you must respect:
   Never migrate a vendor pivot unless you also migrate every `*_id` column that references it.
   `AccessControl` follows this recipe (2026-11-24).
 - **Bidirectional relations** — if a FK exists, both `hasMany`/`belongsTo` sides are declared.
-- **Response shapes are Spatie Data**, for Inertia props _and_ JSON. `JsonResource` is a FAIL.
-- **Bulk delete + bulk restore ship together** whenever the UI exposes row selection. Never one without
-  the other, never one without a test.
-- **N+1 prevention is mandatory** — `with('rel:id,fk,col')` with explicit columns, never a bare `with()`.
+- **Bulk delete + bulk restore ship together** whenever the UI exposes row selection, each with a test.
 - Date-only values use `Y-m-d` over the wire; timestamps use ISO-8601 with an explicit offset;
   timezone-aware Carbon in the domain; `float` never for money — use integer minor units or a `Money`
   value object.
-- Routes: `->whereUuid('uuid')` on UUID params, `permission:*` middleware on every mutating verb.
+- Response shapes, N+1 and route rules: `backend-php/SKILL.md` §4–§6.
 
 ---
 

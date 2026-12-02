@@ -21,25 +21,10 @@ Do **not** use it for:
 Escalating out of SSD mid-flow is allowed and often correct: a module specced as PROGRESSIVE that
 turns out to be CRUD should be demoted, not layered.
 
-## The 7 phases
+## Phases
 
-| Phase         | Produces                  | Gate                                                      |
-| ------------- | ------------------------- | --------------------------------------------------------- |
-| 1 Specify     | `spec.md`                 | every story has acceptance criteria; out-of-scope written |
-| 2 Clarify     | edits `spec.md`           | zero `[NEEDS CLARIFICATION]` left unowned                 |
-| 3 Plan        | `research.md` + `plan.md` | every version cited from real research                    |
-| 4 Tasks       | `tasks.md`                | every FR and story maps to ≥1 task                        |
-| 5 Analyze     | verdict                   | the plan still satisfies the spec — **before** code       |
-| 6 Implement   | the code                  | `npm run module:done` exits 0                             |
-| 7 Consolidate | updated docs              | `ARCHITECTURE.md` matches disk; traceability holds        |
-
-Research lives inside Phase 3 as a mandatory step. Use **Tavily** for release state (`time_range:
-"month"` when the question implies _now_) and **Context7** for the installed major's API. A version
-string written from memory is the most common way this flow produces plausible, wrong code — and this
-repo has concrete examples: shadcn/ui moved to Base UI as the default in July 2026 while Radix remains
-supported, TanStack Table v9 renamed `useReactTable` → `useTable` and made `features` mandatory,
-TypeScript 7.0.2 is installed; 7.0 has no programmatic API (7.1 adds it), so compiler-API tooling
-needs the `typescript6` alias.
+Run the seven phases of the skill in order, with their gates and templates. Research is part of
+Phase 3 (`docs/agent/research.md`); versions of record are in `.opencode/rules/rules.md`.
 
 ## Golden rule
 

@@ -205,8 +205,8 @@ Naming the exceptions is what stops an absolute rule from being applied where it
 | ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
 | Two identical controller actions in two modules                   | They will diverge — different filters, different policies. Merging them is a premature shared abstraction. |
 | A test that repeats a setup the production test already has       | Setup is the specification of the case. A shared fixture hides the case.                                   |
-| Two TanStack Query hooks with the same shape, different endpoints | The shape is a coincidence; the endpoints are the knowledge.                                               |
-| A one-off wrapper around a shadcn primitive for a single screen   | Deliberate, with a comment naming when it goes. Not a pattern to repeat.                                   |
+| Two Pinia Colada queries with the same shape, different endpoints | The shape is a coincidence; the endpoints are the knowledge.                                               |
+| A one-off wrapper around a shadcn-vue primitive for one screen    | Deliberate, with a comment naming when it goes. Not a pattern to repeat.                                   |
 | Test code that mirrors production structure                       | Independence is the point. A test sharing production's shape cannot catch a structural error.              |
 
 What is **not** acceptable, ever: a second place where a business rule, a permission name, an owner
@@ -244,3 +244,40 @@ Both antidotes are already in this repo. What was missing is the diagnosis, so:
 5. **What breaks if this is wrong?** An OCP bet costs build + delay. A wrong helper costs a rename.
    Match the commitment to the reversibility.
 6. **Can you name the boundary?** If not, keep it local and move on.
+
+Then check the result: does it solve a current problem, reduce complexity rather than move it
+elsewhere, improve testing or isolate a dependency, and would something simpler be easier to
+understand and maintain? If the answers do not justify the abstraction, do not add it.
+
+---
+
+## 11. Everyday design principles
+
+Judgement defaults, not MUST rules: apply each where it improves maintainability, testability or
+extensibility. DRY, YAGNI and SOLID are covered in §1, §2 and §5.
+
+- **KISS:** the simplest solution that correctly meets the requirement.
+- **Separation of concerns:** keep presentation, domain rules, data access and state distinguishable.
+- **High cohesion, low coupling:** one focused responsibility, few dependencies.
+- **Composition over inheritance:** small functions, composables and components before hierarchies.
+- **Fail fast:** reject invalid state and broken contracts at the boundary, with an actionable error.
+- **Least astonishment:** behaviour matches project conventions and what a caller expects.
+- **Boy Scout rule:** improve code you are already changing; do not widen the diff.
+
+---
+
+## 12. Clean code
+
+- Descriptive names for classes, components, composables, functions, variables and types.
+- Focused functions with few parameters.
+- Guard clauses instead of deep nesting.
+- No boolean flag that switches between unrelated behaviours.
+- No magic numbers or unexplained strings.
+- No hidden side effects or unexpected mutation.
+- Handle errors explicitly; never swallow a failure.
+- Remove dead code, unused imports, obsolete comments and unreachable branches.
+- Comments explain intent and constraints, not what the code says.
+- Readable over clever or compressed.
+
+The result to aim for is simple, explicit, cohesive, testable and maintainable code, not maximum
+abstraction. Before adding one, answer §10.

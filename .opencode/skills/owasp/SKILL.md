@@ -243,7 +243,7 @@ Every pull request MUST satisfy **all** applicable items or document a justified
 
 - [ ] **1. Access Control + SSRF (§1)** — auth + capability/policy on every route; non-enumerable ids; outbound allowlists.
 - [ ] **2. Authentication (§2, §15.5)** — memory-hard hashing; login throttled; session regenerated at login, invalidated at logout; secure cookies; no tokens in web storage.
-- [ ] **3. Injection (§3)** — parameterized data access + boundary validation everywhere; allowlist mass assignment; no raw-HTML user input; no shell concat.
+- [ ] **3. Injection (§3)** — parameterized data access + boundary validation everywhere; every endpoint tests 401/403/422; allowlist mass assignment; no raw-HTML user input; no shell concat.
 - [ ] **4. Cryptography (§4)** — TLS+HSTS; secrets via platform store only; at-rest PII encrypted; secure cookie flags.
 - [ ] **5. Misconfiguration (§5)** — debug off; hardened headers + nonce/hash CSP; explicit CORS allowlist; no prod source maps.
 - [ ] **6. Supply Chain (§6)** — lockfiles committed; dependency audit in CI; pinned majors.
@@ -258,19 +258,6 @@ Every pull request MUST satisfy **all** applicable items or document a justified
 - [ ] **15. SSRF + storage (§15)** — outbound allowlist; private-range blocking; signed-URL-only storage.
 - [ ] **+1. Sessions / URL / Forms (§15.5)** — session hardening set; signed routes where needed; CSRF + double validation on mutating forms.
 - [ ] **+2. LLM (§16)** — IF AI is in scope: single gateway, PII redaction, budgets, untrusted-output handling, pinned models.
-
----
-
-## Cross-cutting enforcement rules (always)
-
-- **Validate every input** at the backend boundary (server-authoritative).
-- **Authenticate + authorize every route**. No exceptions for "just an internal endpoint".
-- **Never log secrets / tokens / PII** — audit trails use explicit allowlists.
-- **Prefer secure defaults**: deny by default, no implicit trust, no broad CORS, no debug in prod.
-- **Treat external integrations as untrusted** until validated: schema + signature + timeout.
-- **Production errors are sanitized**: no stack traces, no SQL errors, no file paths.
-- **Authorization & input validation tested**: every endpoint has 401/403/422 cases.
-- **Review checklist** for every PR: this file's checklist + the stack's closing gate (→ STACK.md).
 
 ---
 
