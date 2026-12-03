@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * Says that the server cannot be reached, on every screen. The live region stays
- * mounted and only its content changes, as in `FlashBanner`.
+ * mounted and only its content changes, so screen readers announce it.
  */
 import { WifiOff, X } from '@lucide/vue';
 import { Button } from '@/Components/ui/button';

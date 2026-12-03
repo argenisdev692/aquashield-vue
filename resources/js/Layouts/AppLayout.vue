@@ -14,6 +14,7 @@ import BrandLockup from '@/Components/BrandLockup.vue';
 import CommandPalette from '@/Components/CommandPalette.vue';
 import CookieConsentBanner from '@/Components/CookieConsentBanner.vue';
 import CursorOrb from '@/Components/CursorOrb.vue';
+import FlashToaster from '@/Components/FlashToaster.vue';
 import HeaderInbox from '@/Components/HeaderInbox.vue';
 import SessionIdleWarning from '@/Components/SessionIdleWarning.vue';
 import ThemeToggle from '@/Components/ThemeToggle.vue';
@@ -151,5 +152,6 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
         <CommandPalette v-model:open="paletteOpen" :commands="commands" />
         <CookieConsentBanner />
         <CursorOrb />
+        <FlashToaster />
     </div>
 </template>

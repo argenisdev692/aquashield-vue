@@ -2,6 +2,7 @@
 /** The identity and address fields shared by Create and Edit. */
 import AddressAutocompleteField from '@/Components/Forms/AddressAutocompleteField.vue';
 import DateField from '@/Components/Forms/DateField.vue';
+import PersonNameField from '@/Components/Forms/PersonNameField.vue';
 import PhoneField from '@/Components/Forms/PhoneField.vue';
 import SelectField from '@/Components/Forms/SelectField.vue';
 import TextField from '@/Components/Forms/TextField.vue';
@@ -72,7 +73,7 @@ const setGender = (value: string | number | null): void => {
 
 <template>
     <div class="grid gap-4 sm:grid-cols-2">
-        <TextField
+        <PersonNameField
             label="First name"
             name="first_name"
             required
@@ -83,7 +84,7 @@ const setGender = (value: string | number | null): void => {
             @update:model-value="set('first_name', $event)"
             @blur="emit('blur', 'first_name')"
         />
-        <TextField
+        <PersonNameField
             label="Last name"
             name="last_name"
             autocomplete="family-name"

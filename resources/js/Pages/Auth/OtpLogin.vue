@@ -8,10 +8,9 @@ import { Head, Link } from '@inertiajs/vue3';
 import { ArrowLeft } from '@lucide/vue';
 import AuthLayout from '@/layouts/AuthLayout.vue';
 import AppButton from '@/Components/Forms/AppButton.vue';
-import FormErrorSummary from '@/Components/Forms/FormErrorSummary.vue';
 import OtpField from '@/Components/Forms/OtpField.vue';
 import TextField from '@/Components/Forms/TextField.vue';
-import { useZodForm } from '@/lib/forms';
+import { useFocusFirstInvalid, useZodForm } from '@/lib/forms';
 import { otpCodeSchema, otpEmailSchema } from '@/Modules/Auth/schemas/otp';
 
 const { email = null, status = null } = defineProps<{
@@ -38,8 +37,8 @@ const {
     touch: touchCode,
     clearError: clearCodeError,
 } = useZodForm({ initial: { code: '' }, schema: otpCodeSchema });
-
-const fieldLabels = { email: 'Email', code: 'Sign-in code' };
+useFocusFirstInvalid(emailAttempts, emailErrors);
+useFocusFirstInvalid(codeAttempts, codeErrors);
 
 const send = (): void => submitEmail(() => emailForm.post('/login/otp', { preserveScroll: true }));
 const verify = (): void =>
@@ -76,11 +75,6 @@ const verify = (): void =>
         </Link>
 
         <form v-if="onCodeStep" class="flex flex-col gap-4" novalidate @submit.prevent="verify">
-            <FormErrorSummary
-                :errors="codeErrors"
-                :labels="fieldLabels"
-                :submit-attempts="codeAttempts"
-            />
             <OtpField
                 v-model="codeForm.code"
                 label="Sign-in code"
@@ -104,11 +98,6 @@ const verify = (): void =>
         </form>
 
         <form v-else class="flex flex-col gap-4" novalidate @submit.prevent="send">
-            <FormErrorSummary
-                :errors="emailErrors"
-                :labels="fieldLabels"
-                :submit-attempts="emailAttempts"
-            />
             <TextField
                 v-model="emailForm.email"
                 label="Email"

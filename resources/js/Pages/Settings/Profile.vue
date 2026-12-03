@@ -24,6 +24,7 @@ import FormActions from '@/Components/Forms/FormActions.vue';
 import FormErrorSummary from '@/Components/Forms/FormErrorSummary.vue';
 import PhoneField from '@/Components/Forms/PhoneField.vue';
 import SelectField from '@/Components/Forms/SelectField.vue';
+import PersonNameField from '@/Components/Forms/PersonNameField.vue';
 import TextField from '@/Components/Forms/TextField.vue';
 import UnsavedChangesDialog from '@/Components/Forms/UnsavedChangesDialog.vue';
 import PageHeader from '@/Components/PageHeader.vue';
@@ -384,7 +385,7 @@ const totp = computed(() => {
                                 :submit-attempts="detailAttempts"
                             />
                             <div class="grid gap-4 sm:grid-cols-2">
-                                <TextField
+                                <PersonNameField
                                     label="First name"
                                     name="first_name"
                                     required
@@ -394,7 +395,7 @@ const totp = computed(() => {
                                     @update:model-value="setDetail('first_name', $event)"
                                     @blur="touchDetails('first_name')"
                                 />
-                                <TextField
+                                <PersonNameField
                                     label="Last name"
                                     name="last_name"
                                     autocomplete="family-name"

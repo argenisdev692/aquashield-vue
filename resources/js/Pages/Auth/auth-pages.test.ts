@@ -84,14 +84,28 @@ describe('auth pages', () => {
         expect(document.activeElement).toBe(emailInput().element);
     });
 
-    it('blocks an empty sign-in and focuses the error summary', async () => {
+    it('shows each error once, beside its field, and focuses the first', async () => {
         const wrapper = await render(Login, { canResetPassword: false });
 
         await wrapper.find('form').trigger('submit');
         await flushPromises();
 
-        const summary = wrapper.find('[role="alert"][tabindex="-1"]');
-        expect(summary.text()).toContain('Enter a valid email address');
-        expect(document.activeElement).toBe(summary.element);
+        expect(wrapper.text().split('Enter a valid email address')).toHaveLength(2);
+        expect(wrapper.text()).not.toContain('Please fix');
+        expect(document.activeElement).toBe(wrapper.find('input[name="email"]').element);
+    });
+
+    it('says refused credentials once, above the form', async () => {
+        const wrapper = await render(Login, { canResetPassword: false });
+        const { loginForm } = wrapper.vm as unknown as {
+            loginForm: { setError: (field: 'email', message: string) => void };
+        };
+
+        loginForm.setError('email', 'These credentials do not match our records.');
+        await flushPromises();
+
+        expect(wrapper.text().split('These credentials do not match')).toHaveLength(2);
+        expect(wrapper.find('[data-form-alert]').exists()).toBe(true);
+        expect(wrapper.find('input[name="email"]').attributes('aria-invalid')).toBeUndefined();
     });
 });

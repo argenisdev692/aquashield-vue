@@ -1,7 +1,5 @@
 <script setup lang="ts">
-/** Page title, optional subtitle and actions, followed by the flash region. */
-import FlashBanner from '@/Components/FlashBanner.vue';
-
+/** Page title, optional subtitle and actions. */
 const { title, subtitle = undefined } = defineProps<{ title: string; subtitle?: string }>();
 </script>
 
@@ -22,5 +20,4 @@ const { title, subtitle = undefined } = defineProps<{ title: string; subtitle?: 
             <slot name="actions" />
         </div>
     </div>
-    <FlashBanner class="mt-4" />
 </template>

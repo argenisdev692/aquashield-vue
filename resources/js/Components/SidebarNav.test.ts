@@ -4,7 +4,7 @@ import { enableAutoUnmount, mount } from '@vue/test-utils';
 import { TooltipProvider } from 'reka-ui';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h } from 'vue';
-import { dashboardGroups, groupedPrimaryNav, type NavGroup } from '@/lib/navigation';
+import { groupedPrimaryNav, type NavGroup } from '@/lib/navigation';
 import { a11yViolations } from '@/test/a11y';
 
 vi.mock('@inertiajs/vue3', async () => ({
@@ -77,12 +77,12 @@ describe('SidebarNav sections', () => {
 
     it('keeps every destination reachable when collapsed to icons', () => {
         const wrapper = render({
-            groups: dashboardGroups('/dashboard', PERMISSIONS, CAPABILITIES),
+            groups: groupedPrimaryNav(PERMISSIONS, CAPABILITIES),
             currentPath: '/dashboard',
             collapsed: true,
         });
 
         expect(toggle(wrapper, 'Workspace')).toBeUndefined();
-        expect(links(wrapper)).toEqual(expect.arrayContaining(['Users', 'Settings']));
+        expect(links(wrapper)).toEqual(expect.arrayContaining(['Users', 'Dashboard']));
     });
 });

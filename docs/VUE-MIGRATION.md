@@ -78,7 +78,8 @@ Behaviour that differs from the React version, on purpose:
 
 - A rejected role or permission delete (403, 404, server or network failure) shows inside the dialog;
   these use `writeFailureHandlers` from `lib/inertia-errors.ts`.
-- `FlashBanner` closes a success message after seven seconds; hover or focus holds it and errors stay.
+- Flashed messages are Sonner toasts (`FlashToaster`), top right. A confirmation leaves after five
+  seconds; an error stays until closed (decided 2026-12-03; it replaces the inline `FlashBanner`).
 
 ### CompanyData, form components, Appointments and Availability (ported 2026-12-03)
 

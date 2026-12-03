@@ -278,9 +278,11 @@ export matches the screen. Validate `date_from <= date_to` before sending.
 
 ## 10. Feedback and notifications
 
-There is no toast library. Use `FormErrorSummary` / field errors for form failures and a `Dialog`
-for destructive confirmation. If a screen genuinely needs toasts, that is a dependency decision:
-mount one `Sonner` in the layout and never a second. Never `window.confirm()` or `window.alert()`.
+Flashed `status` and `error` messages are Sonner toasts: `Components/FlashToaster.vue`, mounted once
+in `AppLayout`, top right: confirmations for five seconds, errors until closed. Never mount a second
+`Toaster`. Form failures are field errors, never toasts: long forms add `FormErrorSummary`; short
+access forms use `useFocusFirstInvalid` and `FormAlert` for what no field owns. Use a `Dialog` for
+destructive confirmation. Never `window.confirm()` or `window.alert()`.
 
 ## 11. Forms
 

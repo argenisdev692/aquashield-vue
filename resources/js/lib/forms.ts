@@ -15,6 +15,7 @@
  */
 import {
     computed,
+    nextTick,
     onWatcherCleanup,
     shallowRef,
     toValue,
@@ -252,8 +253,8 @@ export function useZodForm<T extends FormDataType<T>>(options: UseZodFormOptions
 
     /*
      * `submit` does not focus here: the `aria-invalid` attributes are not in the
-     * DOM yet. `FormErrorSummary` focuses itself once the errors render, which
-     * also covers a server 422 arriving after the visit.
+     * DOM yet. `FormErrorSummary` or `useFocusFirstInvalid` focuses once the
+     * errors render, which also covers a server 422 arriving after the visit.
      */
     const submit = (action: () => void): void => {
         // Enter bypasses a disabled button; the form state is the real guard.
@@ -285,6 +286,53 @@ export function useZodForm<T extends FormDataType<T>>(options: UseZodFormOptions
         setFields,
         submit,
     };
+}
+
+/**
+ * Focus for a form that shows its errors only beside the fields: after a submit,
+ * the first invalid control (or the form's `FormAlert`). A server answer that
+ * arrives later does not pull the user out of a field they are typing in. Long
+ * forms use `FormErrorSummary`, which does its own focusing.
+ */
+export function useFocusFirstInvalid(
+    submitAttempts: Readonly<Ref<number>>,
+    errors: Readonly<Ref<FormErrorMap>>,
+): void {
+    let awaitingServer = false;
+
+    const focusFirst = (): void => {
+        void nextTick(() =>
+            document
+                .querySelector<HTMLElement>('[data-form-alert], [aria-invalid="true"]')
+                ?.focus(),
+        );
+    };
+
+    const isTextEntry = (element: Element | null): boolean =>
+        element?.matches('input, textarea, select, [contenteditable="true"]') ?? false;
+
+    watch(
+        () => [submitAttempts.value, Object.keys(errors.value).length] as const,
+        ([attempts, count], [previousAttempts, previousCount]) => {
+            if (attempts > previousAttempts) {
+                awaitingServer = count === 0;
+
+                if (count > 0) {
+                    focusFirst();
+                }
+
+                return;
+            }
+
+            if (awaitingServer && previousCount === 0 && count > 0) {
+                awaitingServer = false;
+
+                if (!isTextEntry(document.activeElement)) {
+                    focusFirst();
+                }
+            }
+        },
+    );
 }
 
 /**

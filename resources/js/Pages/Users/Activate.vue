@@ -8,10 +8,10 @@ import { Head, Link } from '@inertiajs/vue3';
 import { Circle, CircleCheck, ShieldCheck } from '@lucide/vue';
 import AuthLayout from '@/layouts/AuthLayout.vue';
 import AppButton from '@/Components/Forms/AppButton.vue';
-import FormErrorSummary from '@/Components/Forms/FormErrorSummary.vue';
 import PasswordField from '@/Components/Forms/PasswordField.vue';
 import { PASSWORD_HINT, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '@/lib/auth';
-import { useZodForm } from '@/lib/forms';
+import FormAlert from '@/Components/Forms/FormAlert.vue';
+import { useFocusFirstInvalid, useZodForm } from '@/lib/forms';
 import { cn } from '@/lib/utils';
 import { activateAccountSchema } from '@/Modules/Users/schemas/activation';
 
@@ -30,6 +30,7 @@ const { form, errors, submit, submitAttempts, touch, setField } = useZodForm({
     initial: { password: '', password_confirmation: '' },
     schema: activateAccountSchema,
 });
+useFocusFirstInvalid(submitAttempts, errors);
 
 const LABELS = ['Very weak', 'Weak', 'Fair', 'Good', 'Strong'];
 
@@ -134,15 +135,8 @@ const onSubmit = (): void => {
         </div>
 
         <form class="flex flex-col gap-4" novalidate @submit.prevent="onSubmit">
-            <FormErrorSummary
-                :errors="errors"
-                :labels="{
-                    password: 'Password',
-                    password_confirmation: 'Confirm password',
-                    invitation: 'Invitation',
-                }"
-                :submit-attempts="submitAttempts"
-            />
+            <!-- The invitation has no field of its own. -->
+            <FormAlert :message="errors.invitation" />
 
             <PasswordField
                 label="Password"

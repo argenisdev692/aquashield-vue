@@ -49,10 +49,19 @@ const resync = (event: Event): void => {
     }
 
     const input = event.target as HTMLInputElement;
+    const typed = input.value;
+    // Null on input types without a selection, such as email.
+    const caret = input.selectionStart;
 
     void nextTick(() => {
         if (input.value !== model.value) {
             input.value = model.value;
+        }
+
+        // Rewriting the value sends the caret to the end: put it back.
+        if (typed !== model.value && caret !== null && document.activeElement === input) {
+            const at = Math.max(0, caret - (typed.length - model.value.length));
+            input.setSelectionRange(at, at);
         }
     });
 };

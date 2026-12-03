@@ -9,12 +9,12 @@ import { Head, Link, router } from '@inertiajs/vue3';
 import { ChevronDown, KeyRound, Mail, ShieldCheck } from '@lucide/vue';
 import AuthLayout from '@/layouts/AuthLayout.vue';
 import AppButton from '@/Components/Forms/AppButton.vue';
+import FormAlert from '@/Components/Forms/FormAlert.vue';
 import CheckboxField from '@/Components/Forms/CheckboxField.vue';
-import FormErrorSummary from '@/Components/Forms/FormErrorSummary.vue';
 import OtpField from '@/Components/Forms/OtpField.vue';
 import PasswordField from '@/Components/Forms/PasswordField.vue';
 import TextField from '@/Components/Forms/TextField.vue';
-import { useZodForm } from '@/lib/forms';
+import { useFocusFirstInvalid, useZodForm } from '@/lib/forms';
 import { cn } from '@/lib/utils';
 import { useEmailCodeLogin } from '@/Modules/Auth/composables/useEmailCodeLogin';
 import { usePasskeyLogin } from '@/Modules/Auth/composables/usePasskeyLogin';
@@ -100,6 +100,10 @@ const {
     initial: { email: demoCredentials?.email ?? '', code: '' },
     schema: authenticatorSchema,
 });
+useFocusFirstInvalid(loginAttempts, loginErrors);
+useFocusFirstInvalid(emailCodeAttempts, emailCodeErrors);
+useFocusFirstInvalid(codeAttempts, codeErrors);
+useFocusFirstInvalid(authenticatorAttempts, authenticatorErrors);
 
 // One address for every transport, so it is never typed twice.
 const email = computed({
@@ -220,13 +224,6 @@ const heading = computed(() => {
     return { title: 'Sign in', subtitle: 'Access your account' };
 });
 
-const fieldLabels = {
-    email: 'Email',
-    password: 'Password',
-    remember: 'Remember me',
-    code: 'Sign-in code',
-};
-
 const linkClass =
     'rounded-sm text-sm font-medium text-aq-accent transition-colors hover:text-aq-accent-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-aq-accent motion-reduce:transition-none';
 </script>
@@ -281,11 +278,8 @@ const linkClass =
             </div>
 
             <form class="flex flex-col gap-4" novalidate @submit.prevent="login">
-                <FormErrorSummary
-                    :errors="loginErrors"
-                    :labels="fieldLabels"
-                    :submit-attempts="loginAttempts"
-                />
+                <!-- Refused credentials are about the attempt, not about the email field. -->
+                <FormAlert :message="loginForm.errors.email" />
                 <!-- Both tokens: `webauthn` alone would hide the field from password managers. -->
                 <TextField
                     v-model="email"
@@ -295,7 +289,7 @@ const linkClass =
                     autocomplete="username webauthn"
                     required
                     autofocus
-                    :error="loginErrors.email"
+                    :error="loginForm.errors.email ? undefined : loginErrors.email"
                     @blur="touchLogin('email')"
                 />
                 <PasswordField
@@ -380,11 +374,6 @@ const linkClass =
         <template v-else-if="step === 'email-code' && emailCodeStep === 'email'">
             <BackToSignIn @back="goTo('password')" />
             <form class="flex flex-col gap-4" novalidate @submit.prevent="sendCode">
-                <FormErrorSummary
-                    :errors="emailCodeErrors"
-                    :labels="fieldLabels"
-                    :submit-attempts="emailCodeAttempts"
-                />
                 <p
                     v-if="emailCodeError"
                     role="alert"
@@ -423,11 +412,6 @@ const linkClass =
                 >
                     {{ emailCodeError }}
                 </p>
-                <FormErrorSummary
-                    :errors="codeErrors"
-                    :labels="fieldLabels"
-                    :submit-attempts="codeAttempts"
-                />
                 <OtpField
                     v-model="codeForm.code"
                     label="Sign-in code"
@@ -450,11 +434,7 @@ const linkClass =
         <template v-else>
             <BackToSignIn @back="goTo('password')" />
             <form class="flex flex-col gap-4" novalidate @submit.prevent="signInWithAuthenticator">
-                <FormErrorSummary
-                    :errors="authenticatorErrors"
-                    :labels="fieldLabels"
-                    :submit-attempts="authenticatorAttempts"
-                />
+                <FormAlert :message="authenticatorForm.errors.email" />
                 <TextField
                     v-model="email"
                     label="Email"
@@ -463,7 +443,7 @@ const linkClass =
                     autocomplete="username"
                     required
                     autofocus
-                    :error="authenticatorErrors.email"
+                    :error="authenticatorForm.errors.email ? undefined : authenticatorErrors.email"
                     @blur="touchAuthenticator('email')"
                 />
                 <OtpField

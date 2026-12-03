@@ -2,11 +2,10 @@
 import { Head } from '@inertiajs/vue3';
 import AuthLayout from '@/layouts/AuthLayout.vue';
 import AppButton from '@/Components/Forms/AppButton.vue';
-import FormErrorSummary from '@/Components/Forms/FormErrorSummary.vue';
 import PasswordField from '@/Components/Forms/PasswordField.vue';
 import TextField from '@/Components/Forms/TextField.vue';
 import { PASSWORD_HINT, PASSWORD_MAX_LENGTH } from '@/lib/auth';
-import { useZodForm } from '@/lib/forms';
+import { useFocusFirstInvalid, useZodForm } from '@/lib/forms';
 import { resetPasswordSchema } from '@/Modules/Auth/schemas/password';
 
 const { email = null, token } = defineProps<{ email?: string | null; token: string }>();
@@ -15,13 +14,7 @@ const { form, errors, submit, submitAttempts, touch, clearError } = useZodForm({
     initial: { token, email: email ?? '', password: '', password_confirmation: '' },
     schema: resetPasswordSchema,
 });
-
-const fieldLabels = {
-    token: 'Token',
-    email: 'Email',
-    password: 'New password',
-    password_confirmation: 'Confirm password',
-};
+useFocusFirstInvalid(submitAttempts, errors);
 
 const reset = (): void =>
     submit(() =>
@@ -36,11 +29,6 @@ const reset = (): void =>
         <Head title="Reset password" />
 
         <form class="flex flex-col gap-4" novalidate @submit.prevent="reset">
-            <FormErrorSummary
-                :errors="errors"
-                :labels="fieldLabels"
-                :submit-attempts="submitAttempts"
-            />
             <TextField
                 v-model="form.email"
                 label="Email"

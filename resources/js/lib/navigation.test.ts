@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dashboardGroups, groupedPrimaryNav, visiblePrimaryNav } from './navigation';
+import { groupedPrimaryNav, visiblePrimaryNav } from './navigation';
 
 const accessPaths = ['/roles', '/permissions'];
 
@@ -88,9 +88,9 @@ describe('groupedPrimaryNav', () => {
     });
 });
 
-describe('dashboardGroups', () => {
-    it('closes the rail with the account group and no duplicate page anchors', () => {
-        const groups = dashboardGroups('/dashboard', allPermissions, manageBoth);
+describe('rail groups', () => {
+    it('lists the work sections only: settings opens from the avatar', () => {
+        const groups = groupedPrimaryNav(allPermissions, manageBoth);
 
         expect(groups.map((group) => group.label)).toEqual([
             undefined,
@@ -98,9 +98,9 @@ describe('dashboardGroups', () => {
             'Content',
             'Organization',
             'System',
-            'Account',
         ]);
-        expect(groups.some((group) => group.label === 'On this page')).toBe(false);
-        expect(groups.at(-1)?.items.map((item) => item.href)).toEqual(['/settings/profile']);
+        expect(groups.flatMap((group) => group.items.map((item) => item.href))).not.toContain(
+            '/settings/profile',
+        );
     });
 });

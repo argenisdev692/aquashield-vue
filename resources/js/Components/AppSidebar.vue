@@ -7,7 +7,7 @@ import CollapseControl from '@/Components/CollapseControl.vue';
 import SidebarAccountFooter from '@/Components/SidebarAccountFooter.vue';
 import SidebarNav from '@/Components/SidebarNav.vue';
 import { Sheet, SheetContent, SheetTitle } from '@/Components/ui/sheet';
-import { dashboardGroups } from '@/lib/navigation';
+import { groupedPrimaryNav } from '@/lib/navigation';
 import { useSidebar } from '@/lib/theme';
 import { cn } from '@/lib/utils';
 
@@ -24,7 +24,7 @@ const { collapsed, toggleCollapsed, isDesktop } = useSidebar();
 const railId = useId();
 
 const groups = computed(() =>
-    dashboardGroups(currentPath, page.props.authPermissions ?? [], {
+    groupedPrimaryNav(page.props.authPermissions ?? [], {
         manageStaff: page.props.canManageStaff === true,
         manageAccess: page.props.canManageAccess === true,
     }),

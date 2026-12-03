@@ -1,29 +1,26 @@
 <script setup lang="ts">
 /**
- * The account block at the foot of the rail. Identity opens settings; the
- * ellipsis (or the avatar when collapsed) opens a menu with sign out, so a
- * mis-aimed click cannot end the session.
+ * The account block at the foot of the rail and the drawer. The avatar and name
+ * open settings; sign out is its own button, apart from them and always visible,
+ * so it needs no menu and works on touch.
  */
 import { computed } from 'vue';
 import { Link, usePage } from '@inertiajs/vue3';
-import { LogOut, MoreHorizontal } from '@lucide/vue';
+import { LogOut } from '@lucide/vue';
 import { Avatar, AvatarFallback, AvatarImage } from '@/Components/ui/avatar';
-import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuLabel,
-    DropdownMenuSeparator,
-    DropdownMenuTrigger,
-} from '@/Components/ui/dropdown-menu';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/Components/ui/tooltip';
 import { useLogout } from '@/lib/auth';
-import { SETTINGS_NAV } from '@/lib/navigation';
+import { isActivePath, SETTINGS_NAV } from '@/lib/navigation';
+import { cn } from '@/lib/utils';
 
 const { collapsed = false } = defineProps<{ collapsed?: boolean }>();
 
 const page = usePage<{ user?: App.Data.Auth.UserData | null }>();
 const user = computed(() => page.props.user ?? null);
 const logout = useLogout();
+
+// The rail has no Settings row, so this block says when that page is open.
+const onSettings = computed(() => isActivePath(page.url.split('?')[0] ?? '', SETTINGS_NAV.href));
 
 const initials = computed(
     () =>
@@ -35,48 +32,35 @@ const initials = computed(
             .map((part) => part.charAt(0).toUpperCase())
             .join('') || 'AS',
 );
+
+// The second click of a double click would post a second sign out.
+const signOut = (event: MouseEvent): void => {
+    if (event.detail <= 1) {
+        logout();
+    }
+};
 </script>
 
 <template>
-    <div v-if="user" :class="collapsed ? 'flex justify-center' : 'flex items-center gap-1'">
-        <Link
-            v-if="!collapsed"
-            :href="SETTINGS_NAV.href"
-            class="hover:bg-surface-0 focus-visible:outline-aq-focus dark:hover:bg-surface-800 flex min-w-0 flex-1 items-center gap-2.5 rounded-lg p-1 transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 motion-reduce:transition-none"
-        >
-            <Avatar class="size-9 shrink-0">
-                <AvatarImage
-                    v-if="user.profile_photo_url"
-                    :src="user.profile_photo_url"
-                    class="object-cover"
-                />
-                <AvatarFallback class="bg-aq-accent/15 text-aq-action text-xs font-semibold">
-                    {{ initials }}
-                </AvatarFallback>
-            </Avatar>
-            <span class="min-w-0 flex-1">
-                <span
-                    class="text-surface-900 dark:text-surface-0 block truncate text-[13px] leading-tight font-medium"
-                    :title="user.name"
-                >
-                    {{ user.name }}
-                </span>
-                <span
-                    class="text-surface-600 dark:text-surface-300 mt-0.5 block truncate text-xs leading-tight"
-                    :title="user.email"
-                >
-                    {{ user.email }}
-                </span>
-            </span>
-        </Link>
-
-        <DropdownMenu>
-            <DropdownMenuTrigger as-child>
-                <button
-                    v-if="collapsed"
-                    type="button"
-                    :aria-label="`Account menu for ${user.name}`"
-                    class="hover:ring-aq-accent/50 focus-visible:outline-aq-focus rounded-full transition-shadow duration-150 hover:ring-2 focus-visible:outline-2 focus-visible:outline-offset-2 motion-reduce:transition-none"
+    <div
+        v-if="user"
+        :class="collapsed ? 'flex flex-col items-center gap-2' : 'flex items-center gap-1'"
+    >
+        <Tooltip :disabled="!collapsed">
+            <TooltipTrigger as-child>
+                <Link
+                    :href="SETTINGS_NAV.href"
+                    :aria-label="collapsed ? `Account settings for ${user.name}` : undefined"
+                    :aria-current="onSettings ? 'page' : undefined"
+                    :class="
+                        cn(
+                            'focus-visible:outline-aq-focus transition-[box-shadow,background-color] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 motion-reduce:transition-none',
+                            collapsed
+                                ? 'hover:ring-aq-accent/50 rounded-full hover:ring-2'
+                                : 'hover:bg-surface-0 dark:hover:bg-surface-800 flex min-w-0 flex-1 items-center gap-2.5 rounded-lg p-1',
+                            onSettings && 'ring-aq-accent ring-2',
+                        )
+                    "
                 >
                     <Avatar class="size-9 shrink-0">
                         <AvatarImage
@@ -90,47 +74,37 @@ const initials = computed(
                             {{ initials }}
                         </AvatarFallback>
                     </Avatar>
-                </button>
-                <button
-                    v-else
-                    type="button"
-                    :aria-label="`Account actions for ${user.name}`"
-                    class="text-surface-500 hover:bg-surface-0 hover:text-surface-900 focus-visible:outline-aq-focus dark:text-surface-300 dark:hover:bg-surface-800 dark:hover:text-surface-0 grid size-8 shrink-0 place-items-center rounded-md transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 motion-reduce:transition-none"
-                >
-                    <MoreHorizontal class="size-4" aria-hidden="true" />
-                </button>
-            </DropdownMenuTrigger>
+                    <span v-if="!collapsed" class="min-w-0 flex-1">
+                        <span
+                            class="text-surface-900 dark:text-surface-0 block truncate text-[13px] leading-tight font-medium"
+                            :title="user.name"
+                        >
+                            {{ user.name }}
+                        </span>
+                        <span
+                            class="text-surface-600 dark:text-surface-300 mt-0.5 block truncate text-xs leading-tight"
+                            :title="user.email"
+                        >
+                            {{ user.email }}
+                        </span>
+                    </span>
+                </Link>
+            </TooltipTrigger>
+            <TooltipContent v-if="collapsed" side="right">Account settings</TooltipContent>
+        </Tooltip>
 
-            <!-- A panel beside a 72px rail opens right so it stays on screen. -->
-            <DropdownMenuContent
-                :side="collapsed ? 'right' : 'top'"
-                align="end"
-                :side-offset="8"
-                class="w-60"
-            >
-                <DropdownMenuLabel class="flex flex-col gap-0.5 px-2 py-1.5">
-                    <span class="text-surface-900 dark:text-surface-0 truncate text-sm font-medium">
-                        {{ user.name }}
-                    </span>
-                    <span
-                        class="text-surface-600 dark:text-surface-300 truncate text-xs font-normal"
-                    >
-                        {{ user.email }}
-                    </span>
-                </DropdownMenuLabel>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem as-child class="gap-2">
-                    <Link :href="SETTINGS_NAV.href">
-                        <component :is="SETTINGS_NAV.icon" class="size-4" aria-hidden="true" />
-                        Account settings
-                    </Link>
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem class="gap-2" @select="logout()">
+        <Tooltip>
+            <TooltipTrigger as-child>
+                <button
+                    type="button"
+                    aria-label="Sign out"
+                    class="text-surface-500 hover:bg-surface-0 hover:text-surface-900 focus-visible:outline-aq-focus dark:text-surface-300 dark:hover:bg-surface-800 dark:hover:text-surface-0 grid size-9 shrink-0 place-items-center rounded-md transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 motion-reduce:transition-none"
+                    @click="signOut"
+                >
                     <LogOut class="size-4" aria-hidden="true" />
-                    Sign out
-                </DropdownMenuItem>
-            </DropdownMenuContent>
-        </DropdownMenu>
+                </button>
+            </TooltipTrigger>
+            <TooltipContent :side="collapsed ? 'right' : 'top'">Sign out</TooltipContent>
+        </Tooltip>
     </div>
 </template>

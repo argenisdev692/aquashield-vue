@@ -20,11 +20,11 @@ import CheckboxField from '@/Components/Forms/CheckboxField.vue';
 import DateField from '@/Components/Forms/DateField.vue';
 import PhoneField from '@/Components/Forms/PhoneField.vue';
 import SelectField from '@/Components/Forms/SelectField.vue';
+import PersonNameField from '@/Components/Forms/PersonNameField.vue';
 import TextField from '@/Components/Forms/TextField.vue';
 import TextareaField from '@/Components/Forms/TextareaField.vue';
 import type { FormErrorMap } from '@/lib/forms';
 import type { AddressSelection } from '@/lib/google-maps';
-import { PERSON_NAME_MAX, filterPersonNameInput, normalizePersonName } from '@/lib/names';
 import { regionForAddress, regionLabel } from '@/lib/regions';
 import type { LeadFormValues } from '../schemas/lead';
 
@@ -71,19 +71,6 @@ const INSPECTION_STATUSES = [
 const ownerOptions = computed(() =>
     options.owners.map((owner) => ({ value: owner.uuid, label: owner.name })),
 );
-
-const updateName = (key: 'first_name' | 'last_name', value: string): void =>
-    update({ [key]: filterPersonNameInput(value) });
-
-const blurName = (key: 'first_name' | 'last_name'): void => {
-    const normalized = normalizePersonName(values[key]);
-
-    if (normalized !== values[key]) {
-        update({ [key]: normalized });
-    }
-
-    emit('blur', key);
-};
 
 /*
  * Google returns the street line only. Address 2 is deliberately absent:
@@ -141,7 +128,7 @@ const sectionTitle = 'text-sm font-semibold text-surface-900 dark:text-surface-0
         <section class="grid gap-4 md:grid-cols-2">
             <h2 :class="[sectionTitle, 'md:col-span-2']">Contact</h2>
 
-            <TextField
+            <PersonNameField
                 label="First name"
                 name="first_name"
                 :model-value="values.first_name"
@@ -149,22 +136,18 @@ const sectionTitle = 'text-sm font-semibold text-surface-900 dark:text-surface-0
                 required
                 autofocus
                 autocomplete="given-name"
-                autocapitalize="words"
-                :maxlength="PERSON_NAME_MAX"
-                @update:model-value="updateName('first_name', $event)"
-                @blur="blurName('first_name')"
+                @update:model-value="update({ first_name: $event })"
+                @blur="emit('blur', 'first_name')"
             />
-            <TextField
+            <PersonNameField
                 label="Last name"
                 name="last_name"
                 :model-value="values.last_name"
                 :error="errors.last_name"
                 required
                 autocomplete="family-name"
-                autocapitalize="words"
-                :maxlength="PERSON_NAME_MAX"
-                @update:model-value="updateName('last_name', $event)"
-                @blur="blurName('last_name')"
+                @update:model-value="update({ last_name: $event })"
+                @blur="emit('blur', 'last_name')"
             />
             <TextField
                 v-if="showCompany"
