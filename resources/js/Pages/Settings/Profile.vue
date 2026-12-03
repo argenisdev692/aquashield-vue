@@ -249,7 +249,7 @@ const totp = computed(() => {
 </script>
 
 <template>
-    <Head title="Settings — AquaShield" />
+    <Head title="Settings" />
     <PageHeader title="Settings" />
 
     <div class="mx-auto mt-6 w-full max-w-5xl space-y-6">

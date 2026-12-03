@@ -11,6 +11,12 @@
  * Returning `false` from either callback cancels Inertia's own handling, so the
  * page keeps the record on screen and renders this copy in place.
  */
+/**
+ * A handled write never reaches Inertia's global `networkError` event, so it is
+ * announced here for diagnostics. An event keeps `lib/` free of module imports.
+ */
+export const WRITE_NETWORK_FAILURE_EVENT = 'app:write-network-failure';
+
 export const NETWORK_ERROR_COPY =
     'The request could not reach the server. Check your connection and try again.';
 
@@ -31,7 +37,11 @@ export function writeFailureHandlers(
 
             return false;
         },
-        onNetworkError: (): false => {
+        onNetworkError: (error?: Error): false => {
+            // Optional call: there is no event target outside a browser.
+            globalThis.dispatchEvent?.(
+                new CustomEvent(WRITE_NETWORK_FAILURE_EVENT, { detail: error }),
+            );
             report(NETWORK_ERROR_COPY);
 
             return false;

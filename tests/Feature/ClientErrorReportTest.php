@@ -52,6 +52,17 @@ it('accepts the label of a query that stayed failed', function () use ($report) 
         ->assertNoContent();
 });
 
+it('accepts a visit that never reached the server', function () use ($report) {
+    $this->actingAs(User::factory()->create())
+        ->postJson('/client-errors', $report([
+            'kind' => 'network',
+            'name' => 'HttpNetworkError',
+            'info' => 'visit post',
+            'source' => null,
+        ]))
+        ->assertNoContent();
+});
+
 it('does not echo a path that matches no route', function () use ($report) {
     Log::spy();
 

@@ -110,7 +110,7 @@ const peak = computed(() => (series ? Math.max(...series) : 0));
                 <div class="mt-auto flex items-center justify-between gap-2 pt-3">
                     <span
                         v-if="delta !== null"
-                        class="border-aq-content-line bg-surface-50 text-surface-600 dark:bg-aq-card-hover dark:text-surface-200 inline-flex min-w-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium"
+                        class="border-aq-content-line bg-surface-50 text-surface-600 dark:bg-aq-card-hover dark:text-surface-200 inline-flex min-w-0 items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium"
                     >
                         <svg
                             aria-hidden="true"

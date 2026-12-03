@@ -124,7 +124,7 @@ const restore = (): void => {
 </script>
 
 <template>
-    <Head :title="record.blog_category_name" />
+    <Head :title="`${record.blog_category_name} · Blog category`" />
     <PageHeader :title="record.blog_category_name">
         <template #actions>
             <Button as-child variant="outline">

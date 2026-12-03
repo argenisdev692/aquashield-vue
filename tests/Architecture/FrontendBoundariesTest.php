@@ -170,7 +170,11 @@ it('limits network I/O in lib to the declared transport helpers', function () us
      * `crud-table.ts` carries the bulk delete/restore that five list screens
      * share (Rule of Three — five hook copies would be worse).
      */
-    $lib = tsFilesIn("$projectPath/resources/js/lib", $projectPath);
+    // A test calls the transport to exercise it; only shipped modules are listed.
+    $lib = array_values(array_filter(
+        tsFilesIn("$projectPath/resources/js/lib", $projectPath),
+        fn (string $file): bool => ! str_ends_with($file, '.test.ts'),
+    ));
 
     $hits = tsxFilesMatching(
         $lib,
@@ -345,6 +349,33 @@ it('no raw tailwind palette colour in tsx sources', function () use ($appTsx, $p
 });
 
 /* --------------------------------------------------- motion that announces itself */
+
+const SUB_12PX_TEXT_CLASS = '~text-\[(?:(?:\d|1[01])(?:\.\d+)?px|0\.(?:[0-6]\d*|7(?:[0-4]\d*)?)rem)\]~';
+
+it('no text is set below 12px', function () use ($appTsx, $frontendTs, $projectPath) {
+    $offenders = [];
+
+    foreach ([...$appTsx, ...$frontendTs] as $file) {
+        $source = (string) file_get_contents("$projectPath/$file");
+
+        if (preg_match(SUB_12PX_TEXT_CLASS, $source) === 1) {
+            $offenders[] = $file;
+        }
+    }
+
+    expect($offenders)->toBe([]);
+});
+
+it('recognises the sizes the 12px rule is about', function () {
+    // A broken pattern matches nothing, and the rule above would pass vacuously.
+    foreach (['text-[8px]', 'text-[10px]', 'text-[11.5px]', 'text-[0.625rem]', 'text-[0.7rem]'] as $small) {
+        expect(preg_match(SUB_12PX_TEXT_CLASS, $small))->toBe(1, $small);
+    }
+
+    foreach (['text-xs', 'text-[12px]', 'text-[13px]', 'text-[0.75rem]', 'text-[0.8rem]', 'text-[2rem]'] as $fine) {
+        expect(preg_match(SUB_12PX_TEXT_CLASS, $fine))->toBe(0, $fine);
+    }
+});
 
 it('every interactive state carries a transition', function () use ($appTsx, $projectPath) {
     // A hover or focus-visible that changes colour with no duration does not

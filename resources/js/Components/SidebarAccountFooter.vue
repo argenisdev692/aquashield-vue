@@ -62,7 +62,7 @@ const initials = computed(
                     {{ user.name }}
                 </span>
                 <span
-                    class="text-surface-600 dark:text-surface-300 mt-0.5 block truncate text-[11px] leading-tight"
+                    class="text-surface-600 dark:text-surface-300 mt-0.5 block truncate text-xs leading-tight"
                     :title="user.email"
                 >
                     {{ user.email }}

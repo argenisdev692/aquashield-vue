@@ -35,7 +35,7 @@ const {
                 AquaShield
             </span>
             <span
-                class="text-surface-500 dark:text-surface-300 mt-0.5 truncate text-[0.625rem] font-medium tracking-[0.14em] uppercase"
+                class="text-surface-500 dark:text-surface-300 mt-0.5 truncate text-xs font-medium tracking-[0.14em] uppercase"
             >
                 Restoration LLC
             </span>

@@ -173,7 +173,7 @@ const details = computed(() => [
 </script>
 
 <template>
-    <Head :title="user.name" />
+    <Head :title="`${user.name} · User`" />
     <PageHeader
         :title="user.name"
         :subtitle="user.username === null ? user.email : `${user.email} · @${user.username}`"

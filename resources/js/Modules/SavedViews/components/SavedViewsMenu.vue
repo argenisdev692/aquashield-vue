@@ -100,7 +100,7 @@ const confirmDelete = async (): Promise<void> => {
                 <span class="max-w-36 truncate">{{ activeView?.name ?? 'Views' }}</span>
                 <span
                     v-if="views.length > 0"
-                    class="bg-surface-100 text-surface-600 dark:bg-surface-800 dark:text-surface-300 rounded-full px-1.5 py-0.5 text-[11px] font-semibold tabular-nums"
+                    class="bg-surface-100 text-surface-600 dark:bg-surface-800 dark:text-surface-300 rounded-full px-1.5 py-0.5 text-xs font-semibold tabular-nums"
                 >
                     {{ views.length }}
                 </span>

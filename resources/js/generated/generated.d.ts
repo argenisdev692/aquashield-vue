@@ -1907,7 +1907,7 @@ declare namespace Shared {
         namespace Enums {
             export type BillingUnit = 'UNIT' | 'HOUR' | 'SESSION' | 'DAY' | 'MONTH';
             export type ClientErrorKind =
-                'render' | 'vue' | 'script' | 'promise' | 'chunk' | 'query';
+                'render' | 'vue' | 'script' | 'promise' | 'chunk' | 'query' | 'network';
             export type Currency = 'EUR' | 'USD' | 'GBP';
             export type Permission =
                 | 'VIEW_ANY_USER'

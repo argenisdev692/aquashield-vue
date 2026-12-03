@@ -37,7 +37,7 @@ const currentLabel = computed(() =>
 
 <template>
     <div class="flex flex-col gap-1.5">
-        <span :id="id" class="text-surface-600 dark:text-surface-300 text-xs font-medium">
+        <span :id="id" class="text-surface-700 dark:text-surface-200 text-sm font-medium">
             {{ label }}
         </span>
         <Select

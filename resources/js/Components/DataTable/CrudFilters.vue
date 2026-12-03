@@ -126,7 +126,7 @@ const usesList = (def: CrudFilterDef): boolean =>
                     Filters
                     <span
                         v-if="activeCount > 0"
-                        class="bg-aq-accent/15 text-aq-accent rounded-full px-1.5 py-0.5 text-[11px] font-semibold tabular-nums"
+                        class="bg-aq-accent/15 text-aq-accent rounded-full px-1.5 py-0.5 text-xs font-semibold tabular-nums"
                     >
                         {{ activeCount }}
                     </span>

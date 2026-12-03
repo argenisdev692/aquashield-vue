@@ -99,7 +99,7 @@ const onKeydown = (event: KeyboardEvent): void => {
 const optionId = (index: number): string => `${listId}-option-${index}`;
 
 const KBD =
-    'inline-flex h-5 min-w-5 items-center justify-center rounded border border-surface-200 bg-surface-50 px-1 font-sans text-[10px] font-medium text-surface-600 dark:border-surface-700 dark:bg-surface-800 dark:text-surface-300';
+    'inline-flex h-5 min-w-5 items-center justify-center rounded border border-surface-200 bg-surface-50 px-1 font-sans text-xs font-medium text-surface-600 dark:border-surface-700 dark:bg-surface-800 dark:text-surface-300';
 </script>
 
 <template>
@@ -159,7 +159,7 @@ const KBD =
                     >
                         <p
                             aria-hidden="true"
-                            class="text-surface-500 dark:text-surface-300 px-3 pt-2 pb-1 text-[11px] font-semibold tracking-[0.14em] uppercase"
+                            class="text-surface-500 dark:text-surface-300 px-3 pt-2 pb-1 text-xs font-semibold tracking-[0.14em] uppercase"
                         >
                             {{ group.label }}
                         </p>
@@ -192,7 +192,7 @@ const KBD =
                 </div>
 
                 <div
-                    class="border-surface-200 text-surface-500 dark:border-surface-700 dark:text-surface-300 flex items-center gap-4 border-t px-4 py-2.5 text-[11px]"
+                    class="border-surface-200 text-surface-500 dark:border-surface-700 dark:text-surface-300 flex items-center gap-4 border-t px-4 py-2.5 text-xs"
                 >
                     <span class="flex items-center gap-1">
                         <kbd :class="KBD">↑</kbd><kbd :class="KBD">↓</kbd> navigate

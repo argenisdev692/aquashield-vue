@@ -110,7 +110,7 @@ const MUTED = 'text-surface-500 dark:text-surface-300';
 </script>
 
 <template>
-    <Head :title="record.title" />
+    <Head :title="`${record.title} · Post`" />
     <PageHeader title="Post preview" :subtitle="record.slug">
         <template #actions>
             <Button as-child variant="outline" size="header">

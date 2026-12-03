@@ -108,7 +108,7 @@ const navLink =
                     </span>
                     <span
                         v-if="brand.rest"
-                        class="text-aq-ink-muted mt-0.5 text-[0.625rem] font-medium tracking-[0.16em] uppercase"
+                        class="text-aq-ink-muted mt-0.5 text-xs font-medium tracking-[0.16em] uppercase"
                     >
                         {{ brand.rest }}
                     </span>

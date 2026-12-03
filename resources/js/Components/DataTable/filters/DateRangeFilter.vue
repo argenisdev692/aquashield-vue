@@ -65,7 +65,7 @@ const applyPreset = (preset: DatePreset): void => {
 
 <template>
     <div role="group" :aria-labelledby="groupId" class="flex flex-col gap-1.5">
-        <span :id="groupId" class="text-surface-600 dark:text-surface-300 text-xs font-medium">
+        <span :id="groupId" class="text-surface-700 dark:text-surface-200 text-sm font-medium">
             {{ label }}
         </span>
         <div class="grid grid-cols-2 gap-2">

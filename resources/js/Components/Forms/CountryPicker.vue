@@ -135,7 +135,7 @@ const choose = (code: CountryCode): void => {
                         </span>
                         <span class="min-w-0 flex-1 truncate">{{ option.name }}</span>
                         <span
-                            class="text-surface-500 dark:text-surface-300 shrink-0 font-mono text-[11px] tracking-wide uppercase"
+                            class="text-surface-500 dark:text-surface-300 shrink-0 font-mono text-xs tracking-wide uppercase"
                         >
                             {{ option.code }}
                         </span>
@@ -147,7 +147,7 @@ const choose = (code: CountryCode): void => {
                     </CommandItem>
                 </CommandList>
                 <div
-                    class="border-surface-200/80 text-surface-500 dark:border-surface-700 dark:text-surface-300 -mx-1 -mb-1 flex items-center justify-between rounded-b-xl border-t px-3 py-2 text-[11px]"
+                    class="border-surface-200/80 text-surface-500 dark:border-surface-700 dark:text-surface-300 -mx-1 -mb-1 flex items-center justify-between rounded-b-xl border-t px-3 py-2 text-xs"
                 >
                     <span>{{ COUNTRY_OPTIONS.length }} countries</span>
                     <span aria-hidden="true">↑↓ move · ↵ select · esc close</span>

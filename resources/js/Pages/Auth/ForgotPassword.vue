@@ -19,7 +19,7 @@ const send = (): void => submit(() => form.post('/forgot-password'));
 
 <template>
     <AuthLayout title="Reset password" subtitle="We'll email you a reset link">
-        <Head title="Reset password" />
+        <Head title="Forgot password" />
 
         <p
             v-if="status"

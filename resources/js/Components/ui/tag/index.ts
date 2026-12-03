@@ -3,7 +3,7 @@ import { cva, type VariantProps } from 'class-variance-authority';
 export { default as Tag } from './Tag.vue';
 
 export const tagVariants = cva(
-    'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold uppercase tracking-tighter',
+    'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold uppercase tracking-normal',
     {
         variants: {
             variant: {

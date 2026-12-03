@@ -108,7 +108,7 @@ const MUTED = 'text-surface-600 dark:text-surface-300';
 </script>
 
 <template>
-    <Head :title="backup.filename" />
+    <Head :title="`${backup.filename} · Backup`" />
     <PageHeader title="Backup details" />
 
     <nav aria-label="Breadcrumb" class="my-4">

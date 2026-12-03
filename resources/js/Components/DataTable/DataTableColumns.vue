@@ -67,7 +67,7 @@ const reset = (): void => {
                 Columns
                 <span
                     v-if="hiddenCount > 0"
-                    class="bg-surface-100 text-surface-600 dark:bg-surface-800 dark:text-surface-300 rounded-full px-1.5 py-0.5 text-[11px] font-semibold tabular-nums"
+                    class="bg-surface-100 text-surface-600 dark:bg-surface-800 dark:text-surface-300 rounded-full px-1.5 py-0.5 text-xs font-semibold tabular-nums"
                 >
                     {{ hiddenCount }}
                 </span>
@@ -79,7 +79,7 @@ const reset = (): void => {
                 <PopoverTitle class="text-surface-900 dark:text-surface-0 text-sm font-semibold">
                     Columns
                 </PopoverTitle>
-                <span class="text-surface-500 dark:text-surface-300 text-[11px] tabular-nums">
+                <span class="text-surface-500 dark:text-surface-300 text-xs tabular-nums">
                     {{ rows.length - hiddenCount }} of {{ rows.length }}
                 </span>
             </div>

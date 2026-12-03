@@ -5,7 +5,10 @@ const { requestJson } = vi.hoisted(() => ({
     requestJson: vi.fn<(path: string, options: { body: unknown }) => Promise<unknown>>(),
 }));
 
-vi.mock('@/lib/http', () => ({ requestJson }));
+vi.mock('@/lib/http', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('@/lib/http')>()),
+    requestJson,
+}));
 
 const load = () => import('./clientErrors');
 
@@ -54,6 +57,22 @@ describe('reportClientError', () => {
         }
 
         expect(requestJson).toHaveBeenCalledTimes(10);
+    });
+
+    it('keeps a report the network lost and sends it once the connection is back', async () => {
+        const { flushClientErrors, reportClientError } = await load();
+        requestJson.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+
+        reportClientError('network', failure(), 'visit get');
+        await Promise.resolve();
+        expect(requestJson).toHaveBeenCalledTimes(1);
+
+        flushClientErrors();
+        await Promise.resolve();
+        flushClientErrors();
+
+        expect(requestJson).toHaveBeenCalledTimes(2);
+        expect(requestJson.mock.calls[1]?.[1].body).toMatchObject({ kind: 'network' });
     });
 
     it('reports uncaught errors but not a cancelled request', async () => {

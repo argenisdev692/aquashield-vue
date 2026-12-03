@@ -313,7 +313,7 @@ const PRESSED = 'bg-aq-accent/10 text-aq-accent-text';
                                 Select text in the editor, then add its destination.
                             </p>
                             <form class="flex flex-col gap-3" @submit.prevent.stop="applyLink">
-                                <label :for="`${uid}-link`" class="text-xs font-medium">URL</label>
+                                <label :for="`${uid}-link`" class="text-sm font-medium">URL</label>
                                 <Input
                                     :id="`${uid}-link`"
                                     v-model="href"

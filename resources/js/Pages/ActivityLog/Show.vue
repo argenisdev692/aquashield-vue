@@ -24,7 +24,7 @@ const formatProperty = (value: unknown): string =>
 </script>
 
 <template>
-    <Head :title="activity.event" />
+    <Head :title="`${activity.event} · Activity log`" />
     <PageHeader title="Activity entry" />
 
     <nav aria-label="Breadcrumb" class="mt-6 mb-4">
@@ -39,7 +39,7 @@ const formatProperty = (value: unknown): string =>
                     Activity log
                 </Link>
             </li>
-            <li aria-hidden="true" class="text-surface-400 text-[10px]">›</li>
+            <li aria-hidden="true" class="text-surface-400 text-xs">›</li>
             <li
                 class="text-surface-900 dark:text-surface-0 truncate font-medium"
                 aria-current="page"
@@ -68,7 +68,7 @@ const formatProperty = (value: unknown): string =>
         </div>
         <dl class="mt-5 grid gap-x-6 gap-y-4 sm:grid-cols-2">
             <div v-for="fact in facts" :key="fact.label">
-                <dt class="text-aq-ink-soft text-[11px] font-semibold tracking-wide uppercase">
+                <dt class="text-aq-ink-soft text-xs font-semibold tracking-wide uppercase">
                     {{ fact.label }}
                 </dt>
                 <dd class="text-aq-ink mt-0.5 truncate text-sm tabular-nums">{{ fact.value }}</dd>

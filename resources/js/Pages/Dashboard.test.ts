@@ -132,6 +132,14 @@ describe('Dashboard', () => {
         expect(none.text()).toContain('Pipeline unavailable');
     });
 
+    it('keeps the background wave out of the accessibility tree and out of the way', async () => {
+        const wrapper = await render();
+        const wave = wrapper.get('[data-wave]');
+
+        expect(wave.attributes('aria-hidden')).toBe('true');
+        expect(wave.classes()).toContain('pointer-events-none');
+    });
+
     it('has no structural accessibility violations', async () => {
         await render();
 

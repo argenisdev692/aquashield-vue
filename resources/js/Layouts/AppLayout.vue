@@ -104,7 +104,7 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
                         <Search class="size-4 shrink-0" aria-hidden="true" />
                         <span class="truncate">Search…</span>
                         <kbd
-                            class="border-surface-200 bg-surface-50 text-surface-600 dark:border-surface-700 dark:bg-surface-900 dark:text-surface-300 ml-auto inline-flex h-5 shrink-0 items-center rounded border px-1.5 font-sans text-[10px] font-medium"
+                            class="border-surface-200 bg-surface-50 text-surface-600 dark:border-surface-700 dark:bg-surface-900 dark:text-surface-300 ml-auto inline-flex h-5 shrink-0 items-center rounded border px-1.5 font-sans text-xs font-medium"
                         >
                             Ctrl K
                         </kbd>

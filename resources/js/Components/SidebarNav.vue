@@ -90,7 +90,7 @@ const rowClass = (item: NavItem): string =>
                 type="button"
                 :aria-expanded="section.open"
                 :aria-controls="section.panelId"
-                class="text-surface-600 hover:bg-surface-100 hover:text-surface-900 focus-visible:outline-aq-focus dark:text-surface-300 dark:hover:bg-surface-800 dark:hover:text-surface-0 mb-0.5 flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-[10px] font-semibold tracking-[0.16em] uppercase transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 motion-reduce:transition-none"
+                class="text-surface-600 hover:bg-surface-100 hover:text-surface-900 focus-visible:outline-aq-focus dark:text-surface-300 dark:hover:bg-surface-800 dark:hover:text-surface-0 mb-0.5 flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-xs font-semibold tracking-[0.16em] uppercase transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 motion-reduce:transition-none"
                 @click="setSectionOpen(section.label, !section.open)"
             >
                 <span>{{ section.label }}</span>
@@ -111,7 +111,7 @@ const rowClass = (item: NavItem): string =>
                 v-else-if="section.label !== undefined"
                 :class="
                     cn(
-                        'text-surface-600 dark:text-surface-300 px-2.5 pb-1.5 text-[10px] font-semibold tracking-[0.16em] uppercase',
+                        'text-surface-600 dark:text-surface-300 px-2.5 pb-1.5 text-xs font-semibold tracking-[0.16em] uppercase',
                         collapsed && 'sr-only',
                     )
                 "

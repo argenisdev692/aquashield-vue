@@ -5,8 +5,10 @@ import { PiniaColadaRetry } from '@pinia/colada-plugin-retry';
 import { createPinia } from 'pinia';
 import { ConfigProvider, TooltipProvider } from 'reka-ui';
 import { createApp, h, type DefineComponent } from 'vue';
+import ConnectionBanner from '@/Components/ConnectionBanner.vue';
 import ErrorBoundary from '@/Components/ErrorBoundary.vue';
 import { getCspNonce } from '@/lib/csp';
+import { formatPageTitle } from '@/lib/page-title';
 import { QUERY_RETRY } from '@/lib/query-retry';
 import {
     installClientErrorReporting,
@@ -19,16 +21,13 @@ const cspNonce = getCspNonce();
 installClientErrorReporting();
 
 /*
- * One place that turns an Inertia transport failure into a diagnostic line.
+ * One place that turns an Inertia response failure into a diagnostic line.
  * The default modal still owns the user-facing copy; this only records what the
  * browser knew (status, route, field names — never values or payloads).
+ * Connection failures belong to `ConnectionBanner`.
  */
 router.on('httpException', (event) => {
     console.error('[inertia] http exception', { status: event.detail.response.status });
-});
-
-router.on('networkError', (event) => {
-    console.error('[inertia] network error', event.detail.error);
 });
 
 router.on('error', (event) => {
@@ -36,6 +35,7 @@ router.on('error', (event) => {
 });
 
 createInertiaApp({
+    title: formatPageTitle,
     // Inertia's progress bar and error modal inject styles; the CSP needs the nonce.
     nonce: cspNonce,
     resolve: (name) => {
@@ -58,9 +58,10 @@ createInertiaApp({
         const app = createApp({
             render: () =>
                 h(ConfigProvider, { nonce: cspNonce }, () =>
-                    h(TooltipProvider, { delayDuration: 0 }, () =>
+                    h(TooltipProvider, { delayDuration: 0 }, () => [
                         h(ErrorBoundary, null, () => h(App, props)),
-                    ),
+                        h(ConnectionBanner),
+                    ]),
                 ),
         });
 

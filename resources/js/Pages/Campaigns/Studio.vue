@@ -275,7 +275,7 @@ const MUTED = 'text-surface-500 dark:text-surface-300';
 </script>
 
 <template>
-    <Head :title="campaign.topic" />
+    <Head :title="`${campaign.topic} · Campaign`" />
     <PageHeader
         :title="campaign.topic"
         subtitle="Script review → Gate 1 → assets → Gate 2 → video assembly."

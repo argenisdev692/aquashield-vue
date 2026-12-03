@@ -317,7 +317,7 @@ const titleLinkClass =
                         </h2>
                     </div>
                     <span
-                        class="bg-surface-200/80 text-surface-600 dark:bg-surface-800 dark:text-surface-300 min-w-6 rounded-full px-1.5 py-px text-center text-[11px] font-semibold tabular-nums"
+                        class="bg-surface-200/80 text-surface-600 dark:bg-surface-800 dark:text-surface-300 min-w-6 rounded-full px-1.5 py-px text-center text-xs font-semibold tabular-nums"
                     >
                         {{ column.total }}
                     </span>
@@ -362,14 +362,14 @@ const titleLinkClass =
                                     <Tag
                                         v-if="card.is_spam"
                                         variant="outline"
-                                        class="px-1.5 py-px text-[10px]"
+                                        class="px-1.5 py-px text-xs"
                                     >
                                         Spam
                                     </Tag>
                                     <Tag
                                         v-if="card.is_emergency"
                                         variant="destructive"
-                                        class="px-1.5 py-px text-[10px]"
+                                        class="px-1.5 py-px text-xs"
                                     >
                                         Emergency
                                     </Tag>
@@ -377,7 +377,7 @@ const titleLinkClass =
                             </div>
 
                             <p
-                                class="text-surface-600 dark:text-surface-300 mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px]"
+                                class="text-surface-600 dark:text-surface-300 mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs"
                             >
                                 <span class="inline-flex items-center gap-1">
                                     <Phone class="size-3" aria-hidden="true" />
@@ -392,7 +392,7 @@ const titleLinkClass =
 
                             <div class="mt-2.5 flex items-center justify-between gap-2">
                                 <span
-                                    class="bg-surface-100 text-surface-600 dark:bg-surface-800 dark:text-surface-300 inline-flex min-w-0 items-center gap-1.5 rounded-md px-1.5 py-0.5 text-[10px] font-medium"
+                                    class="bg-surface-100 text-surface-600 dark:bg-surface-800 dark:text-surface-300 inline-flex min-w-0 items-center gap-1.5 rounded-md px-1.5 py-0.5 text-xs font-medium"
                                 >
                                     <span
                                         aria-hidden="true"
@@ -401,7 +401,7 @@ const titleLinkClass =
                                     <span class="truncate">{{ humanize(card.source) }}</span>
                                 </span>
                                 <span
-                                    class="text-surface-600 dark:text-surface-300 shrink-0 text-[10px] tabular-nums"
+                                    class="text-surface-600 dark:text-surface-300 shrink-0 text-xs tabular-nums"
                                     :title="`Created ${ageInDays(card.created_at)}`"
                                 >
                                     {{ ageInDays(card.created_at) }}
@@ -410,7 +410,7 @@ const titleLinkClass =
 
                             <p
                                 v-if="card.inspection_at !== null"
-                                class="border-aq-accent/15 bg-aq-accent/4 text-surface-700 dark:border-aq-accent/20 dark:bg-aq-accent/6 dark:text-surface-200 mt-2.5 flex items-center gap-1.5 rounded-md border px-2 py-1 text-[11px] font-medium tabular-nums"
+                                class="border-aq-accent/15 bg-aq-accent/4 text-surface-700 dark:border-aq-accent/20 dark:bg-aq-accent/6 dark:text-surface-200 mt-2.5 flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs font-medium tabular-nums"
                             >
                                 <CalendarClock
                                     class="text-aq-accent size-3 shrink-0"
@@ -431,7 +431,7 @@ const titleLinkClass =
                                             type="button"
                                             :data-card="card.uuid"
                                             :disabled="movingUuid !== null || disabled"
-                                            class="bg-surface-50 text-surface-600 hover:bg-surface-100 focus-visible:outline-aq-focus dark:bg-surface-800/60 dark:text-surface-300 dark:hover:bg-surface-800 flex h-7 w-full items-center justify-between rounded-md px-2 text-[11px] font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-60 motion-reduce:transition-none"
+                                            class="bg-surface-50 text-surface-600 hover:bg-surface-100 focus-visible:outline-aq-focus dark:bg-surface-800/60 dark:text-surface-300 dark:hover:bg-surface-800 flex h-7 w-full items-center justify-between rounded-md px-2 text-xs font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-60 motion-reduce:transition-none"
                                         >
                                             <span>
                                                 Move to…<span class="sr-only">
@@ -458,7 +458,7 @@ const titleLinkClass =
 
                 <p
                     v-else
-                    class="border-aq-content-line/80 text-surface-600 dark:text-surface-300 rounded-lg border border-dashed px-3 py-6 text-center text-[11px] leading-relaxed"
+                    class="border-aq-content-line/80 text-surface-600 dark:text-surface-300 rounded-lg border border-dashed px-3 py-6 text-center text-xs leading-relaxed"
                 >
                     <template v-if="canDrop(column.status)">Drop a card here</template>
                     <template v-else>
@@ -477,7 +477,7 @@ const titleLinkClass =
 
                 <p
                     v-if="column.total > column.leads.length"
-                    class="text-surface-600 dark:text-surface-300 px-2 pt-2 text-center text-[10px]"
+                    class="text-surface-600 dark:text-surface-300 px-2 pt-2 text-center text-xs"
                 >
                     Showing the newest {{ column.leads.length }} of {{ column.total }}. Open the
                     table view to filter the rest.
@@ -498,7 +498,7 @@ const titleLinkClass =
                     <li v-for="column in secondaryColumns" :key="column.status">
                         <Link
                             :href="stageTableUrl(column.status)"
-                            class="text-surface-600 hover:bg-surface-0 hover:text-surface-900 focus-visible:outline-aq-focus dark:text-surface-300 dark:hover:bg-surface-800 dark:hover:text-surface-0 flex items-center justify-between gap-2 rounded-md px-1.5 py-1 text-[11px] font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 motion-reduce:transition-none"
+                            class="text-surface-600 hover:bg-surface-0 hover:text-surface-900 focus-visible:outline-aq-focus dark:text-surface-300 dark:hover:bg-surface-800 dark:hover:text-surface-0 flex items-center justify-between gap-2 rounded-md px-1.5 py-1 text-xs font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 motion-reduce:transition-none"
                         >
                             <span class="flex min-w-0 items-center gap-2">
                                 <span
@@ -516,7 +516,7 @@ const titleLinkClass =
                         </Link>
                     </li>
                 </ul>
-                <p class="text-surface-600 dark:text-surface-300 px-1.5 pt-2 text-[10px]">
+                <p class="text-surface-600 dark:text-surface-300 px-1.5 pt-2 text-xs">
                     Open a stage in the table view.
                 </p>
             </section>

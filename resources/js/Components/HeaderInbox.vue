@@ -56,7 +56,7 @@ const unread = computed(() => items.filter((item) => item.unread).length);
             <component :is="copy.icon" class="size-4" aria-hidden="true" />
             <span
                 v-if="unread > 0"
-                class="bg-aq-accent text-aq-void absolute top-1 right-1 grid size-4 place-items-center rounded-full text-[10px] font-semibold"
+                class="bg-aq-accent text-aq-void absolute top-0.5 right-0.5 grid h-4 min-w-4 place-items-center px-0.5 rounded-full text-xs font-semibold"
                 aria-hidden="true"
             >
                 {{ unread > 9 ? '9+' : unread }}
@@ -114,9 +114,7 @@ const unread = computed(() => items.filter((item) => item.unread).length);
                             >
                                 {{ item.body }}
                             </span>
-                            <span
-                                class="text-surface-500 dark:text-surface-300 mt-1 block text-[11px]"
-                            >
+                            <span class="text-surface-500 dark:text-surface-300 mt-1 block text-xs">
                                 {{ item.time }}
                             </span>
                         </span>

@@ -386,7 +386,7 @@ const options = computed(() =>
                 </div>
 
                 <div
-                    class="border-aq-shell-line text-surface-500 dark:text-surface-300 border-t px-3 py-1.5 text-end text-[10px] font-medium tracking-wide"
+                    class="border-aq-shell-line text-surface-500 dark:text-surface-300 border-t px-3 py-1.5 text-end text-xs font-medium tracking-wide"
                 >
                     Powered by Google
                 </div>

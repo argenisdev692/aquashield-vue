@@ -6,6 +6,7 @@
  * The frame names the hashed chunk, so it identifies the build as well.
  */
 import { requestJson } from '@/lib/http';
+import { isTransientFailure } from '@/lib/query-retry';
 
 export type ClientErrorKind = Shared.Domain.Enums.ClientErrorKind;
 
@@ -17,6 +18,25 @@ const INFO = /^[A-Za-z0-9 _.:/#()-]{1,120}$/;
 const FRAME = /([A-Za-z0-9_.-]{1,140}\.js):(\d+):(\d+)/;
 
 const sent = new Set<string>();
+/* Reports that could not leave because the connection itself had failed. */
+const unsent: Shared.Application.DTOs.ClientErrorReportData[] = [];
+
+const send = (report: Shared.Application.DTOs.ClientErrorReportData): void => {
+    // A refused report is dropped: reporting it would loop. One that never
+    // arrived is kept until the connection is back.
+    requestJson(ENDPOINT, { method: 'POST', body: report }).catch((error: unknown) => {
+        if (isTransientFailure(error)) {
+            unsent.push(report);
+        }
+    });
+};
+
+/** Call when the connection is known to work again. */
+export function flushClientErrors(): void {
+    for (const report of unsent.splice(0)) {
+        send(report);
+    }
+}
 
 /* By shape, not `instanceof`: a `DOMException` or a cross-realm error counts. */
 const nameOf = (error: unknown): string => {
@@ -46,8 +66,7 @@ export function reportClientError(kind: ClientErrorKind, error: unknown, info?: 
     }
 
     sent.add(signature);
-    // A report that fails is dropped: reporting it would loop.
-    requestJson(ENDPOINT, { method: 'POST', body: report }).catch(() => undefined);
+    send(report);
 }
 
 /** Failures that never reach Vue. Call once, from the app entry. */
