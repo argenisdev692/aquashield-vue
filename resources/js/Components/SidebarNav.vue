@@ -1,0 +1,178 @@
+<script setup lang="ts">
+/**
+ * The one navigation list, rendered by the desktop rail and the mobile drawer.
+ *
+ * Section headings are disclosures (`<button aria-expanded>` controlling a
+ * list). A section opens while it owns the current route or because the user
+ * left it open. Active state is never colour only: accent bar, tinted row and
+ * `aria-current="page"`.
+ */
+import { computed, useId } from 'vue';
+import { Link } from '@inertiajs/vue3';
+import { ChevronDown } from '@lucide/vue';
+import {
+    isActivePath,
+    jumpToSection,
+    sectionId,
+    type NavGroup,
+    type NavItem,
+} from '@/lib/navigation';
+import { useSidebarSections } from '@/lib/theme';
+import { cn } from '@/lib/utils';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/Components/ui/tooltip';
+
+const {
+    groups,
+    currentPath,
+    collapsed = false,
+} = defineProps<{
+    groups: readonly NavGroup[];
+    currentPath: string;
+    collapsed?: boolean;
+}>();
+
+/** Fired after a destination is picked, so the drawer can close. */
+const emit = defineEmits<{ navigate: [] }>();
+
+const baseId = useId();
+const { sectionOverrides, setSectionOpen } = useSidebarSections();
+
+const active = (href: string): boolean => isActivePath(currentPath, href);
+
+const sections = computed(() =>
+    groups.map((group, index) => {
+        const collapsible = group.label !== undefined && group.items.length > 1;
+        const hasActiveItem = group.items.some((item) => active(item.href));
+
+        return {
+            label: group.label,
+            items: group.items,
+            panelId: `${baseId}-section-${index}`,
+            collapsible,
+            hasActiveItem,
+            // The icon rail has no room for a heading, so everything stays open.
+            open:
+                collapsed ||
+                !collapsible ||
+                (sectionOverrides.value[group.label ?? ''] ?? hasActiveItem),
+        };
+    }),
+);
+
+const onActivate = (item: NavItem, event: MouseEvent): void => {
+    if (item.anchor) {
+        event.preventDefault();
+        jumpToSection(sectionId(item.href));
+    }
+
+    emit('navigate');
+};
+
+const rowClass = (item: NavItem): string =>
+    cn(
+        'group focus-visible:outline-aq-focus relative flex h-10 items-center gap-3 rounded-lg text-sm font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 motion-reduce:transition-none',
+        collapsed ? 'justify-center px-0' : 'px-2.5',
+        active(item.href)
+            ? 'bg-aq-accent/10 text-surface-900 dark:bg-aq-accent/15 dark:text-surface-0'
+            : 'text-surface-600 hover:bg-surface-100 hover:text-surface-900 dark:text-surface-300 dark:hover:bg-surface-800 dark:hover:text-surface-0',
+    );
+</script>
+
+<template>
+    <nav aria-label="Primary" class="flex flex-col gap-3">
+        <div
+            v-for="(section, index) in sections"
+            :key="section.label ?? `group-${index}`"
+            :class="index > 0 ? 'border-aq-content-line/60 border-t pt-3' : undefined"
+        >
+            <button
+                v-if="section.label !== undefined && section.collapsible && !collapsed"
+                type="button"
+                :aria-expanded="section.open"
+                :aria-controls="section.panelId"
+                class="text-surface-600 hover:bg-surface-100 hover:text-surface-900 focus-visible:outline-aq-focus dark:text-surface-300 dark:hover:bg-surface-800 dark:hover:text-surface-0 mb-0.5 flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-[10px] font-semibold tracking-[0.16em] uppercase transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 motion-reduce:transition-none"
+                @click="setSectionOpen(section.label, !section.open)"
+            >
+                <span>{{ section.label }}</span>
+                <ChevronDown
+                    :class="
+                        cn(
+                            'size-3.5 shrink-0 transition-transform duration-200 motion-reduce:transition-none',
+                            !section.open && '-rotate-90',
+                            section.hasActiveItem &&
+                                !section.open &&
+                                'text-aq-accent-deep dark:text-aq-accent',
+                        )
+                    "
+                    aria-hidden="true"
+                />
+            </button>
+            <p
+                v-else-if="section.label !== undefined"
+                :class="
+                    cn(
+                        'text-surface-600 dark:text-surface-300 px-2.5 pb-1.5 text-[10px] font-semibold tracking-[0.16em] uppercase',
+                        collapsed && 'sr-only',
+                    )
+                "
+            >
+                {{ section.label }}
+            </p>
+
+            <!-- Always rendered, so `aria-controls` never dangles. -->
+            <div :id="section.panelId">
+                <ul
+                    v-if="section.open"
+                    :class="
+                        cn(
+                            'flex flex-col gap-0.5',
+                            section.collapsible &&
+                                !collapsed &&
+                                'animate-in fade-in-0 slide-in-from-top-1 motion-reduce:animate-none',
+                        )
+                    "
+                >
+                    <li v-for="item in section.items" :key="item.href" class="list-none">
+                        <Tooltip :disabled="!collapsed">
+                            <TooltipTrigger as-child>
+                                <component
+                                    :is="item.anchor ? 'a' : Link"
+                                    :href="item.href"
+                                    :aria-current="
+                                        !item.anchor && active(item.href) ? 'page' : undefined
+                                    "
+                                    :class="rowClass(item)"
+                                    @click="onActivate(item, $event)"
+                                >
+                                    <span
+                                        v-if="active(item.href)"
+                                        aria-hidden="true"
+                                        class="aq-nav-indicator bg-aq-accent absolute inset-y-1.5 start-0 w-0.5 rounded-full"
+                                    />
+                                    <component
+                                        :is="item.icon"
+                                        :class="
+                                            cn(
+                                                'size-4 shrink-0',
+                                                active(item.href)
+                                                    ? 'text-aq-accent-deep dark:text-aq-accent'
+                                                    : 'text-surface-500 dark:text-surface-300',
+                                            )
+                                        "
+                                        aria-hidden="true"
+                                    />
+                                    <span :class="collapsed ? 'sr-only' : 'truncate'">
+                                        {{ item.label }}
+                                    </span>
+                                </component>
+                            </TooltipTrigger>
+                            <TooltipContent v-if="collapsed" side="right">
+                                {{ item.label }}
+                            </TooltipContent>
+                        </Tooltip>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+</template>

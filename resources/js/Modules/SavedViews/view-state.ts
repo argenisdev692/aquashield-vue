@@ -6,10 +6,10 @@
  * sort after applying a view used to leave the toolbar showing that view's
  * name for a state it no longer described.
  *
- * Kept free of React and UI imports so the comparison is unit-testable.
+ * Kept free of UI imports so the comparison is unit-testable.
  */
 import type { TableFilters, TableState } from '@/lib/table';
-import type { SavedView } from './hooks/useSavedViews';
+import type { SavedView } from './composables/useSavedViews';
 
 /** The four state dimensions a saved view stores. `page` is never saved. */
 export type SavedViewState = Partial<Omit<TableState, 'page'>>;

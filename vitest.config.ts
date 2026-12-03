@@ -1,27 +1,26 @@
 import { fileURLToPath } from 'node:url';
-import react from '@vitejs/plugin-react';
+import vue from '@vitejs/plugin-vue';
+import { templateCompilerOptions } from '@tresjs/core';
 import { defineConfig } from 'vitest/config';
 
 /**
- * Unit tests for the pure frontend logic, plus the DOM behaviour that no
- * architecture grep can see (a dialog that never receives focus, a hook that
- * invents a success). The default environment stays `node`: it is faster, and a
- * component test opts into jsdom with the standard `// @vitest-environment
- * jsdom` docblock, so adding one does not slow the pure suites down.
+ * Unit tests for the pure frontend logic, plus component behaviour that no
+ * architecture grep can see. The default environment stays `node`; a component
+ * test opts into jsdom with the `// @vitest-environment jsdom` docblock.
  *
- * A separate config from `vite.config.js` on purpose: that one boots the
- * laravel-vite plugin (manifest, refresh), which a test run neither needs nor
- * should depend on. The alias list mirrors it — same order, same targets — so a
- * test and the app resolve the same file.
+ * Separate from `vite.config.js` on purpose: that one boots the laravel-vite
+ * plugin, which a test run does not need. The alias list mirrors it.
  */
 export default defineConfig({
-    /*
-     * `@vitejs/plugin-react` is the only plugin a test run needs: it provides
-     * the JSX transform for `.tsx` suites. The Laravel, Tailwind and React
-     * Compiler plugins stay out — a test does not build CSS, and the compiler's
-     * memoisation is not what these assertions measure.
-     */
-    plugins: [react()],
+    // Same template option as vite.config.js: `/img/...` stays a public URL.
+    plugins: [
+        vue({
+            template: {
+                ...templateCompilerOptions.template,
+                transformAssetUrls: { base: null, includeAbsolute: false },
+            },
+        }),
+    ],
     resolve: {
         alias: [
             {
@@ -37,6 +36,8 @@ export default defineConfig({
     },
     test: {
         environment: 'node',
+        // Legacy React suites stay included: they fail until their code is ported,
+        // so no coverage disappears silently.
         include: ['resources/js/**/*.test.{ts,tsx}'],
     },
 });

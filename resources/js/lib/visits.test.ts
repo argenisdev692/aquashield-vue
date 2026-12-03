@@ -1,68 +1,29 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, renderHook } from '@testing-library/react';
 
-type RouterCallback = (...args: unknown[]) => void;
 type ReloadOptions = {
     only?: string[];
     onCancelToken?: (token: { cancel: () => void }) => void;
     onFinish?: () => void;
 };
 
-const { handlers, reload } = vi.hoisted(() => ({
-    handlers: new Map<string, Set<RouterCallback>>(),
+const { reload } = vi.hoisted(() => ({
     reload: vi.fn<(options: ReloadOptions) => void>(),
 }));
 
-vi.mock('@inertiajs/react', () => ({
-    router: {
-        on: vi.fn<(type: string, callback: RouterCallback) => () => void>((type, callback) => {
-            const callbacks = handlers.get(type) ?? new Set<RouterCallback>();
-            callbacks.add(callback);
-            handlers.set(type, callbacks);
-
-            return () => {
-                callbacks.delete(callback);
-            };
-        }),
-        reload,
-    },
-}));
+vi.mock('@inertiajs/vue3', () => ({ router: { reload } }));
 
 beforeEach(() => {
     vi.resetModules();
-    handlers.clear();
     reload.mockReset();
     window.history.replaceState({}, '', '/backups');
 });
 
 afterEach(() => {
-    cleanup();
     vi.useRealTimers();
 });
 
-const emit = (type: string): void => {
-    handlers.get(type)?.forEach((callback) => callback());
-};
-
 describe('Inertia visit coordination', () => {
-    it('stays pending until every overlapping visit finishes', async () => {
-        const { useVisitPending } = await import('./visits');
-        const { result } = renderHook(() => useVisitPending());
-
-        act(() => {
-            emit('start');
-            emit('start');
-        });
-        expect(result.current).toBe(true);
-
-        act(() => emit('finish'));
-        expect(result.current).toBe(true);
-
-        act(() => emit('finish'));
-        expect(result.current).toBe(false);
-    });
-
     it('cancels the current background reload before a newer table visit', async () => {
         const { cancelPendingReload, reloadCurrentPage } = await import('./visits');
         reloadCurrentPage({ only: ['rows'] });
@@ -89,7 +50,7 @@ describe('Inertia visit coordination', () => {
 
         expect(cancelFirst).toHaveBeenCalledTimes(1);
 
-        act(() => first?.onFinish?.());
+        first?.onFinish?.();
         expect(cancelSecond).not.toHaveBeenCalled();
     });
 

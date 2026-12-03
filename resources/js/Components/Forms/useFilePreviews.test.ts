@@ -1,17 +1,24 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, renderHook } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { nextTick, shallowRef } from 'vue';
+import { renderComposable } from '@/test/composable';
 import { useFilePreviews } from './useFilePreviews';
 
 /**
- * `URL.createObjectURL` has no GC: a URL that is not revoked pins the whole
- * File in memory for the life of the document. The dropzones reorder and
- * remove files constantly, so both edges are asserted.
+ * A URL that is not revoked pins the whole File in memory for the life of the
+ * document. The dropzones reorder and remove files constantly.
  */
 const createObjectURL = vi.fn<(file: File) => string>();
 const revokeObjectURL = vi.fn<(url: string) => void>();
 
 const image = (name: string): File => new File(['x'], name, { type: 'image/png' });
+
+const render = (initial: File[]) => {
+    const files = shallowRef(initial);
+    const { result, unmount } = renderComposable(() => useFilePreviews(files));
+
+    return { files, previews: result, unmount };
+};
 
 beforeEach(() => {
     createObjectURL.mockReset();
@@ -22,71 +29,42 @@ beforeEach(() => {
     URL.revokeObjectURL = revokeObjectURL;
 });
 
-afterEach(() => {
-    cleanup();
-});
-
 describe('useFilePreviews', () => {
-    it('creates one URL per file, not per render', () => {
+    it('reuses the URL across a reorder', async () => {
         const first = image('a.png');
         const second = image('b.png');
+        const { files, previews } = render([first, second]);
 
-        const { rerender } = renderHook(({ files }) => useFilePreviews(files), {
-            initialProps: { files: [first, second] },
-        });
+        files.value = [second, first];
+        await nextTick();
 
-        rerender({ files: [first, second] });
-
-        expect(createObjectURL).toHaveBeenCalledTimes(2);
-    });
-
-    it('reuses the URL across a reorder', () => {
-        const first = image('a.png');
-        const second = image('b.png');
-
-        const { result, rerender } = renderHook(({ files }) => useFilePreviews(files), {
-            initialProps: { files: [first, second] },
-        });
-
-        rerender({ files: [second, first] });
-
-        expect(result.current.map((preview) => preview.url)).toEqual(['blob:b.png', 'blob:a.png']);
+        expect(previews.value.map((preview) => preview.url)).toEqual(['blob:b.png', 'blob:a.png']);
         expect(createObjectURL).toHaveBeenCalledTimes(2);
         expect(revokeObjectURL).not.toHaveBeenCalled();
     });
 
-    it('revokes the URL of a removed file only', () => {
+    it('revokes the URL of a removed file only', async () => {
         const first = image('a.png');
         const second = image('b.png');
+        const { files } = render([first, second]);
 
-        const { rerender } = renderHook(({ files }) => useFilePreviews(files), {
-            initialProps: { files: [first, second] },
-        });
-
-        rerender({ files: [second] });
+        files.value = [second];
+        await nextTick();
 
         expect(revokeObjectURL).toHaveBeenCalledTimes(1);
         expect(revokeObjectURL).toHaveBeenCalledWith('blob:a.png');
     });
 
     it('revokes everything on unmount', () => {
-        const files = [image('a.png'), image('b.png')];
-
-        const { unmount } = renderHook(({ current }) => useFilePreviews(current), {
-            initialProps: { current: files },
-        });
-
-        unmount();
+        render([image('a.png'), image('b.png')]).unmount();
 
         expect(revokeObjectURL).toHaveBeenCalledTimes(2);
     });
 
     it('skips files the filter rejects without allocating a URL', () => {
-        const pdf = new File(['x'], 'contract.pdf', { type: 'application/pdf' });
+        const { previews } = render([new File(['x'], 'c.pdf', { type: 'application/pdf' })]);
 
-        const { result } = renderHook(() => useFilePreviews([pdf]));
-
-        expect(result.current).toEqual([]);
+        expect(previews.value).toEqual([]);
         expect(createObjectURL).not.toHaveBeenCalled();
     });
 });

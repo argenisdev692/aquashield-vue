@@ -1,16 +1,11 @@
 /**
- * useFilePreviews — object URLs for a controlled `File[]`, with lifecycle.
+ * Object URLs for a controlled `File[]`, with lifecycle.
  *
- * `URL.createObjectURL` has no GC: every call allocates a URL that survives
- * until `revokeObjectURL`. Creating one in render (the old dropzone did) both
- * leaks and churns a new URL on every keystroke elsewhere in the form. This
- * hook creates one URL per file identity, reuses it across reorders, revokes
- * the URLs of removed files, and revokes everything on unmount.
- *
- * The URL cache lives in a ref and is only touched inside effects, so the
- * state updater stays pure (React may call it twice in StrictMode).
+ * `URL.createObjectURL` has no GC: every URL pins its File until revoked. One
+ * URL is created per file identity, reused across reorders, revoked when the
+ * file is removed, and all are revoked when the owning scope stops.
  */
-import { useEffect, useRef, useState } from 'react';
+import { onScopeDispose, shallowRef, toValue, watch, type MaybeRefOrGetter, type Ref } from 'vue';
 
 export interface FilePreview {
     file: File;
@@ -20,60 +15,47 @@ export interface FilePreview {
 export const isImageFile = (file: File): boolean => file.type.startsWith('image/');
 
 export function useFilePreviews(
-    files: File[],
+    files: MaybeRefOrGetter<readonly File[]>,
     filter: (file: File) => boolean = isImageFile,
-): FilePreview[] {
-    const [previews, setPreviews] = useState<FilePreview[]>([]);
-    const urlCache = useRef(new Map<File, string>());
+): Readonly<Ref<readonly FilePreview[]>> {
+    const previews = shallowRef<readonly FilePreview[]>([]);
+    const urls = new Map<File, string>();
 
-    useEffect(() => {
-        const cache = urlCache.current;
-        const seen = new Set<File>();
-        const next: FilePreview[] = [];
+    watch(
+        // A copy, so an in-place push or reorder is tracked too.
+        () => [...toValue(files)],
+        (current) => {
+            const next: FilePreview[] = [];
 
-        for (const file of files) {
-            if (!filter(file) || seen.has(file)) {
-                continue;
+            for (const file of new Set(current)) {
+                if (!filter(file)) {
+                    continue;
+                }
+
+                const url = urls.get(file) ?? URL.createObjectURL(file);
+                urls.set(file, url);
+                next.push({ file, url });
             }
 
-            seen.add(file);
-
-            let url = cache.get(file);
-
-            if (!url) {
-                url = URL.createObjectURL(file);
-                cache.set(file, url);
+            for (const [file, url] of urls) {
+                if (!current.includes(file)) {
+                    URL.revokeObjectURL(url);
+                    urls.delete(file);
+                }
             }
 
-            next.push({ file, url });
-        }
-
-        for (const [file, url] of cache) {
-            if (!files.includes(file)) {
-                URL.revokeObjectURL(url);
-                cache.delete(file);
-            }
-        }
-
-        setPreviews((previous) => {
-            const unchanged =
-                previous.length === next.length &&
-                previous.every((preview, index) => preview.url === next[index]?.url);
-
-            return unchanged ? previous : next;
-        });
-    }, [files, filter]);
-
-    useEffect(
-        () => () => {
-            for (const url of urlCache.current.values()) {
-                URL.revokeObjectURL(url);
-            }
-
-            urlCache.current.clear();
+            previews.value = next;
         },
-        [],
+        { immediate: true },
     );
+
+    onScopeDispose(() => {
+        for (const url of urls.values()) {
+            URL.revokeObjectURL(url);
+        }
+
+        urls.clear();
+    });
 
     return previews;
 }

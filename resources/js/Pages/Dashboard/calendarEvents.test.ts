@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { CalendarEvent } from '@/Modules/LeadAppointment/hooks/useCalendarEvents';
+import type { CalendarEvent } from '@/Modules/LeadAppointment/composables/useCalendarEvents';
 import { toCalendarEvent, toneForStatus, wallClockStart } from './calendarEvents';
 
 const event = (overrides: Partial<CalendarEvent> = {}): CalendarEvent => ({

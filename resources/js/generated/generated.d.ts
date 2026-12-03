@@ -1879,6 +1879,13 @@ declare namespace Shared {
             export type BulkUuidsData = {
                 uuids: string[];
             };
+            export type ClientErrorReportData = {
+                kind: Shared.Domain.Enums.ClientErrorKind;
+                name: string;
+                path: string;
+                info: string | null;
+                source: string | null;
+            };
             export type CookieConsentData = {
                 readonly message: string;
                 readonly acceptLabel: string;
@@ -1899,6 +1906,8 @@ declare namespace Shared {
     namespace Domain {
         namespace Enums {
             export type BillingUnit = 'UNIT' | 'HOUR' | 'SESSION' | 'DAY' | 'MONTH';
+            export type ClientErrorKind =
+                'render' | 'vue' | 'script' | 'promise' | 'chunk' | 'query';
             export type Currency = 'EUR' | 'USD' | 'GBP';
             export type Permission =
                 | 'VIEW_ANY_USER'

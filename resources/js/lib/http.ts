@@ -147,7 +147,7 @@ export async function requestJson(
             throw new PasswordConfirmationRequiredError();
         }
 
-        throw new HttpRequestError('Your session expired. Reload the page and sign in again.');
+        throw new HttpRequestError('Your session expired. Reload the page and sign in again.', 401);
     }
 
     if (!response.ok) {

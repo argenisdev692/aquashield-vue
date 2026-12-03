@@ -31,7 +31,7 @@
         Inertia SSR is off: a non-JS crawler (and every link preview) would
         otherwise read the framework default. `noindex` is the audience
         decision, and it is the one meta tag that must survive without JS. --}}
-    <title inertia>AquaShield Operations</title>
+    <title data-inertia>AquaShield Operations</title>
     <meta name="robots" content="noindex, nofollow, noarchive" />
 
     {{-- Vite's dev client looks up this meta tag and copies the nonce onto
@@ -64,11 +64,7 @@
         })();
     </script>
 
-    {{-- The React Refresh preamble MUST precede the entry: without it the dev
-        bundle dies with "@vitejs/plugin-react can't detect preamble" and the
-        Inertia root renders empty. It is a no-op on a production build. --}}
-    @viteReactRefresh
-    @vite(['resources/css/app.css', 'resources/js/app.tsx'])
+    @vite(['resources/css/app.css', 'resources/js/app.ts'])
     @inertiaHead
 </head>
 {{--

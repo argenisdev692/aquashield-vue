@@ -2,7 +2,8 @@ import { defineConfig } from 'vite';
 import { fileURLToPath } from 'node:url';
 import laravel from 'laravel-vite-plugin';
 import tailwindcss from '@tailwindcss/vite';
-import react from '@vitejs/plugin-react';
+import vue from '@vitejs/plugin-vue';
+import { templateCompilerOptions } from '@tresjs/core';
 
 // Order matters: Vite's alias uses the first string-prefix match and never
 // falls through to a later entry when the file is missing. `@/pages` is listed
@@ -29,12 +30,19 @@ export default defineConfig(({ command }) => ({
     publicDir: command === 'serve' ? 'public' : false,
     plugins: [
         laravel({
-            input: ['resources/css/app.css', 'resources/js/app.tsx'],
+            input: ['resources/css/app.css', 'resources/js/app.ts'],
             refresh: true,
         }),
-        react({
-            babel: {
-                plugins: ['babel-plugin-react-compiler'],
+        vue({
+            // Asset URLs in templates point at `public/` through Laravel, not
+            // through Vite imports.
+            template: {
+                // `<Tres*>` and `<primitive>` are renderer elements, not components.
+                ...templateCompilerOptions.template,
+                transformAssetUrls: {
+                    base: null,
+                    includeAbsolute: false,
+                },
             },
         }),
         tailwindcss(),
@@ -44,17 +52,8 @@ export default defineConfig(({ command }) => ({
     },
     build: {
         // Production bundles ship no source maps: they would expose the
-        // original TSX to anyone with the asset URL (OWASP A02/A05 policy).
+        // original source to anyone with the asset URL (OWASP A02/A05 policy).
         sourcemap: false,
-        /*
-         * `BrandMarkScene` is a ~919 kB chunk on purpose: three.js + drei for
-         * the shield's water moment. It is `lazy()`-loaded and gated by an
-         * IntersectionObserver on the marketing page, so it reaches neither the
-         * app shell nor a signed-in route. Raising the limit keeps the one
-         * expected warning from training people to ignore build output; a new
-         * chunk above 1 MB is still reported.
-         */
-        chunkSizeWarningLimit: 1000,
     },
     server: {
         // Bind IPv4 explicitly. Vite otherwise writes `http://[::1]:5173`

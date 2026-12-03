@@ -168,6 +168,9 @@ Components are **source code you own** in `resources/js/Components/ui/`:
 npx shadcn-vue@latest add button dialog select table skeleton
 ```
 
+- **`shadcn-vue` is never a dependency**: its CLI pulls in vulnerable packages. Run it with `npx` and
+  check `package.json` and `app.css` afterwards. Its stylesheet is vendored in
+  `resources/css/shadcn-vue.css`; do not import it from the package.
 - `components.json`: a `reka-<style>` style, `typescript: true`, `tailwind.config: ""`, CSS variables,
   `lucide` icons. **Aliases are spelled as the directories are** (`@/Components`,
   `@/Components/ui`, `@/lib/utils`) — a lowercase `@/components` resolves on Windows and breaks the

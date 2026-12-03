@@ -14,6 +14,31 @@
 export const NETWORK_ERROR_COPY =
     'The request could not reach the server. Check your connection and try again.';
 
+/**
+ * The three ways an Inertia write can fail, reported as one message. Spread into
+ * the visit options of a delete, restore or bulk action.
+ */
+export function writeFailureHandlers(
+    report: (message: string) => void,
+    fallback = 'The action could not be completed. Try again.',
+) {
+    return {
+        onError: (errors: Record<string, string>): void => {
+            report(Object.values(errors)[0] ?? fallback);
+        },
+        onHttpException: (response: { status: number }): false => {
+            report(httpErrorCopy(response.status));
+
+            return false;
+        },
+        onNetworkError: (): false => {
+            report(NETWORK_ERROR_COPY);
+
+            return false;
+        },
+    };
+}
+
 export function httpErrorCopy(status: number): string {
     switch (status) {
         case 401:

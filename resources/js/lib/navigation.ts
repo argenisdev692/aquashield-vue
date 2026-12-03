@@ -11,7 +11,7 @@
  * them on the current path instead of shipping a link that would do nothing on
  * the auth screens.
  */
-import type { LucideIcon } from 'lucide-react';
+import type { LucideIcon } from '@lucide/vue';
 import {
     Building2,
     CalendarClock,
@@ -29,7 +29,7 @@ import {
     Sparkles,
     Tags,
     Users,
-} from 'lucide-react';
+} from '@lucide/vue';
 
 export const DASHBOARD_PATH = '/dashboard';
 

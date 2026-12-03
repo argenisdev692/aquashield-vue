@@ -59,8 +59,11 @@ final class EnforceIdleSession
         }
 
         // Any authenticated request is activity: an Inertia visit, a form
-        // submit, or the explicit keep-alive ping the dialog sends.
-        $session->put('auth.last_activity_at', $now);
+        // submit, or the explicit keep-alive ping the dialog sends. The one
+        // exception is an error report, which a tab nobody is using can send.
+        if (! $request->routeIs('client-errors.store')) {
+            $session->put('auth.last_activity_at', $now);
+        }
 
         return $next($request);
     }

@@ -1,20 +1,24 @@
-import { router } from '@inertiajs/react';
-import { useQueryClient } from '@tanstack/react-query';
+import { router } from '@inertiajs/vue3';
+import { useQueryCache } from '@pinia/colada';
 import { z } from 'zod';
 
 /**
  * Sign out through one path.
  *
- * `queryClient.clear()` runs before the visit: Inertia keeps the SPA mounted
+ * The query cache is emptied before the visit: Inertia keeps the SPA mounted
  * during `/logout`, so an unmount-only cleanup would never run and the next
  * actor on a shared browser could read the previous actor's cached rows
  * (OWASP A07 — session teardown).
  */
 export function useLogout(endpoint = '/logout'): () => void {
-    const queryClient = useQueryClient();
+    const queryCache = useQueryCache();
 
     return (): void => {
-        queryClient.clear();
+        queryCache.cancelQueries();
+
+        for (const entry of queryCache.getEntries()) {
+            queryCache.remove(entry);
+        }
 
         /*
          * The SocialMedia wizard keeps the active generation UUID/title in

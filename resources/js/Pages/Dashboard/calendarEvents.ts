@@ -3,8 +3,8 @@
  * input. Kept outside the component so the timezone and status rules can be
  * tested without mounting the calendar.
  */
-import type { EventInput } from '@fullcalendar/react';
-import type { CalendarEvent } from '@/Modules/LeadAppointment/hooks/useCalendarEvents';
+import type { EventInput } from '@fullcalendar/vue3';
+import type { CalendarEvent } from '@/Modules/LeadAppointment/composables/useCalendarEvents';
 
 export type CalendarTone = 'normal' | 'completed' | 'cancelled';
 

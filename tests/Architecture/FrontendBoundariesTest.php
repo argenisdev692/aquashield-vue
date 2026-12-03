@@ -33,7 +33,7 @@ $componentsPath = "$projectPath/resources/js/Components";
 $layoutsPath = "$projectPath/resources/js/Layouts";
 $modulesPath = "$projectPath/resources/js/Modules";
 
-/** Repository-relative, forward-slashed list of .tsx files under a directory. */
+/** Component files: .vue, plus the .tsx still to port. Test files are not components. */
 function tsxFilesIn(string $dir, string $projectPath): array
 {
     if (! is_dir($dir)) {
@@ -45,7 +45,7 @@ function tsxFilesIn(string $dir, string $projectPath): array
     $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS));
 
     foreach ($it as $file) {
-        if ($file->isFile() && str_ends_with($file->getFilename(), '.tsx')) {
+        if ($file->isFile() && preg_match('~(?<!\.test)\.(?:vue|tsx)$~', $file->getFilename()) === 1) {
             $out[] = str_replace('\\', '/', substr($file->getPathname(), strlen($root) + 1));
         }
     }
@@ -97,7 +97,7 @@ function tsxFilesMatching(array $files, string $projectPath, string $pattern): a
     return $hits;
 }
 
-/** Module hooks — the server-state layer. One `hooks/` directory per context module. */
+/** Module composables (`hooks/` until ported) — the server-state layer. */
 function moduleHooksIn(string $dir, string $projectPath): array
 {
     if (! is_dir($dir)) {
@@ -112,7 +112,7 @@ function moduleHooksIn(string $dir, string $projectPath): array
         if (
             $file->isFile()
             && str_ends_with($file->getFilename(), '.ts')
-            && str_contains(str_replace('\\', '/', $file->getPathname()), '/hooks/')
+            && preg_match('~/(?:composables|hooks)/~', str_replace('\\', '/', $file->getPathname())) === 1
         ) {
             $out[] = str_replace('\\', '/', substr($file->getPathname(), strlen($root) + 1));
         }
@@ -122,6 +122,8 @@ function moduleHooksIn(string $dir, string $projectPath): array
 
     return $out;
 }
+
+$serverStateImport = '~from\s+[\'"](?:@tanstack/(?:react-query|react-table|vue-table)|@pinia/colada)[\'"]~';
 
 $appTsx = array_merge(
     tsxFilesIn($pagesPath, $projectPath),
@@ -184,21 +186,17 @@ it('limits network I/O in lib to the declared transport helpers', function () us
 
 /* ------------------------------------------- invariant 2: state lives in module hooks */
 
-it('server state lives in module hooks', function () use ($appTsx, $projectPath) {
+it('server state lives in module hooks', function () use ($appTsx, $projectPath, $serverStateImport) {
     // Invariant 2: TanStack Query / TanStack Table are wired through the module
     // hooks (plus the app shell for the provider). Pages and components never
     // touch a query cache or a table instance directly — the hook owns the key,
     // the fetcher and the cache policy.
-    $hits = tsxFilesMatching(
-        $appTsx,
-        $projectPath,
-        '~from\s+[\'"]@tanstack/(?:react-query|react-table)[\'"]~',
-    );
+    $hits = tsxFilesMatching($appTsx, $projectPath, $serverStateImport);
 
     expect($hits)->toBe([], "Server state belongs in Modules/{context}/hooks/ — pages and components never reach into @tanstack directly:\n  ".implode("\n  ", $hits));
 });
 
-it('documents the only lib modules that know about TanStack', function () use ($projectPath) {
+it('documents the only lib modules that know about TanStack', function () use ($projectPath, $serverStateImport) {
     /*
      * The same blind spot as invariant 1: `lib/` is outside the tsx glob, so a
      * helper can import a query cache or a table instance and stay green.
@@ -207,9 +205,13 @@ it('documents the only lib modules that know about TanStack', function () use ($
      * cache on logout so the next actor cannot read the previous one's rows.
      * A third entry is a design decision, not a convenience — make it here.
      */
-    $lib = tsFilesIn("$projectPath/resources/js/lib", $projectPath);
+    // A test installs the plugins it needs; only shipped modules are listed.
+    $lib = array_values(array_filter(
+        tsFilesIn("$projectPath/resources/js/lib", $projectPath),
+        fn (string $file): bool => ! str_ends_with($file, '.test.ts'),
+    ));
 
-    $hits = tsxFilesMatching($lib, $projectPath, '~from\s+[\'"]@tanstack/(?:react-query|react-table)[\'"]~');
+    $hits = tsxFilesMatching($lib, $projectPath, $serverStateImport);
 
     expect($hits)->toBe(
         ['resources/js/lib/auth.ts', 'resources/js/lib/data-table.ts'],
@@ -224,7 +226,7 @@ it('the table kit renders server rows in the order received', function () use ($
     // Re-sorting or slicing `data` in the kit shows the wrong rows on page 2 and
     // makes the export disagree with the screen. The check is deliberately
     // scoped to the kit, where every list's server rows pass through.
-    $file = 'resources/js/Components/DataTable/DataTableKit.tsx';
+    $file = 'resources/js/Components/DataTable/DataTableKit.vue';
     $path = "$projectPath/$file";
 
     expect(is_file($path))->toBeTrue("Missing $file — invariant 5 cannot be verified.");
@@ -252,7 +254,8 @@ it('the TanStack table adapter stays server-first', function () use ($projectPat
     expect($source)
         ->toContain('manualPagination: true')
         ->toContain('manualSorting: true')
-        ->toContain('rowCount: total')
+        ->toContain('get rowCount()')
+        ->toContain('return toValue(options.total);')
         ->not->toContain('sortedRowModel')
         ->not->toContain('paginatedRowModel')
         ->not->toContain('filteredRowModel');
@@ -352,7 +355,8 @@ it('every interactive state carries a transition', function () use ($appTsx, $pr
 
     foreach ($appTsx as $rel) {
         $source = (string) file_get_contents("$projectPath/$rel");
-        preg_match_all('/className="([^"]*)"/', $source, $attributes);
+        // `class=` in Vue, `className=` in React; `:class` bindings are not literal lists.
+        preg_match_all('/(?<![:\w-])class(?:Name)?="([^"]*)"/', $source, $attributes);
 
         foreach ($attributes[1] as $classList) {
             if (preg_match('~(?:^|\s)(?:hover|focus-visible|group-hover):~', $classList) !== 1) {
@@ -376,21 +380,21 @@ it('every interactive state carries a transition', function () use ($appTsx, $pr
 
 it('allows exactly one sanitized rich-text HTML sink', function () use ($projectPath) {
     /*
-     * `dangerouslySetInnerHTML` is banned on user input. The post body is the
-     * one rich-text field in the app and it is rewritten by the server allowlist
-     * before it is stored (`Modules\Post\Infrastructure\Ai\DomPostContentSanitizer`),
-     * so its renderer is the single sanctioned sink. A second file using this
-     * prop is an XSS review item, not a convenience.
+     * `v-html` is banned on user input. The post body is the one rich-text field
+     * in the app and it is rewritten by the server allowlist before it is stored
+     * (`Modules\Post\Infrastructure\Ai\DomPostContentSanitizer`), so its
+     * renderer is the single sanctioned sink. A second file using it is an XSS
+     * review item, not a convenience.
      */
     $files = tsxFilesIn("$projectPath/resources/js", $projectPath);
 
-    expect($files)->not->toBe([], 'No .tsx files under resources/js — the sink check is vacuous.');
+    expect($files)->not->toBe([], 'No component files under resources/js — the sink check is vacuous.');
 
-    $hits = tsxFilesMatching($files, $projectPath, '~dangerouslySetInnerHTML~');
+    $hits = tsxFilesMatching($files, $projectPath, '~dangerouslySetInnerHTML|\bv-html\b~');
 
     expect($hits)->toBe(
-        ['resources/js/Pages/Posts/components/PostContent.tsx'],
-        "Unexpected `dangerouslySetInnerHTML` sink — use text, or route the value through the server sanitizer and document it here:\n  ".implode("\n  ", $hits),
+        ['resources/js/Pages/Posts/components/PostContent.vue'],
+        "Unexpected `v-html` sink — use text, or route the value through the server sanitizer and document it here:\n  ".implode("\n  ", $hits),
     );
 });
 

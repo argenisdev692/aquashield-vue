@@ -1,7 +1,25 @@
-// @vitest-environment jsdom
-import { act, renderHook } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
-import { dashboardUrl, mergeScopeFilters, useDashboardScope } from './useDashboardScope';
+import { describe, expect, it } from 'vitest';
+import { effectScope, nextTick, shallowRef } from 'vue';
+import {
+    dashboardUrl,
+    mergeScopeFilters,
+    useDashboardScope,
+    type ScopeVisitOptions,
+} from './useDashboardScope';
+
+const setup = () => {
+    const url = shallowRef('/dashboard');
+    const visits: { url: string; options: ScopeVisitOptions }[] = [];
+    const scope = effectScope().run(() =>
+        useDashboardScope({
+            url,
+            range: 'last_30_days',
+            visit: (target, options) => visits.push({ url: target, options }),
+        }),
+    )!;
+
+    return { url, visits, scope };
+};
 
 describe('mergeScopeFilters', () => {
     it('merges a patch and deletes blank values', () => {
@@ -22,70 +40,43 @@ describe('dashboardUrl', () => {
 
 describe('useDashboardScope', () => {
     it('composes a filter and a period change while the first visit is in flight', () => {
-        const visits: Array<{
-            url: string;
-            options: { onFinish: () => void; onCancel: () => void };
-        }> = [];
-        const visit = vi.fn<
-            (url: string, options: { onFinish: () => void; onCancel: () => void }) => void
-        >((url, options) => {
-            visits.push({ url, options });
-        });
+        const { scope, visits } = setup();
 
-        const { result } = renderHook(() =>
-            useDashboardScope({
-                url: '/dashboard',
-                range: 'last_30_days',
-                visit,
-            }),
-        );
-
-        act(() => {
-            result.current.commit('last_30_days', { region: 'dallas' });
-        });
-        act(() => {
-            result.current.commit('last_90_days', {});
-        });
+        scope.commit('last_30_days', { region: 'dallas' });
+        scope.commit('last_90_days', {});
 
         expect(visits).toHaveLength(2);
 
-        const second = new URL(visits[1]?.url ?? '', 'https://example.test').searchParams;
+        const second = new URL(visits[1]!.url, 'https://example.test').searchParams;
 
         expect(second.get('range')).toBe('last_90_days');
         expect(second.get('filter[region]')).toBe('dallas');
     });
 
     it('keeps the pending scope until every visit settles', () => {
-        const visits: Array<{
-            url: string;
-            options: { onFinish: () => void; onCancel: () => void };
-        }> = [];
-        const visit = vi.fn<
-            (url: string, options: { onFinish: () => void; onCancel: () => void }) => void
-        >((url, options) => {
-            visits.push({ url, options });
-        });
+        const { scope, visits } = setup();
 
-        const { result } = renderHook(() =>
-            useDashboardScope({
-                url: '/dashboard',
-                range: 'last_30_days',
-                visit,
-            }),
-        );
+        scope.commit('last_30_days', { region: 'dallas' });
+        scope.commit('last_30_days', { source: 'meta' });
+        // A cancelled visit also reports `finish`; it must count once.
+        visits[0]!.options.onCancel();
+        visits[0]!.options.onFinish();
 
-        act(() => {
-            result.current.commit('last_30_days', { region: 'dallas' });
-        });
+        expect(scope.pending.value).toBe(true);
+        expect(scope.filters.value.region).toBe('dallas');
 
-        expect(result.current.pending).toBe(true);
-        expect(result.current.filters.region).toBe('dallas');
+        visits[1]!.options.onFinish();
 
-        act(() => {
-            visits[0]?.options.onCancel();
-        });
+        expect(scope.pending.value).toBe(false);
+        expect(scope.filters.value.region).toBeUndefined();
+    });
 
-        expect(result.current.pending).toBe(false);
-        expect(result.current.filters.region).toBeUndefined();
+    it('follows a back or forward navigation', async () => {
+        const { scope, url } = setup();
+
+        url.value = '/dashboard?filter%5Bsource%5D=meta';
+        await nextTick();
+
+        expect(scope.filters.value.source).toBe('meta');
     });
 });

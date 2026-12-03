@@ -2,7 +2,7 @@
 /* PrimeVue removed; shadcn/ui on Tailwind v4 is the UI layer. */
 @import './globals.css';
 @import 'tw-animate-css';
-@import 'shadcn/tailwind.css';
+@import './shadcn-vue.css';
 @import '@fontsource-variable/geist';
 @import './post-editor.css';
 
@@ -11,9 +11,8 @@
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';
 @source '../**/*.blade.php';
-@source '../**/*.tsx';
-@source '../../src/**/*.tsx';
-@source '../../src/**/*.ts';
+@source '../**/*.vue';
+@source '../**/*.ts';
 
 /*
   Base chrome: themed scrollbars and honest pointer affordances.

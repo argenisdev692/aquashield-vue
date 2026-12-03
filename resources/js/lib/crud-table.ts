@@ -1,17 +1,17 @@
 /**
- * The CRUD table controller: one hook for every list screen.
+ * The CRUD table controller: one composable for every list screen.
  *
- * The URL is the single source of truth. The hook parses it on every render,
- * so reload, browser back/forward, a pasted link and a saved view all resolve
- * to the same table without an effect copying server props into local state.
+ * The URL is the single source of truth. State is derived from it, so reload,
+ * browser back/forward, a pasted link and a saved view all resolve to the same
+ * table without a watcher copying server props into local state.
  *
  * Every setter writes the whole state through `buildTableUrl`, which is what
  * keeps `search`, `sort`, `filter[...]`, `page` and `per_page` from erasing
  * each other. `exportUrl` reuses the same serialiser with `paginate: false`,
  * so an export always covers exactly what the screen shows.
  */
-import { useEffect, useRef, useState } from 'react';
-import { router, usePage } from '@inertiajs/react';
+import { computed, readonly, shallowRef, watch, type ComputedRef, type Ref } from 'vue';
+import { router, usePage } from '@inertiajs/vue3';
 import { requestJson } from '@/lib/http';
 import {
     buildTableUrl,
@@ -47,15 +47,29 @@ export interface CrudTableSort {
     direction: 'asc' | 'desc';
 }
 
+/** Drop-in props and listeners for `DataTableKit`. */
+export interface CrudTableKit {
+    page: number;
+    perPage: number;
+    search: string;
+    sort: CrudTableSort | null;
+    /** localStorage namespace for column visibility and density. */
+    preferencesKey: string;
+    'onUpdate:page': (page: number) => void;
+    'onUpdate:perPage': (perPage: number) => void;
+    'onUpdate:search': (value: string) => void;
+    'onUpdate:sort': (sort: CrudTableSort | null) => void;
+}
+
 export interface CrudTable {
     /** The current state, read from the URL (or the latest pending commit). */
-    state: TableState;
-    /** True while a visit this hook started is in flight. */
-    pending: boolean;
+    state: ComputedRef<TableState>;
+    /** True while a visit this composable started is in flight. */
+    pending: Readonly<Ref<boolean>>;
     /** A failed/timed-out table visit the page can surface next to the rows. */
-    error: string | null;
-    activeFilterCount: number;
-    hasActiveFilters: boolean;
+    error: Readonly<Ref<string | null>>;
+    activeFilterCount: ComputedRef<number>;
+    hasActiveFilters: ComputedRef<boolean>;
     /** Merge one filter; a blank value removes the key. Resets to page 1. */
     setFilter: (key: string, value: TableFilterValue) => void;
     /** Merge several filters atomically (date ranges, presets). Resets to page 1. */
@@ -69,109 +83,85 @@ export interface CrudTable {
     reset: () => void;
     /** `exportUrl('csv')` → the current filters, without pagination. */
     exportUrl: (format: string) => string;
-    /** Drop-in props for `DataTableKit`. */
-    kitProps: {
-        page: number;
-        perPage: number;
-        search: string;
-        sort: CrudTableSort | null;
-        setPage: (page: number) => void;
-        setPerPage: (perPage: number) => void;
-        setSearch: (value: string) => void;
-        setSort: (sort: CrudTableSort | null) => void;
-        /** localStorage namespace for column visibility and density. */
-        preferencesKey: string;
-    };
+    kitProps: ComputedRef<CrudTableKit>;
 }
 
 const MAX_PER_PAGE = 100;
 
+const clampPerPage = (value: number): number => Math.min(MAX_PER_PAGE, Math.max(1, value));
+
 export function useCrudTable({ endpoint, defaults }: CrudTableOptions): CrudTable {
-    const { url, props: pageProps } = usePage<{ perPage?: number }>();
+    const page = usePage<{ perPage?: number }>();
+
     /*
      * The server is the authority on the page size it actually used. If it
      * echoes `perPage`, that beats every client default; otherwise the page
      * default applies. The URL still wins over both when `per_page` is present.
      */
-    const serverPerPage = typeof pageProps.perPage === 'number' ? pageProps.perPage : undefined;
-    const defaultPerPage = Math.min(
-        MAX_PER_PAGE,
-        Math.max(1, serverPerPage ?? defaults?.perPage ?? 15),
-    );
-    const defaultSortField = defaults?.sort?.field ?? null;
-    const defaultSortOrder = defaults?.sort?.order ?? null;
+    const defaultPerPage = computed(() => {
+        const serverPerPage = page.props.perPage;
 
-    const defaultSort: TableSort | null =
-        defaultSortField === null || defaultSortOrder === null
-            ? null
-            : { field: defaultSortField, order: defaultSortOrder === -1 ? -1 : 1 };
+        return clampPerPage(
+            typeof serverPerPage === 'number' ? serverPerPage : (defaults?.perPage ?? 15),
+        );
+    });
+    const defaultSort: TableSort | null = defaults?.sort ?? null;
+    const parseDefaults = () => ({ perPage: defaultPerPage.value, sort: defaultSort });
 
     /*
-     * The URL is still the source of truth, but it only changes when the server
-     * answers. A second commit made while the first visit is in flight used to
-     * rebase on the old URL and silently drop the first change (apply a filter,
-     * then type in the search box). `desiredRef` is the synchronous view of what
-     * the next response should contain; each setter updates it before calling
-     * Inertia, so overlapping commits compose instead of overwriting.
+     * The URL only changes when the server answers. A second commit made while
+     * the first visit is in flight must not rebase on the old URL and silently
+     * drop the first change, so `desired` holds what the next response should
+     * contain and every setter composes on top of it.
      */
-    const desiredRef = useRef<TableState | null>(null);
-    const pendingCount = useRef(0);
-    const [desired, setDesired] = useState<TableState | null>(null);
-    const [pending, setPending] = useState(false);
-    const [error, setError] = useState<string | null>(null);
+    const desired = shallowRef<TableState | null>(null);
+    const pending = shallowRef(false);
+    const error = shallowRef<string | null>(null);
+    let pendingCount = 0;
 
-    const urlState = parseTableParams(url, { perPage: defaultPerPage, sort: defaultSort });
-    const state = desired ?? urlState;
-
-    const currentState = (): TableState => desiredRef.current ?? urlState;
+    const urlState = computed(() => parseTableParams(page.url, parseDefaults()));
+    const state = computed(() => desired.value ?? urlState.value);
 
     const begin = (): void => {
-        pendingCount.current += 1;
-        setPending(true);
+        pendingCount += 1;
+        pending.value = true;
     };
 
     const end = (): void => {
-        pendingCount.current = Math.max(0, pendingCount.current - 1);
+        pendingCount = Math.max(0, pendingCount - 1);
 
-        if (pendingCount.current === 0) {
-            desiredRef.current = null;
-            setDesired(null);
-            setPending(false);
+        if (pendingCount === 0) {
+            desired.value = null;
+            pending.value = false;
         }
     };
 
-    /*
-     * A back/forward navigation (or another component's visit) replaces the URL
-     * without passing through `end`. Drop a leftover desired state only when no
-     * visit this hook started is still in flight.
-     */
-    useEffect(() => {
-        if (pendingCount.current === 0 && desiredRef.current !== null) {
-            desiredRef.current = null;
-            setDesired(null);
-        }
-    }, [url]);
+    // A back/forward navigation replaces the URL without passing through `end`.
+    watch(
+        () => page.url,
+        () => {
+            if (pendingCount === 0) {
+                desired.value = null;
+            }
+        },
+    );
 
     const visitUrl = (target: string, next: TableState, replace = false): void => {
         cancelPendingReload(endpoint);
-        setError(null);
-        desiredRef.current = next;
-        setDesired(next);
+        error.value = null;
+        desired.value = next;
         begin();
         beginTableVisit();
 
         let watchdog: number | null = null;
         let timedOut = false;
 
-        const clearWatchdog = (): void => {
+        const finish = (): void => {
             if (watchdog !== null) {
                 window.clearTimeout(watchdog);
                 watchdog = null;
             }
-        };
 
-        const finish = (): void => {
-            clearWatchdog();
             endTableVisit();
             end();
         };
@@ -189,9 +179,8 @@ export function useCrudTable({ endpoint, defaults }: CrudTableOptions): CrudTabl
                 },
                 onCancel: () => {
                     if (timedOut) {
-                        setError(
-                            'The request is taking too long. Check your connection and try again.',
-                        );
+                        error.value =
+                            'The request is taking too long. Check your connection and try again.';
                     }
                 },
                 onFinish: finish,
@@ -207,16 +196,15 @@ export function useCrudTable({ endpoint, defaults }: CrudTableOptions): CrudTabl
     };
 
     const commit = (patch: Partial<TableState>, replace = false): void => {
-        visit({ ...currentState(), ...patch }, replace);
+        visit({ ...state.value, ...patch }, replace);
     };
 
     const setFilters = (patch: TableFilters): void => {
-        const filters: TableFilters = { ...currentState().filters };
+        const filters: TableFilters = { ...state.value.filters };
 
         for (const [key, value] of Object.entries(patch)) {
             if (isBlankFilter(value)) {
                 delete filters[key];
-
                 continue;
             }
 
@@ -226,14 +214,10 @@ export function useCrudTable({ endpoint, defaults }: CrudTableOptions): CrudTabl
         commit({ filters, page: 1 });
     };
 
-    const setFilter = (key: string, value: TableFilterValue): void => {
-        setFilters({ [key]: value });
-    };
-
     const setSearch = (value: string): void => {
         const search = value.trim();
 
-        if (search === currentState().search) {
+        if (search === state.value.search) {
             return;
         }
 
@@ -242,22 +226,15 @@ export function useCrudTable({ endpoint, defaults }: CrudTableOptions): CrudTabl
         commit({ search, page: 1 }, true);
     };
 
-    const setPage = (page: number): void => {
-        commit({ page: Math.max(1, page) });
-    };
-
-    const setPerPage = (perPage: number): void => {
-        commit({ perPage: Math.min(MAX_PER_PAGE, Math.max(1, perPage)), page: 1 });
-    };
-
-    const setSort = (sort: TableSort | null): void => {
-        commit({ sort, page: 1 });
-    };
+    const setPage = (next: number): void => commit({ page: Math.max(1, next) });
+    const setPerPage = (perPage: number): void =>
+        commit({ perPage: clampPerPage(perPage), page: 1 });
+    const setSort = (sort: TableSort | null): void => commit({ sort, page: 1 });
 
     const apply = (next: Partial<Omit<TableState, 'page'>>): void => {
         visit({
             page: 1,
-            perPage: Math.min(MAX_PER_PAGE, Math.max(1, next.perPage ?? defaultPerPage)),
+            perPage: clampPerPage(next.perPage ?? defaultPerPage.value),
             search: (next.search ?? '').trim(),
             sort: next.sort ?? null,
             filters: { ...next.filters },
@@ -265,25 +242,47 @@ export function useCrudTable({ endpoint, defaults }: CrudTableOptions): CrudTabl
     };
 
     const reset = (): void => {
-        visitUrl(
-            endpoint,
-            parseTableParams(endpoint, { perPage: defaultPerPage, sort: defaultSort }),
-            true,
-        );
+        visitUrl(endpoint, parseTableParams(endpoint, parseDefaults()), true);
     };
 
     const exportUrl = (format: string): string =>
-        buildTableUrl(`${endpoint}/export/${format}`, state, { paginate: false });
+        buildTableUrl(`${endpoint}/export/${format}`, state.value, { paginate: false });
 
-    const activeFilterCount = countActiveFilters(state.filters);
+    const activeFilterCount = computed(() => countActiveFilters(state.value.filters));
+    const preferencesKey = tablePreferencesKey(endpoint);
+
+    const kitProps = computed<CrudTableKit>(() => ({
+        page: state.value.page,
+        perPage: state.value.perPage,
+        search: state.value.search,
+        sort:
+            state.value.sort === null
+                ? null
+                : {
+                      field: state.value.sort.field,
+                      direction: state.value.sort.order === -1 ? 'desc' : 'asc',
+                  },
+        preferencesKey,
+        'onUpdate:page': setPage,
+        'onUpdate:perPage': setPerPage,
+        'onUpdate:search': setSearch,
+        'onUpdate:sort': (sort) =>
+            setSort(
+                sort === null
+                    ? null
+                    : { field: sort.field, order: sort.direction === 'desc' ? -1 : 1 },
+            ),
+    }));
 
     return {
         state,
-        pending,
-        error,
+        pending: readonly(pending),
+        error: readonly(error),
         activeFilterCount,
-        hasActiveFilters: activeFilterCount > 0 || state.search.trim() !== '',
-        setFilter,
+        hasActiveFilters: computed(
+            () => activeFilterCount.value > 0 || state.value.search.trim() !== '',
+        ),
+        setFilter: (key, value) => setFilters({ [key]: value }),
         setFilters,
         setSearch,
         setPage,
@@ -292,29 +291,7 @@ export function useCrudTable({ endpoint, defaults }: CrudTableOptions): CrudTabl
         apply,
         reset,
         exportUrl,
-        kitProps: {
-            page: state.page,
-            perPage: state.perPage,
-            search: state.search,
-            sort:
-                state.sort === null
-                    ? null
-                    : {
-                          field: state.sort.field,
-                          direction: state.sort.order === -1 ? 'desc' : 'asc',
-                      },
-            setPage,
-            setPerPage,
-            setSearch,
-            setSort: (sort: CrudTableSort | null): void => {
-                setSort(
-                    sort === null
-                        ? null
-                        : { field: sort.field, order: sort.direction === 'desc' ? -1 : 1 },
-                );
-            },
-            preferencesKey: tablePreferencesKey(endpoint),
-        },
+        kitProps,
     };
 }
 
@@ -326,8 +303,8 @@ export interface CrudBulkActionsOptions {
 }
 
 export interface CrudBulkActions {
-    processing: boolean;
-    error: string | null;
+    processing: Readonly<Ref<boolean>>;
+    error: Readonly<Ref<string | null>>;
     deleteRows: (rows: readonly { uuid: string }[]) => void;
     restoreRows: (rows: readonly { uuid: string }[]) => void;
 }
@@ -342,19 +319,20 @@ export function useBulkActions({
     restoreUrl,
     onSettled,
 }: CrudBulkActionsOptions): CrudBulkActions {
-    const [processing, setProcessing] = useState(false);
-    const [error, setError] = useState<string | null>(null);
+    const processing = shallowRef(false);
+    const error = shallowRef<string | null>(null);
 
     const run = async (
         url: string | undefined,
         rows: readonly { uuid: string }[],
     ): Promise<void> => {
-        if (url === undefined || rows.length === 0) {
+        // One write at a time: a double click must not post the selection twice.
+        if (url === undefined || rows.length === 0 || processing.value) {
             return;
         }
 
-        setProcessing(true);
-        setError(null);
+        processing.value = true;
+        error.value = null;
 
         try {
             await requestJson(url, {
@@ -370,24 +348,19 @@ export function useBulkActions({
 
             onSettled?.();
         } catch (cause) {
-            setError(
+            error.value =
                 cause instanceof Error
                     ? cause.message
-                    : 'The bulk action could not be completed. Try again.',
-            );
+                    : 'The bulk action could not be completed. Try again.';
         } finally {
-            setProcessing(false);
+            processing.value = false;
         }
     };
 
     return {
-        processing,
-        error,
-        deleteRows: (rows) => {
-            void run(deleteUrl, rows);
-        },
-        restoreRows: (rows) => {
-            void run(restoreUrl, rows);
-        },
+        processing: readonly(processing),
+        error: readonly(error),
+        deleteRows: (rows) => void run(deleteUrl, rows),
+        restoreRows: (rows) => void run(restoreUrl, rows),
     };
 }

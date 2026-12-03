@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\Route;
 use Modules\CompanyData\Data\CompanyBrandingDto;
 use Shared\Domain\Ports\CompanyBrandingPort;
 use Shared\Infrastructure\Http\Controllers\AcceptCookieConsentController;
+use Shared\Infrastructure\Http\Controllers\ReportClientErrorController;
 
 /*
  * Entry screen for the internal operations workspace. The page is `noindex`
@@ -76,6 +77,16 @@ Route::middleware('auth')->group(function (): void {
     Route::post('/auth/keep-alive', KeepSessionAliveController::class)
         ->middleware('throttle:60,1')
         ->name('auth.keep-alive');
+
+    /*
+     * Browser error reports. Signed-in users only, so it is not a public write
+     * into the log. The limiter has its own prefix: a burst of reports must not
+     * spend the allowance of other throttled routes. `EnforceIdleSession` does
+     * not count it as activity.
+     */
+    Route::post('/client-errors', ReportClientErrorController::class)
+        ->middleware('throttle:10,1,client-errors')
+        ->name('client-errors.store');
 
     /*
      * The settings entry point. The hub of cards is gone: every account

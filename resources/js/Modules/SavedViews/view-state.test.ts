@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { TableState } from '@/lib/table';
-import type { SavedView } from './hooks/useSavedViews';
+import type { SavedView } from './composables/useSavedViews';
 import { isViewActive, viewToState } from './view-state';
 
 const state = (overrides: Partial<TableState> = {}): TableState => ({

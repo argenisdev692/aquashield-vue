@@ -4,11 +4,11 @@
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "module": "ESNext",
     "moduleResolution": "bundler",
-    "jsx": "preserve",
     "strict": true,
     "noEmit": true,
     "skipLibCheck": true,
-    "forceConsistentCasingInFileNames": false,
+    "isolatedModules": true,
+    "forceConsistentCasingInFileNames": true,
     "resolveJsonModule": true,
     "types": ["vite/client", "google.maps"],
     "paths": {
@@ -17,6 +17,14 @@
       "@/*": ["./resources/js/*"]
     }
   },
-  "include": ["resources/js/**/*.ts", "resources/js/**/*.tsx", "src/**/*.ts", "src/**/*.tsx"],
+  "include": [
+    "resources/js/app.ts",
+    "resources/js/lib/**/*.ts",
+    "resources/js/test/**/*.ts",
+    "resources/js/Modules/**/composables/**/*.ts",
+    "resources/js/**/*.vue",
+    "resources/js/inertia.d.ts",
+    "resources/js/generated/**/*.d.ts"
+  ],
   "exclude": ["node_modules", "public", "vendor"]
 }

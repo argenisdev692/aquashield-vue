@@ -3,7 +3,7 @@
  * renders and filters it, so a command can never point at a route the app does
  * not actually have.
  */
-import type { LucideIcon } from 'lucide-react';
+import type { LucideIcon } from '@lucide/vue';
 
 export interface Command {
     id: string;

@@ -3,12 +3,10 @@
  *
  * A scope change is an Inertia visit, so the URL updates only after the
  * response. Reading the current URL for every commit loses a change made while
- * the previous visit is still in flight. `desired` is the synchronous view of
- * what the next response should contain; `useCrudTable` uses the same pattern
- * for list screens. Keeping it here makes the race testable without mounting
- * the whole dashboard.
+ * the previous visit is still in flight. `desired` is the view of what the next
+ * response should contain; `useCrudTable` uses the same pattern for lists.
  */
-import { useEffect, useRef, useState } from 'react';
+import { computed, shallowRef, toValue, watch, type MaybeRefOrGetter } from 'vue';
 import { isBlankFilter, parseTableParams, type TableFilters } from '@/lib/table';
 
 export const DEFAULT_RANGE = 'last_30_days';
@@ -19,14 +17,6 @@ export interface ScopeVisitOptions {
 }
 
 export type ScopeVisit = (url: string, options: ScopeVisitOptions) => void;
-
-export interface DashboardScope {
-    filters: TableFilters;
-    /** The period shown by the select: the pending choice while a visit runs. */
-    range: string;
-    pending: boolean;
-    commit: (nextRange: string, patch: TableFilters) => void;
-}
 
 interface ScopeSnapshot {
     range: string;
@@ -73,43 +63,36 @@ export function useDashboardScope({
     range,
     visit,
 }: {
-    url: string;
-    range: string;
+    url: MaybeRefOrGetter<string>;
+    range: MaybeRefOrGetter<string>;
     visit: ScopeVisit;
-}): DashboardScope {
-    const urlFilters = parseTableParams(url).filters;
-    const [desired, setDesired] = useState<ScopeSnapshot | null>(null);
-    const desiredRef = useRef<ScopeSnapshot | null>(null);
-    const pendingCount = useRef(0);
-    const [pending, setPending] = useState(false);
-
-    const filters = desired?.filters ?? urlFilters;
-    const currentRange = desired?.range ?? range;
+}) {
+    const urlFilters = computed(() => parseTableParams(toValue(url)).filters);
+    const desired = shallowRef<ScopeSnapshot | null>(null);
+    let pendingCount = 0;
 
     /*
-     * A back/forward navigation (or another component's visit) replaces the
-     * URL without passing through `settle`. Drop a leftover desired snapshot
-     * only when no visit this hook started is still in flight.
+     * Back/forward (or another component's visit) replaces the URL without
+     * passing through `settle`. Drop a leftover snapshot only when no visit
+     * this composable started is still in flight.
      */
-    useEffect(() => {
-        if (pendingCount.current === 0 && desiredRef.current !== null) {
-            desiredRef.current = null;
-            setDesired(null);
-            setPending(false);
-        }
-    }, [url]);
+    watch(
+        () => toValue(url),
+        () => {
+            if (pendingCount === 0) {
+                desired.value = null;
+            }
+        },
+    );
 
     const commit = (nextRange: string, patch: TableFilters): void => {
-        const base = desiredRef.current?.filters ?? urlFilters;
         const next: ScopeSnapshot = {
             range: nextRange,
-            filters: mergeScopeFilters(base, patch),
+            filters: mergeScopeFilters(desired.value?.filters ?? urlFilters.value, patch),
         };
 
-        desiredRef.current = next;
-        setDesired(next);
-        pendingCount.current += 1;
-        setPending(true);
+        desired.value = next;
+        pendingCount += 1;
 
         let settled = false;
 
@@ -119,20 +102,21 @@ export function useDashboardScope({
             }
 
             settled = true;
-            pendingCount.current = Math.max(0, pendingCount.current - 1);
+            pendingCount = Math.max(0, pendingCount - 1);
 
-            if (pendingCount.current === 0) {
-                desiredRef.current = null;
-                setDesired(null);
-                setPending(false);
+            if (pendingCount === 0) {
+                desired.value = null;
             }
         };
 
-        visit(dashboardUrl(next.range, next.filters), {
-            onFinish: settle,
-            onCancel: settle,
-        });
+        visit(dashboardUrl(next.range, next.filters), { onFinish: settle, onCancel: settle });
     };
 
-    return { filters, range: currentRange, pending, commit };
+    return {
+        filters: computed(() => desired.value?.filters ?? urlFilters.value),
+        /** The period shown by the select: the pending choice while a visit runs. */
+        range: computed(() => desired.value?.range ?? toValue(range)),
+        pending: computed(() => desired.value !== null),
+        commit,
+    };
 }

@@ -1,22 +1,25 @@
 /**
  * Shared TanStack Table v9 adapter for the DataTable kit.
  *
- * The architecture suite forbids `@tanstack/react-table` imports inside
- * `Components/` and `Pages/`; the table instance lives here, outside both.
- * It owns table presentation state only — rows and totals still arrive from
- * the page (Inertia props), never from a fetch in this module.
+ * The architecture suite keeps `@tanstack/vue-table` out of `Components/` and
+ * `Pages/`; the table instance lives here. It owns table presentation state
+ * only — rows and totals still arrive from the page (Inertia props), never from
+ * a fetch in this module.
  *
  * Server-first contract:
  *   - one already-processed page in `data`
  *   - `manualPagination` + `rowCount`
  *   - `manualSorting` + controlled sorting state
  *   - no sorted/paginated/filtered row models
- *
- * TanStack Table v9 is React Compiler compatible. Keep `columns` stable (the
- * pages define them at module scope) so the column model is not rebuilt on
- * every render.
  */
-import { useMemo, useState } from 'react';
+import {
+    computed,
+    shallowRef,
+    toValue,
+    type ComputedRef,
+    type MaybeRefOrGetter,
+    type Ref,
+} from 'vue';
 import {
     columnVisibilityFeature,
     functionalUpdate,
@@ -28,20 +31,21 @@ import {
     type ColumnDef,
     type ColumnVisibilityState,
     type PaginationState,
-    type ReactTable,
     type RowData,
     type RowSelectionState,
     type SortingState,
     type Updater,
-} from '@tanstack/react-table';
-import type { ReactNode } from 'react';
+} from '@tanstack/vue-table';
 
-export type { RowData } from '@tanstack/react-table';
+export type { RowData } from '@tanstack/vue-table';
 
 /** Horizontal alignment for a column; headers inherit the cell alignment. */
 export type ColumnAlign = 'left' | 'center' | 'right';
 
-/** One server column. `sortable` defaults to `true`. */
+/**
+ * One server column. `sortable` defaults to `true`. Custom cell markup is a
+ * `#cell-{id}` slot on the table, not a render function here.
+ */
 export interface SimpleColumn<TData> {
     accessorKey: Extract<keyof TData, string>;
     header: string;
@@ -53,7 +57,6 @@ export interface SimpleColumn<TData> {
      * (`name`) instead of a database field (`first_name`).
      */
     id?: string;
-    cell?: (params: { row: TData; value: unknown }) => ReactNode;
     /** Server field to sort by when it differs from `accessorKey`. */
     sortKey?: string;
     /**
@@ -74,9 +77,7 @@ export interface SimpleColumn<TData> {
     /**
      * Progressive disclosure: hide the whole column (header AND body) below the
      * given breakpoint. A phone gets fewer, wider columns instead of a table
-     * that is 3× the viewport; the widest layouts get the full set. Declare it
-     * here, not twice — a `hidden` in `className` alone leaves the header cell
-     * visible and still widens the table.
+     * that is 3× the viewport. Declare it here, not twice.
      */
     hideBelow?: 'sm' | 'md' | 'lg' | 'xl';
 }
@@ -87,30 +88,48 @@ export interface ServerTableSort {
 }
 
 export interface ServerTableOptions<TData extends RowData> {
-    columns: readonly SimpleColumn<TData>[];
-    data: TData[];
-    total: number;
-    page: number;
-    perPage: number;
-    sort: ServerTableSort | null;
+    columns: MaybeRefOrGetter<readonly SimpleColumn<TData>[]>;
+    data: MaybeRefOrGetter<readonly TData[]>;
+    total: MaybeRefOrGetter<number>;
+    page: MaybeRefOrGetter<number>;
+    perPage: MaybeRefOrGetter<number>;
+    sort: MaybeRefOrGetter<ServerTableSort | null>;
     getRowId?: (row: TData) => string;
     /** Hydration point for a persisted per-column visibility preference. */
-    initialColumnVisibility?: ColumnVisibilityState;
+    initialColumnVisibility?: Readonly<Record<string, boolean>>;
     onPageChange: (page: number) => void;
     onPerPageChange: (perPage: number) => void;
     onSortChange: (sort: ServerTableSort | null) => void;
 }
 
+export interface ServerTableRow<TData> {
+    id: string;
+    original: TData;
+    selected: boolean;
+}
+
+export interface ServerTable<TData> {
+    /** The server rows, in the order received. */
+    rows: ComputedRef<ServerTableRow<TData>[]>;
+    selectedRows: ComputedRef<TData[]>;
+    allSelected: ComputedRef<boolean>;
+    someSelected: ComputedRef<boolean>;
+    columnVisibility: Readonly<Ref<Readonly<Record<string, boolean>>>>;
+    visibleColumns: ComputedRef<readonly SimpleColumn<TData>[]>;
+    pageCount: ComputedRef<number>;
+    toggleRow: (id: string, selected: boolean) => void;
+    toggleAll: (selected: boolean) => void;
+    clearSelection: () => void;
+    toggleColumn: (id: string, visible: boolean) => void;
+    showAllColumns: () => void;
+    toggleSort: (columnId: string) => void;
+    setPage: (page: number) => void;
+    setPerPage: (perPage: number) => void;
+}
+
 /**
  * Only the slices this kit uses. No row models: the server already applied
- * filtering, sorting and pagination to `data`. Column visibility is a
- * presentation slice, so it needs no row model either.
- *
- * v9.3.1 scopes `manualFiltering` to `columnFilteringFeature`. This kit does
- * not register that feature (nor a filtered row model), so there is no
- * browser-side filter to disable: the `data` prop is rendered as received.
- * Registering the feature only to set the flag would add the machinery the
- * server-first contract exists to avoid.
+ * filtering, sorting and pagination to `data`.
  */
 const features = tableFeatures({
     columnVisibilityFeature,
@@ -119,9 +138,8 @@ const features = tableFeatures({
     rowSelectionFeature,
 });
 
-/** Stable empty identity — a fresh `[]` per render invalidates row models. */
-const EMPTY_ROWS: never[] = [];
-const EMPTY_SORTING: SortingState = [];
+export const columnId = <TData>(column: SimpleColumn<TData>): string =>
+    column.id ?? column.accessorKey;
 
 /**
  * `uuid`/`id` are the stable application IDs. The index fallback keeps the
@@ -141,131 +159,182 @@ const defaultGetRowId = (row: unknown, index: number): string => {
     return String(index);
 };
 
-const buildColumnDefs = <TData extends RowData>(
-    columns: readonly SimpleColumn<TData>[],
-): ColumnDef<typeof features, TData>[] =>
-    columns.map((column) => {
-        const renderCell = column.cell;
-
-        return {
-            id: column.id ?? column.accessorKey,
-            accessorFn: (row: TData) =>
-                (row as unknown as Record<string, unknown>)[column.accessorKey],
-            header: column.header,
-            enableSorting: column.sortable !== false,
-            enableHiding: column.hidable !== false,
-            cell: renderCell
-                ? ({ row, getValue }) => renderCell({ row: row.original, value: getValue() })
-                : ({ getValue }) => getValue() as ReactNode,
-        };
-    });
-
-export type ServerTable<TData extends RowData> = ReactTable<typeof features, TData>;
-
 export function useServerTable<TData extends RowData>(
     options: ServerTableOptions<TData>,
 ): ServerTable<TData> {
-    const {
-        columns,
-        data,
-        total,
-        page,
-        perPage,
-        sort,
-        getRowId,
-        initialColumnVisibility,
-        onPageChange,
-        onPerPageChange,
-        onSortChange,
-    } = options;
+    const rowSelection = shallowRef<RowSelectionState>({});
+    const columnVisibility = shallowRef<ColumnVisibilityState>({
+        ...options.initialColumnVisibility,
+    });
 
-    const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
-    const [columnVisibility, setColumnVisibility] = useState<ColumnVisibilityState>(
-        () => initialColumnVisibility ?? {},
+    const columns = computed(() => toValue(options.columns));
+    const data = computed(() => [...toValue(options.data)]);
+
+    const columnDefs = computed<ColumnDef<typeof features, TData>[]>(() =>
+        columns.value.map((column) => ({
+            id: columnId(column),
+            accessorFn: (row: TData) => (row as Record<string, unknown>)[column.accessorKey],
+            header: column.header,
+            enableSorting: column.sortable !== false,
+            enableHiding: column.hidable !== false,
+        })),
     );
 
-    const columnDefs = useMemo(() => buildColumnDefs(columns), [columns]);
+    const pagination = computed<PaginationState>(() => ({
+        pageIndex: Math.max(0, toValue(options.page) - 1),
+        pageSize: toValue(options.perPage),
+    }));
 
     /*
-     * Controlled slices are memoized: `useTable` treats these objects as
-     * model inputs, and a new identity on every render writes the whole state
-     * store again.
+     * The server speaks database fields (`first_name`); the table speaks stable
+     * column ids (`name`). Translate on the way in and out so the header shows
+     * the sorted state without leaking a DB field into column preferences.
      */
-    const pagination = useMemo<PaginationState>(
-        () => ({ pageIndex: Math.max(0, page - 1), pageSize: perPage }),
-        [page, perPage],
-    );
+    const sorting = computed<SortingState>(() => {
+        const sort = toValue(options.sort);
 
-    const sortField = sort?.field ?? null;
-    const sortDirection = sort?.direction ?? null;
+        if (sort === null) {
+            return [];
+        }
 
-    /*
-     * The server speaks database fields (`first_name`); the table speaks
-     * stable column ids (`name`). Translate on the way in and out so the
-     * header shows the sorted state without leaking a DB field into column
-     * visibility preferences.
-     */
-    const sortColumn =
-        sortField === null
-            ? undefined
-            : columns.find((column) => (column.sortKey ?? column.accessorKey) === sortField);
-    const sortColumnId = sortColumn?.id ?? sortColumn?.accessorKey ?? sortField;
+        const column = columns.value.find(
+            (entry) => (entry.sortKey ?? entry.accessorKey) === sort.field,
+        );
 
-    const sorting = useMemo<SortingState>(
-        () =>
-            sortColumnId === null || sortDirection === null
-                ? EMPTY_SORTING
-                : [{ id: sortColumnId, desc: sortDirection === 'desc' }],
-        [sortColumnId, sortDirection],
-    );
+        return [{ id: column ? columnId(column) : sort.field, desc: sort.direction === 'desc' }];
+    });
 
     const table = useTable({
         features,
-        columns: columnDefs,
-        data: data.length === 0 ? EMPTY_ROWS : data,
-        rowCount: total,
+        get columns() {
+            return columnDefs.value;
+        },
+        data,
+        get rowCount() {
+            return toValue(options.total);
+        },
         manualPagination: true,
         manualSorting: true,
         autoResetPageIndex: false,
         enableMultiSort: false,
         enableSortingRemoval: false,
         enableRowSelection: true,
-        getRowId: getRowId ?? defaultGetRowId,
-        state: { pagination, sorting, rowSelection, columnVisibility },
+        getRowId: options.getRowId ?? defaultGetRowId,
+        state: {
+            get pagination() {
+                return pagination.value;
+            },
+            get sorting() {
+                return sorting.value;
+            },
+            get rowSelection() {
+                return rowSelection.value;
+            },
+            get columnVisibility() {
+                return columnVisibility.value;
+            },
+        },
         onPaginationChange: (updater: Updater<PaginationState>) => {
-            const next = functionalUpdate(updater, pagination);
+            const current = pagination.value;
+            const next = functionalUpdate(updater, current);
 
-            if (next.pageSize !== pagination.pageSize) {
-                onPerPageChange(next.pageSize);
+            if (next.pageSize !== current.pageSize) {
+                options.onPerPageChange(next.pageSize);
+
                 return;
             }
 
-            if (next.pageIndex !== pagination.pageIndex) {
-                onPageChange(next.pageIndex + 1);
+            if (next.pageIndex !== current.pageIndex) {
+                options.onPageChange(next.pageIndex + 1);
             }
         },
         onSortingChange: (updater: Updater<SortingState>) => {
-            const next = functionalUpdate(updater, sorting);
-            const first = next[0];
+            const first = functionalUpdate(updater, sorting.value)[0];
+            rowSelection.value = {};
 
             if (first === undefined) {
-                onSortChange(null);
-                setRowSelection({});
+                options.onSortChange(null);
 
                 return;
             }
 
-            const column = columns.find((entry) => (entry.id ?? entry.accessorKey) === first.id);
+            const column = columns.value.find((entry) => columnId(entry) === first.id);
 
-            onSortChange({
+            options.onSortChange({
                 field: column?.sortKey ?? column?.accessorKey ?? first.id,
                 direction: first.desc ? 'desc' : 'asc',
             });
-            setRowSelection({});
         },
-        onColumnVisibilityChange: setColumnVisibility,
-        onRowSelectionChange: setRowSelection,
+        onColumnVisibilityChange: (updater: Updater<ColumnVisibilityState>) => {
+            columnVisibility.value = functionalUpdate(updater, columnVisibility.value);
+        },
+        onRowSelectionChange: (updater: Updater<RowSelectionState>) => {
+            rowSelection.value = functionalUpdate(updater, rowSelection.value);
+        },
     });
 
-    return table;
+    const rowIds = computed(() =>
+        data.value.map((row, index) =>
+            options.getRowId ? options.getRowId(row) : defaultGetRowId(row, index),
+        ),
+    );
+
+    const rows = computed(() =>
+        data.value.map((original, index) => {
+            const id = rowIds.value[index] ?? String(index);
+
+            return { id, original, selected: rowSelection.value[id] === true };
+        }),
+    );
+
+    // Only rows on screen count: a bulk action never touches what is not shown.
+    const selectedRows = computed(() =>
+        rows.value.filter((row) => row.selected).map((row) => row.original),
+    );
+
+    return {
+        rows,
+        selectedRows,
+        allSelected: computed(
+            () => rows.value.length > 0 && selectedRows.value.length === rows.value.length,
+        ),
+        someSelected: computed(
+            () => selectedRows.value.length > 0 && selectedRows.value.length < rows.value.length,
+        ),
+        columnVisibility,
+        visibleColumns: computed(() =>
+            columns.value.filter((column) => columnVisibility.value[columnId(column)] !== false),
+        ),
+        pageCount: computed(() => Math.max(1, table.getPageCount())),
+        toggleRow: (id, selected) => {
+            const next = { ...rowSelection.value };
+
+            if (selected) {
+                next[id] = true;
+            } else {
+                delete next[id];
+            }
+
+            rowSelection.value = next;
+        },
+        toggleAll: (selected) => {
+            rowSelection.value = selected
+                ? Object.fromEntries(rowIds.value.map((id) => [id, true as const]))
+                : {};
+        },
+        clearSelection: () => {
+            rowSelection.value = {};
+        },
+        toggleColumn: (id, visible) => {
+            columnVisibility.value = { ...columnVisibility.value, [id]: visible };
+        },
+        showAllColumns: () => {
+            columnVisibility.value = {};
+        },
+        toggleSort: (id) => {
+            table.getColumn(id)?.toggleSorting();
+        },
+        setPage: (next) => table.setPageIndex(next - 1),
+        setPerPage: (perPage) => table.setPageSize(perPage),
+    };
 }
