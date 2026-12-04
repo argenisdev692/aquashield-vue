@@ -305,7 +305,8 @@ booking is, it belongs in a module, not here. The layout mirrors a module:
 ```
 src/Shared/
 ├── Domain/            # ports (StoragePort, ExportPort, AuditPort, …), shared
-│                      # exceptions, transversal enums (Currency, BillingUnit)
+│                      # exceptions, transversal enums (Currency, BillingUnit),
+│                      # pure rules with two consumers (UsPhoneNormalizer)
 ├── Application/       # reusable DTOs (BulkUuidsData, *FilterData), queries
 ├── Infrastructure/    # adapters: AI, Mail, Storage(R2), Export, Research,
 │                      # Resilience, Http/Middleware, Console, OpenApi,

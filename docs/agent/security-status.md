@@ -58,3 +58,6 @@ Agent settings deny reading `.env`. Use `php artisan config:show session`, `conf
    exports use exact/`LIKE` predicates. Excluded from audit and application logs. See
    `src/Modules/LeadAppointment/ARCHITECTURE.md`.
 4. The audit trail snapshots `properties.causer_name` (2026-11-26) so a rename cannot rewrite history.
+5. **Contact message PII at rest is plaintext** (2026-12-03, review 2027-05-19), the same product
+   decision as leads. No retention period or deletion path exists yet: both are open until that
+   review. Excluded from audit and application logs. See `src/Modules/ContactSupport/ARCHITECTURE.md`.

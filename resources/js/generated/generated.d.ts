@@ -699,16 +699,16 @@ declare namespace Modules {
     namespace ContactSupport {
         namespace Data {
             export type ContactSupportReceiptData = {
-                reference: string;
-                status: string;
+                readonly reference: string;
+                readonly status: string;
             };
             export type HoneypotData = {
-                enabled: boolean;
-                name_field_name: string;
-                unrandomized_name_field_name: string;
-                valid_from_field_name: string;
-                encrypted_valid_from: string;
-                with_csp: boolean;
+                readonly enabled: boolean;
+                readonly name_field_name: string;
+                readonly unrandomized_name_field_name: string;
+                readonly valid_from_field_name: string;
+                readonly encrypted_valid_from: string;
+                readonly with_csp: boolean;
             };
         }
     }

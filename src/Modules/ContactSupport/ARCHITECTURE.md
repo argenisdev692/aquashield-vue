@@ -29,9 +29,12 @@ Domain/Application/Infrastructure split pay for itself.
   reference and a status, never the submitted PII.
 - `Data/HoneypotData.php` documents the challenge a form must fetch before
   posting: the randomized trap field name and the encrypted timestamp.
-- `Http/Requests/StoreContactSupportRequest.php` owns transport validation and
-  normalisation (lowercase email, US E.164 phone). The controller performs one
-  write and maps the receipt.
+- `Http/Requests/StoreContactSupportRequest.php` owns transport validation,
+  normalisation (lowercase email; US E.164 phone through
+  `Shared\Domain\Services\UsPhoneNormalizer`) and the honeypot checks. The
+  controller performs one write and maps the receipt.
+- `Http/Middleware/EnsureContactSupportEnabled.php` is the kill switch. It runs
+  before validation on both routes.
 - `Routes/api.php` registers the public `POST /api/contact-supports` endpoint
   and `GET /api/contact-supports/honeypot`;
   `Providers/ContactSupportServiceProvider.php` registers the route file and the
@@ -56,11 +59,17 @@ Domain/Application/Infrastructure split pay for itself.
 - The honeypot is mandatory: a form fetches `GET /api/contact-supports/honeypot`
   and echoes the randomized trap field (empty) plus the encrypted timestamp.
   Missing fields return `422` so a legitimate integrator cannot silently lose a
-  message. A filled or tampered trap returns the same `201` receipt as success
-  and writes nothing, so a bot cannot distinguish a drop from acceptance.
+  message. A filled, early, tampered or unreadable trap returns the same `201`
+  receipt as success and writes nothing, so a bot cannot distinguish a drop from
+  acceptance.
+- **The form fetches the challenge when it loads, not when it is submitted.** A
+  post within `honeypot.amount_of_seconds` (1) of issuing it is dropped. Every
+  drop logs `contact_support.submission_dropped` with no request data; a rise in
+  that count can mean real messages are being lost.
 - Validation mirrors the database columns (`subject` 150, `phone` 20,
-  `message` 5000); `uuid`, `readed`, `is_spam`, `spam_score` and `spam_reasons`
-  are never accepted from the client. `message` is stored as text and is never
+  `message` 5000), and `phone` needs at least seven digits. The configured
+  consent version must fit its 64-character column. `uuid`, `readed`, `is_spam`,
+  `spam_score` and `spam_reasons` are never accepted from the client. `message` is stored as text and is never
   rendered by this module. Unknown fields are ignored, not rejected.
 - A non-scalar value under a honeypot key is a `422`: the package would
   otherwise read a file or array as a filled trap and silently drop the
@@ -74,7 +83,12 @@ Domain/Application/Infrastructure split pay for itself.
   never serialised. The challenge exposes only the hidden field names and an
   encrypted timestamp, never the app key.
 - The activity-log allowlist contains only triage flags, so guest PII is never
-  written to `activity_log`.
+  written to `activity_log` (tested).
+- Browser origins are limited by `config/cors.php`. A form hosted elsewhere needs
+  its origin in `CORS_ALLOWED_ORIGINS`.
+- **Documented deviation (2026-12-03, review 2027-05-19):** name, email, phone,
+  message, consent IP and user agent are stored in plaintext, the same decision
+  as leads. There is no retention period or deletion path yet.
 
 ## Invariant 15 — public intake
 
