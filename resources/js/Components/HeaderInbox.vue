@@ -11,39 +11,45 @@ export interface InboxItem {
 </script>
 
 <script setup lang="ts">
-/**
- * Notifications / messages popover. There is no backend table yet, so it shows
- * an honest empty state rather than a fabricated count.
- */
+/** One header popover: a badge, the latest records and a link to the full list. */
 import { computed, shallowRef } from 'vue';
 import { Link } from '@inertiajs/vue3';
-import { Bell, Mail } from '@lucide/vue';
+import { Bell, Inbox } from '@lucide/vue';
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from '@/Components/ui/popover';
 import { cn } from '@/lib/utils';
 
-const { kind, items = [] } = defineProps<{
-    kind: 'notifications' | 'messages';
+const {
+    kind,
+    items = [],
+    count = 0,
+    footer = undefined,
+} = defineProps<{
+    kind: 'leads' | 'contacts';
     items?: readonly InboxItem[];
+    /** The total waiting, which can exceed the items listed. */
+    count?: number;
+    footer?: { label: string; href: string };
 }>();
 
 const COPY = {
-    notifications: {
-        label: 'Notifications',
+    leads: {
+        label: 'New leads',
         icon: Bell,
-        emptyTitle: "You're all caught up",
-        emptyBody: 'Pipeline alerts, mentions and task reminders will land here.',
+        countWord: 'new',
+        emptyTitle: 'No new leads',
+        emptyBody: 'Leads still in the New stage appear here.',
     },
-    messages: {
-        label: 'Messages',
-        icon: Mail,
-        emptyTitle: 'No messages yet',
-        emptyBody: 'Client replies and teammate threads will land here.',
+    contacts: {
+        label: 'Contact inbox',
+        icon: Inbox,
+        countWord: 'unread',
+        emptyTitle: 'No unread messages',
+        emptyBody: 'Messages from the website contact form appear here.',
     },
 } as const;
 
 const open = shallowRef(false);
 const copy = computed(() => COPY[kind]);
-const unread = computed(() => items.filter((item) => item.unread).length);
 </script>
 
 <template>
@@ -51,15 +57,15 @@ const unread = computed(() => items.filter((item) => item.unread).length);
         <PopoverTrigger
             type="button"
             class="text-surface-600 hover:bg-surface-100 hover:text-surface-900 focus-visible:outline-aq-focus dark:text-surface-300 dark:hover:bg-surface-800 dark:hover:text-surface-0 relative grid size-9 place-items-center rounded-lg transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 motion-reduce:transition-none"
-            :aria-label="unread > 0 ? `${copy.label}, ${unread} unread` : copy.label"
+            :aria-label="count > 0 ? `${copy.label}, ${count} ${copy.countWord}` : copy.label"
         >
             <component :is="copy.icon" class="size-4" aria-hidden="true" />
             <span
-                v-if="unread > 0"
+                v-if="count > 0"
                 class="bg-aq-accent text-aq-void absolute top-0.5 right-0.5 grid h-4 min-w-4 place-items-center px-0.5 rounded-full text-xs font-semibold"
                 aria-hidden="true"
             >
-                {{ unread > 9 ? '9+' : unread }}
+                {{ count > 9 ? '9+' : count }}
             </span>
         </PopoverTrigger>
 
@@ -68,11 +74,8 @@ const unread = computed(() => items.filter((item) => item.unread).length);
                 <PopoverTitle class="text-surface-900 dark:text-surface-0 text-sm font-semibold">
                     {{ copy.label }}
                 </PopoverTitle>
-                <span
-                    v-if="items.length > 0"
-                    class="text-surface-500 dark:text-surface-300 text-xs"
-                >
-                    {{ items.length }}
+                <span v-if="count > 0" class="text-surface-500 dark:text-surface-300 text-xs">
+                    {{ count }}
                 </span>
             </div>
 
@@ -136,6 +139,15 @@ const unread = computed(() => items.filter((item) => item.unread).length);
                 <p class="text-surface-500 dark:text-surface-300 mt-1 text-xs leading-relaxed">
                     {{ copy.emptyBody }}
                 </p>
+            </div>
+            <div v-if="footer" class="border-aq-content-line border-t p-2">
+                <Link
+                    :href="footer.href"
+                    class="text-surface-900 hover:bg-surface-100 focus-visible:outline-aq-focus dark:text-surface-0 dark:hover:bg-surface-800 block rounded-lg px-2 py-2 text-center text-sm font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 motion-reduce:transition-none"
+                    @click="open = false"
+                >
+                    {{ footer.label }}
+                </Link>
             </div>
         </PopoverContent>
     </Popover>

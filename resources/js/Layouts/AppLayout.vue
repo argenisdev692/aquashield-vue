@@ -15,7 +15,7 @@ import CommandPalette from '@/Components/CommandPalette.vue';
 import CookieConsentBanner from '@/Components/CookieConsentBanner.vue';
 import CursorOrb from '@/Components/CursorOrb.vue';
 import FlashToaster from '@/Components/FlashToaster.vue';
-import HeaderInbox from '@/Components/HeaderInbox.vue';
+import HeaderFeeds from '@/Components/HeaderFeeds.vue';
 import SessionIdleWarning from '@/Components/SessionIdleWarning.vue';
 import ThemeToggle from '@/Components/ThemeToggle.vue';
 import { useRouteFocus } from '@/lib/route-focus';
@@ -121,8 +121,7 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
                         >
                             <Search class="size-4" aria-hidden="true" />
                         </button>
-                        <HeaderInbox kind="notifications" />
-                        <HeaderInbox kind="messages" />
+                        <HeaderFeeds />
                         <ThemeToggle />
                     </div>
                 </div>

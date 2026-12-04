@@ -12,6 +12,7 @@ use Illuminate\Support\Str;
 use Modules\ContactSupport\Data\ContactSupportReceiptData;
 use Modules\ContactSupport\Data\HoneypotData;
 use Modules\ContactSupport\Http\Requests\StoreContactSupportRequest;
+use Modules\ContactSupport\Jobs\NotifyOfficeOfContactMessageJob;
 use Modules\ContactSupport\Models\ContactSupport;
 use Spatie\Honeypot\Honeypot;
 use Spatie\Honeypot\SpamProtection;
@@ -67,6 +68,8 @@ final readonly class ContactSupportController
         }
 
         $contactSupport->save();
+
+        NotifyOfficeOfContactMessageJob::dispatch($contactSupport->uuid);
 
         return $this->receipt($contactSupport->uuid);
     }

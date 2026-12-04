@@ -59,9 +59,10 @@ final class EnforceIdleSession
         }
 
         // Any authenticated request is activity: an Inertia visit, a form
-        // submit, or the explicit keep-alive ping the dialog sends. The one
-        // exception is an error report, which a tab nobody is using can send.
-        if (! $request->routeIs('client-errors.store')) {
+        // submit, or the explicit keep-alive ping the dialog sends. The
+        // exceptions are requests a tab nobody is using sends by itself: an
+        // error report and the polled header feeds (messages and new leads).
+        if (! $request->routeIs('client-errors.store', 'contact-supports.unread', 'leads.new-summary')) {
             $session->put('auth.last_activity_at', $now);
         }
 

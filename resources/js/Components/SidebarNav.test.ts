@@ -34,12 +34,17 @@ const Harness = defineComponent({
         groups: { type: Array as () => readonly NavGroup[], required: true },
         currentPath: { type: String, required: true },
         collapsed: Boolean,
+        badges: { type: Object as () => Record<string, number>, default: () => ({}) },
     },
     setup: (props) => () => h(TooltipProvider, null, () => h(SidebarNav, { ...props })),
 });
 
-const render = (props: { groups: readonly NavGroup[]; currentPath: string; collapsed?: boolean }) =>
-    mount(Harness, { attachTo: document.body, props });
+const render = (props: {
+    groups: readonly NavGroup[];
+    currentPath: string;
+    collapsed?: boolean;
+    badges?: Record<string, number>;
+}) => mount(Harness, { attachTo: document.body, props });
 
 const toggle = (wrapper: ReturnType<typeof render>, label: string) =>
     wrapper.findAll('button').find((button) => button.text() === label);
@@ -84,5 +89,45 @@ describe('SidebarNav sections', () => {
 
         expect(toggle(wrapper, 'Workspace')).toBeUndefined();
         expect(links(wrapper)).toEqual(expect.arrayContaining(['Users', 'Dashboard']));
+    });
+});
+
+describe('SidebarNav unread badge', () => {
+    const groups = groupedPrimaryNav(['VIEW_ANY_CONTACT_SUPPORT', 'VIEW_ANY_LEAD']);
+    const inboxLink = (wrapper: ReturnType<typeof render>) =>
+        wrapper.find('a[href="/contact-supports"]');
+
+    it('announces the count on its row', async () => {
+        const wrapper = render({
+            groups,
+            currentPath: '/contact-supports',
+            badges: { '/contact-supports': 3 },
+        });
+
+        expect(inboxLink(wrapper).find('.sr-only').text()).toBe('3 unread');
+        expect(await a11yViolations(wrapper.element as HTMLElement)).toEqual([]);
+    });
+
+    it('keeps the count visible on a folded section', () => {
+        const wrapper = render({
+            groups,
+            currentPath: '/dashboard',
+            badges: { '/contact-supports': 120 },
+        });
+
+        expect(inboxLink(wrapper).exists()).toBe(false);
+        const workspace = wrapper.findAll('button').find((b) => b.text().includes('Workspace'))!;
+        expect(workspace.text()).toContain('99+');
+        expect(workspace.text()).toContain('120 unread');
+    });
+
+    it('shows nothing when there is nothing unread', () => {
+        const wrapper = render({
+            groups,
+            currentPath: '/contact-supports',
+            badges: { '/contact-supports': 0 },
+        });
+
+        expect(wrapper.text()).not.toContain('unread');
     });
 });

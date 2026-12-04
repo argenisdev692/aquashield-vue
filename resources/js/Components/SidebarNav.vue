@@ -19,16 +19,20 @@ import {
 } from '@/lib/navigation';
 import { useSidebarSections } from '@/lib/theme';
 import { cn } from '@/lib/utils';
+import NavCountBadge from '@/Components/NavCountBadge.vue';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/Components/ui/tooltip';
 
 const {
     groups,
     currentPath,
     collapsed = false,
+    badges = {},
 } = defineProps<{
     groups: readonly NavGroup[];
     currentPath: string;
     collapsed?: boolean;
+    /** Unread counts keyed by destination `href`; zero shows nothing. */
+    badges?: Readonly<Record<string, number>>;
 }>();
 
 /** Fired after a destination is picked, so the drawer can close. */
@@ -47,6 +51,7 @@ const sections = computed(() =>
         return {
             label: group.label,
             items: group.items,
+            unread: group.items.reduce((total, item) => total + (badges[item.href] ?? 0), 0),
             panelId: `${baseId}-section-${index}`,
             collapsible,
             hasActiveItem,
@@ -94,6 +99,12 @@ const rowClass = (item: NavItem): string =>
                 @click="setSectionOpen(section.label, !section.open)"
             >
                 <span>{{ section.label }}</span>
+                <!-- A folded section must not hide that something is waiting. -->
+                <NavCountBadge
+                    v-if="!section.open && section.unread > 0"
+                    :count="section.unread"
+                    class="ms-auto"
+                />
                 <ChevronDown
                     :class="
                         cn(
@@ -164,6 +175,11 @@ const rowClass = (item: NavItem): string =>
                                     <span :class="collapsed ? 'sr-only' : 'truncate'">
                                         {{ item.label }}
                                     </span>
+                                    <NavCountBadge
+                                        v-if="(badges[item.href] ?? 0) > 0"
+                                        :count="badges[item.href] ?? 0"
+                                        :class="collapsed ? 'absolute end-1 top-0.5' : 'ms-auto'"
+                                    />
                                 </component>
                             </TooltipTrigger>
                             <TooltipContent v-if="collapsed" side="right">

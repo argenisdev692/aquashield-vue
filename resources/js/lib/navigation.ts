@@ -19,6 +19,7 @@ import {
     FileText,
     Film,
     History,
+    Inbox,
     KanbanSquare,
     LayoutDashboard,
     LockKeyhole,
@@ -30,6 +31,7 @@ import {
 } from '@lucide/vue';
 
 export const DASHBOARD_PATH = '/dashboard';
+export const CONTACT_INBOX_PATH = '/contact-supports';
 
 /**
  * The rail's information architecture. Every destination declares its section
@@ -80,6 +82,14 @@ export const PRIMARY_NAV: readonly NavItem[] = [
         keywords: 'leads pipeline kanban board prospects meta ads inspections crud contacts',
         section: 'workspace',
         permission: 'VIEW_ANY_LEAD',
+    },
+    {
+        label: 'Contact inbox',
+        href: CONTACT_INBOX_PATH,
+        icon: Inbox,
+        keywords: 'contact support messages inbox website form enquiries unread',
+        section: 'workspace',
+        permission: 'VIEW_ANY_CONTACT_SUPPORT',
     },
     {
         label: 'Appointments',

@@ -7,9 +7,10 @@ import CollapseControl from '@/Components/CollapseControl.vue';
 import SidebarAccountFooter from '@/Components/SidebarAccountFooter.vue';
 import SidebarNav from '@/Components/SidebarNav.vue';
 import { Sheet, SheetContent, SheetTitle } from '@/Components/ui/sheet';
-import { groupedPrimaryNav } from '@/lib/navigation';
+import { CONTACT_INBOX_PATH, groupedPrimaryNav } from '@/lib/navigation';
 import { useSidebar } from '@/lib/theme';
 import { cn } from '@/lib/utils';
+import { useUnreadContacts } from '@/Modules/ContactSupport/composables/useUnreadContacts';
 
 const { currentPath, panelId } = defineProps<{
     currentPath: string;
@@ -29,6 +30,9 @@ const groups = computed(() =>
         manageAccess: page.props.canManageAccess === true,
     }),
 );
+
+const { count: unreadContacts } = useUnreadContacts();
+const badges = computed(() => ({ [CONTACT_INBOX_PATH]: unreadContacts.value }));
 
 const closeDrawer = (): void => {
     if (!isDesktop.value) {
@@ -70,6 +74,7 @@ watch([() => currentPath, isDesktop], () => {
                 :groups="groups"
                 :current-path="currentPath"
                 :collapsed="collapsed"
+                :badges="badges"
                 @navigate="closeDrawer"
             />
         </div>
@@ -95,7 +100,12 @@ watch([() => currentPath, isDesktop], () => {
                 <BrandLockup @click="closeDrawer" />
             </div>
             <div class="aq-scroll-quiet min-h-0 flex-1 overflow-y-auto p-3">
-                <SidebarNav :groups="groups" :current-path="currentPath" @navigate="closeDrawer" />
+                <SidebarNav
+                    :groups="groups"
+                    :current-path="currentPath"
+                    :badges="badges"
+                    @navigate="closeDrawer"
+                />
             </div>
             <div class="border-aq-content-line mx-3 mb-3 shrink-0 border-t p-2">
                 <SidebarAccountFooter />

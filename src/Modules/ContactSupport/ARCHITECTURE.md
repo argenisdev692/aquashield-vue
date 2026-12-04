@@ -4,9 +4,10 @@ mode: FLAT
 
 ## Why FLAT
 
-One public-intake aggregate backed by the `contact_supports` table created by
-this module's migration. The only rules are transport validation, consent
-evidence, a per-IP throttle and the honeypot; there is no lifecycle, second
+One aggregate, a public intake and a staff inbox over the `contact_supports`
+table created by this module's migration. The only rules are transport
+validation, consent evidence, a per-IP throttle, the honeypot and soft
+delete/restore; there is no state machine, second
 aggregate or replaceable persistence implementation that would make a
 Domain/Application/Infrastructure split pay for itself.
 
@@ -40,12 +41,42 @@ Domain/Application/Infrastructure split pay for itself.
   `Providers/ContactSupportServiceProvider.php` registers the route file and the
   `contact-supports` / `contact-supports-honeypot` per-IP limiters defined in
   `config/contact-support.php`.
-- There is no admin/inbox surface yet; the model keeps `readed`, `is_spam`,
-  `spam_score` and `spam_reasons` for the operator inbox that will consume them.
-  Until that consumer exists, both routes must stay off: `enabled` defaults to
-  `false` and only `.env.example` (local development) turns it on, so an
-  unconfigured deployment returns `404` instead of collecting messages nobody
-  reads.
+- The public routes stay off by default: `enabled` is `false` and only
+  `.env.example` (local development) turns it on, so an unconfigured deployment
+  returns `404` instead of collecting messages nobody expects.
+
+## Staff inbox
+
+- `Routes/web.php` registers `/contact-supports` (list, detail, unread feed,
+  mark read/unread, delete, restore, bulk delete, bulk restore) behind
+  `auth`, `verified` and one `*_CONTACT_SUPPORT` permission per verb.
+  SUPER_ADMIN and ADMIN receive all seven. The inbox ignores the intake kill
+  switch: messages already received still have to be read.
+- There is no create or edit: the visitor's words and consent evidence stay as
+  submitted. Opening a message does not mark it read, because a GET must not
+  change state.
+- Messages are global to the staff who hold the permission; there is no row
+  owner to check.
+- `Queries/ContactSupportQuery.php` is the read contract. The list loads neither
+  the body, the phone nor the consent evidence; the detail never exposes the
+  consent IP or user agent.
+- Delete and restore run in a transaction, one model at a time, so each row
+  leaves its own audit entry with the actor.
+- `GET /contact-supports/unread` feeds the navigation badge and the header menu
+  (count plus the five newest: name and subject, no contact details). It has its
+  own rate limit and is excluded from `EnforceIdleSession`'s activity clock, so
+  an unattended tab cannot keep a session alive.
+- Read state is one flag per message, shared by everyone: one person reading it
+  clears it for the whole team.
+
+## Office notification
+
+A stored message dispatches `Jobs/NotifyOfficeOfContactMessageJob` on the
+`emails` queue (`worker-emails`). It mails the Company Data e-mail, or
+`MAIL_FROM_ADDRESS` while that is empty. Neither the job payload nor the mail
+carries visitor data: only the uuid and a link into the inbox. A dropped spam
+submission sends nothing. There is one mail per stored message, so volume is
+bounded only by the intake throttle.
 
 ## Security and consistency
 
@@ -69,8 +100,9 @@ Domain/Application/Infrastructure split pay for itself.
 - Validation mirrors the database columns (`subject` 150, `phone` 20,
   `message` 5000), and `phone` needs at least seven digits. The configured
   consent version must fit its 64-character column. `uuid`, `readed`, `is_spam`,
-  `spam_score` and `spam_reasons` are never accepted from the client. `message` is stored as text and is never
-  rendered by this module. Unknown fields are ignored, not rejected.
+  `spam_score` and `spam_reasons` are never accepted from the client. `message`
+  is stored as text and shown only as escaped text. Unknown fields are ignored,
+  not rejected.
 - A non-scalar value under a honeypot key is a `422`: the package would
   otherwise read a file or array as a filled trap and silently drop the
   message.
@@ -90,27 +122,26 @@ Domain/Application/Infrastructure split pay for itself.
   message, consent IP and user agent are stored in plaintext, the same decision
   as leads. There is no retention period or deletion path yet.
 
-## Invariant 15 — public intake
+## Tests (invariant 15)
 
-`SKILL-ARCHITECTURE.md` invariant 15 asks every module for 401/403/422 tests.
-This module is a `publicIntake`: there is no actor and no owner, so 401 and 403
-are not applicable. The Feature suite proves the 422 contract, the 429 throttle,
-the public route shape and the silent drop instead.
+The public intake has no actor, so `PublicContactSupportApiTest` proves the 422
+contract, the 429 throttle, the route shape and the silent drop.
+`ContactSupportInboxTest` proves 401, 403 and 422 for the inbox, plus the audit
+trail, the idle-clock exclusion and the role grants.
 
 ## Accepted debt
 
-- Content spam scoring and the admin inbox are out of scope. The `is_spam` /
-  `spam_score` / `spam_reasons` columns stay at their defaults until that
-  surface exists; when it is added, it should reuse
+- Content spam scoring and spam triage are out of scope. The `is_spam` /
+  `spam_score` / `spam_reasons` columns stay at their defaults until they are
+  asked for; scoring should then reuse
   `LeadAppointment\Domain\Services\SpamGuard` through a shared seam rather than
   copying the scoring rule.
 - A honeypot is a trap, not proof of humanity: a bot that fetches the challenge
   and submits empty hidden fields still passes. No CAPTCHA is installed;
   per-IP throttling does not stop a distributed botnet. Revisit if abuse volume
   warrants it.
-- No notification is sent on submission. Add a queued listener when operations
-  asks for inbox alerting, not before; until then, run with
-  `CONTACT_SUPPORT_ENABLED=false`.
+- No digest or per-day cap on the office mail. Add one if spam that passes the
+  honeypot floods the mailbox.
 - The honeypot timestamp is replayable: `spatie/laravel-honeypot` only rejects
   future timestamps, so a challenge fetched once can be reused. The trap field
   remains the real signal; revisit if abuse volume warrants a signed,
