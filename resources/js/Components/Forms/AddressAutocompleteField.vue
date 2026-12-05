@@ -23,6 +23,7 @@ import {
 import { LoaderCircle, MapPin, Search } from '@lucide/vue';
 import { cn } from '@/lib/utils';
 import {
+    AddressOutsideUsError,
     createAutocompleteSessionToken,
     fetchAddressSuggestions,
     PlacesConfigurationError,
@@ -82,17 +83,11 @@ const inputElement = (): HTMLInputElement | null =>
 
 const hasFocus = (): boolean => document.activeElement === inputElement();
 
-const messageFrom = (cause: unknown): string => {
-    if (cause instanceof PlacesConfigurationError) {
-        return cause.message;
-    }
-
-    if (cause instanceof Error && cause.message !== '') {
-        return cause.message;
-    }
-
-    return 'Address search is unavailable right now. Type the address manually or try again.';
-};
+/* Google's own error text is not app copy and never reaches the field. */
+const messageFrom = (cause: unknown): string =>
+    cause instanceof PlacesConfigurationError || cause instanceof AddressOutsideUsError
+        ? cause.message
+        : 'Address search is unavailable right now. Type the address manually or try again.';
 
 onBeforeUnmount(() => {
     // A late Google response must not touch an unmounted field.
@@ -338,6 +333,10 @@ const options = computed(() =>
                         class="px-3 py-2.5"
                     >
                         No US addresses found. Keep typing or enter the address manually.
+                    </p>
+                    <p v-else-if="!suggestionError && suggestions.length > 0" class="sr-only">
+                        {{ suggestions.length }}
+                        {{ suggestions.length === 1 ? 'address' : 'addresses' }} available
                     </p>
                 </div>
 

@@ -1,5 +1,7 @@
 <script setup lang="ts">
 /** "Add manually" is a secondary path, so it is a drawer. Mount only while open. */
+import { formFailureHandlers } from '@/lib/inertia-errors';
+import { shallowRef } from 'vue';
 import { router } from '@inertiajs/vue3';
 import FormSheet from '@/Components/Forms/FormSheet.vue';
 import { useDirtyReport } from '@/lib/dirty-report';
@@ -18,10 +20,17 @@ useDirtyReport(
     (dirty) => emit('dirtyChange', dirty),
 );
 
+const failure = shallowRef<string | null>(null);
+const failures = formFailureHandlers((message) => {
+    failure.value = message;
+});
+
 const onSubmit = (): void => {
+    failure.value = null;
     submit(() =>
         form.post('/social-media/ideas', {
             preserveScroll: true,
+            ...failures,
             onSuccess: () => {
                 emit('close');
                 router.reload({ only: ['ideas'] });
@@ -33,6 +42,7 @@ const onSubmit = (): void => {
 
 <template>
     <FormSheet
+        :failure="failure"
         :open="true"
         title="Add an idea manually"
         description="Your own angle is saved next to the AI suggestions and can be generated the same way."

@@ -4,6 +4,7 @@
  * the mobile panel is open. The panel is not a focus trap, so Escape is heard on
  * the document while it is open.
  */
+import MotionToggle from '@/Components/MotionToggle.vue';
 import { computed, onWatcherCleanup, shallowRef, useTemplateRef, watch } from 'vue';
 import { Link } from '@inertiajs/vue3';
 import { useWindowScroll } from '@vueuse/core';
@@ -116,6 +117,7 @@ const navLink =
             </Link>
 
             <div class="flex items-center gap-2 sm:gap-3">
+                <MotionToggle class="text-aq-ink-soft" />
                 <a
                     v-if="company.phone"
                     :href="`tel:${company.phone}`"

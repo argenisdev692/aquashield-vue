@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { propOf } from '@/test/props';
 import '@/test/observers';
 import type * as Inertia from '@inertiajs/vue3';
 import { PiniaColada } from '@pinia/colada';
@@ -108,7 +109,7 @@ describe('Backups/Index', () => {
     it('shows the server page and the active-only default', async () => {
         const wrapper = await render(Index, indexProps);
 
-        expect(wrapper.findComponent(DataTableKit).props('page')).toBe(7);
+        expect(propOf(wrapper.findComponent(DataTableKit), 'page')).toBe(7);
         expect(wrapper.text()).toContain('Active archives only.');
     });
 

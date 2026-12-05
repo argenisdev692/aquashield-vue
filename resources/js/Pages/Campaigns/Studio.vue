@@ -91,7 +91,11 @@ const COPY_EDITABLE = statuses(
 const money = (minor: number): string =>
     new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(minor / 100);
 
-const { status: liveStatus, refresh: refreshStatus } = useCampaignStatus(
+const {
+    status: liveStatus,
+    failed: statusFailed,
+    refresh: refreshStatus,
+} = useCampaignStatus(
     () => campaign.uuid,
     () => campaign.status,
 );
@@ -305,6 +309,15 @@ const MUTED = 'text-surface-500 dark:text-surface-300';
         >
             {{ actionError }}
         </p>
+
+        <div
+            v-if="statusFailed"
+            role="alert"
+            class="border-aq-warning/40 bg-aq-warning/5 text-aq-warning-strong flex flex-wrap items-center justify-between gap-3 rounded-lg border px-3 py-2 text-sm"
+        >
+            <span>The live status could not be checked. This screen may be out of date.</span>
+            <Button variant="outline" size="sm" @click="refreshStatus">Check again</Button>
+        </div>
 
         <Card>
             <CardHeader class="gap-3">

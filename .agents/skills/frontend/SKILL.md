@@ -7,13 +7,10 @@ description: Vue 3.5 + Inertia v3 + strict TypeScript rules — mandatory 3.5 AP
 
 > File placement and layers → `frontend/SKILL-ARCHITECTURE.md`.
 > Security → `owasp/SKILL.md`.
-> Editing an existing `.tsx` file → `frontend/SKILL-REACT-LEGACY.md`.
 
-## Migration state — read first
+## Baseline
 
-**Vue is the target; the code on disk is still React** (`rules.md`). Before writing a `.vue` file,
-confirm the bootstrap exists (`resources/js/app.ts`, `@inertiajs/vue3` in `package.json`). If not,
-the task is part of the migration (`docs/VUE-MIGRATION.md`) or a React fix. Versions: `rules.md`.
+`resources/js/` is Vue. Versions: `rules.md`. What is still unverified: `docs/VUE-MIGRATION.md`.
 
 > **Vue version policy.** 3.5 is the floor and the ceiling. Vue 3.6 is still a release candidate
 > (`3.6.0-rc.17` on 2026-12-02) and is not adopted without a dated decision.
@@ -116,10 +113,9 @@ A skeleton mirrors the final layout. No spinner-only full page, no layout shift 
 Use `unknown` plus a narrowing guard.
 
 **Pin `typescript` to `~6.0.3`.** `vue-tsc` embeds the JavaScript compiler API, which TypeScript 7.0
-does not ship, so it cannot run on the 7.0.2 this repo uses today. The type check becomes
-`vue-tsc --noEmit`; plain `tsc` cannot read `.vue`. Never "fix" that with a `*.vue` shim that types
-every component loosely. Revisit when TypeScript 7.1 and Vue Language Tools v4 are both stable
-(7.1 was beta on 2026-12-02).
+does not ship. The type check is `vue-tsc --noEmit` and covers every `.ts` and `.vue` file; plain
+`tsc` cannot read `.vue`. Never "fix" that with a `*.vue` shim that types every component loosely.
+Revisit when TypeScript 7.1 and Vue Language Tools v4 are both stable (7.1 was beta on 2026-12-02).
 
 Set `forceConsistentCasingInFileNames: true`: production builds run on Linux.
 
@@ -321,12 +317,16 @@ Never install the removed `@fullcalendar/daygrid`-style packages. v7 renamed `ev
 
 ## 13. Animation
 
-- CSS transitions first. Every interactive state carries a `transition-*` and a duration.
+- CSS first. Every interactive state carries a `transition-*` and a duration.
+- Entrances: `.aq-enter` / `.aq-word` on load, `v-reveal` (`lib/reveal.ts`) on scroll.
 - `<Transition>` / `<TransitionGroup>` for enter, leave and list moves. Do not re-wrap a primitive
   that already animates.
-- **`motion-v`** only for layout, gesture or scroll-linked work, lazy-loaded. Shared variants live in
-  `lib/motion.ts`. Never install `framer-motion` in the Vue app.
-- Never exceed 0.4 s, never scale past 1.04 on hover, respect `prefers-reduced-motion`.
+- **`motion-v`** only for layout, gesture or scroll-linked work that CSS cannot do, lazy-loaded.
+  Nothing uses it today. Never install `framer-motion`.
+- Never exceed 0.4 s for interaction feedback, never scale past 1.04 on hover, respect
+  `prefers-reduced-motion`.
+- A loop longer than five seconds must stop under `.aq-still`, set by `Components/MotionToggle.vue`
+  (WCAG 2.2.2). CSS loops do automatically; a script loop reads `useMotionPause()`.
 
 ## 14. Security
 
@@ -340,7 +340,19 @@ Ship the runtime-only Vue build; runtime template compilation needs `unsafe-eval
 **CSP:** headers and nonce are owned by `owasp/STACK.md` §5. Verify Reka UI overlays under the real
 policy; components that inject styles need the nonce passed through its config provider.
 
-## 15. Before merging a page
+## 15. Failure, sessions and polling
 
-Walk §0–§14, then check: `<Head title>` and a layout, loading/empty/error states, keyboard use, and a
+- Show app copy only: `userMessage(cause, fallback)` from `lib/http`. Never `cause.message`.
+- A write handles refusals and network loss: `writeFailureHandlers` or `formFailureHandlers`.
+- A poll stops with `shouldStopPolling` (refusals only, so a server restart does not end it) and
+  pauses in a hidden tab.
+- A new background poll route goes into `EnforceIdleSession::UNATTENDED_ROUTES`, or it keeps an
+  idle session alive.
+- Client state of a signed-in user is dropped in `lib/session-teardown.ts`.
+- `app.ts` and what it imports ship on every page: keep validators and other heavy libraries out,
+  and compare the entry size when adding an import.
+
+## 16. Before merging a page
+
+Walk §0–§15, then check: `<Head title>` and a layout, loading/empty/error states, keyboard use, and a
 clean closing gate. Deeper review checklists: `frontend/REFERENCE-review.md`.

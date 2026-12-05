@@ -5,6 +5,7 @@ import { cn } from '@/lib/utils';
 import { Button } from '@/Components/ui/button';
 import { DialogDescription, DialogTitle } from '@/Components/ui/dialog';
 import AppButton from './AppButton.vue';
+import FormAlert from './FormAlert.vue';
 import FormErrorSummary from './FormErrorSummary.vue';
 
 const {
@@ -17,6 +18,7 @@ const {
     cancelLabel = 'Cancel',
     submitDisabled = false,
     destructive = false,
+    failure = null,
     class: className = undefined,
 } = defineProps<{
     title: string;
@@ -28,6 +30,8 @@ const {
     cancelLabel?: string;
     submitDisabled?: boolean;
     destructive?: boolean;
+    /** A refused or undelivered write: nothing a single field owns. */
+    failure?: string | null;
     class?: HTMLAttributes['class'];
 }>();
 
@@ -55,6 +59,7 @@ const emit = defineEmits<{ submit: []; cancel: [] }>();
         </div>
 
         <FormErrorSummary v-if="errors" :errors="errors" :submit-attempts="submitAttempts" />
+        <FormAlert :message="failure" />
 
         <div class="max-h-[60vh] space-y-3 overflow-y-auto p-0.5 pr-1">
             <slot />

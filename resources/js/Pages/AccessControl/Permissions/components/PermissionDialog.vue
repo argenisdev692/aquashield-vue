@@ -3,6 +3,8 @@
  * Create or rename the single editable field of a permission. The page keys
  * this component, so opening another row starts a fresh form.
  */
+import { formFailureHandlers } from '@/lib/inertia-errors';
+import { shallowRef } from 'vue';
 import FormDialog from '@/Components/Forms/FormDialog.vue';
 import TextField from '@/Components/Forms/TextField.vue';
 import { useZodForm } from '@/lib/forms';
@@ -22,9 +24,15 @@ const { form, errors, submit, submitAttempts, touch, setField } = useZodForm({
     schema: permissionSchema,
 });
 
+const failure = shallowRef<string | null>(null);
+const failures = formFailureHandlers((message) => {
+    failure.value = message;
+});
+
 const onSubmit = (): void => {
+    failure.value = null;
     submit(() => {
-        const options = { preserveScroll: true, onSuccess: () => emit('close') };
+        const options = { preserveScroll: true, onSuccess: () => emit('close'), ...failures };
 
         if (permission) {
             form.put(accessControlUrls.permission(permission.uuid), options);
@@ -39,6 +47,7 @@ const onSubmit = (): void => {
 
 <template>
     <FormDialog
+        :failure="failure"
         :open="true"
         :title="permission ? 'Rename permission' : 'New permission'"
         :description="

@@ -8,7 +8,7 @@ import { usePage } from '@inertiajs/vue3';
 import { useQuery } from '@pinia/colada';
 import { useDocumentVisibility } from '@vueuse/core';
 import { requestJson } from '@/lib/http';
-import { isTransientFailure } from '@/lib/query-retry';
+import { shouldStopPolling } from '@/lib/query-retry';
 
 export const HEADER_FEED_POLL_INTERVAL_MS = 60_000;
 
@@ -57,10 +57,7 @@ export function useHeaderFeed<TItem>({ key, url, permission }: HeaderFeedOptions
         // A hidden tab does not poll.
         enabled: allowed.value && visibility.value === 'visible',
         // A refusal (session, permission, throttle) would only repeat itself.
-        autoRefetch: (state) =>
-            state.status === 'error' && !isTransientFailure(state.error)
-                ? false
-                : HEADER_FEED_POLL_INTERVAL_MS,
+        autoRefetch: (state) => (shouldStopPolling(state) ? false : HEADER_FEED_POLL_INTERVAL_MS),
     }));
 
     return {

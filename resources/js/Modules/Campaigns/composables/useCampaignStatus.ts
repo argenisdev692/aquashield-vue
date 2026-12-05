@@ -8,6 +8,7 @@ import { computed, toValue, type MaybeRefOrGetter } from 'vue';
 import { useQuery, useQueryCache } from '@pinia/colada';
 import { useDocumentVisibility } from '@vueuse/core';
 import { requestJson } from '@/lib/http';
+import { shouldStopPolling } from '@/lib/query-retry';
 import type { CampaignStatus } from '../types';
 
 export type CampaignStatusSnapshot = {
@@ -29,14 +30,14 @@ export const CAMPAIGN_STATUS_ACTIVE_POLL_INTERVAL_MS = 5_000;
 export const CAMPAIGN_STATUS_POLL_INTERVAL_MS = 15_000;
 
 /**
- * A slow heartbeat notices work started elsewhere. A transport error stops it:
- * an expired session or a 429 must not be retried forever.
+ * A slow heartbeat notices work started elsewhere. A refusal stops it: an
+ * expired session or a 429 must not be retried forever.
  */
 export const campaignStatusPollInterval = (
     status: CampaignStatus,
-    hasError: boolean,
+    refused: boolean,
 ): number | false => {
-    if (hasError) {
+    if (refused) {
         return false;
     }
 
@@ -82,13 +83,15 @@ export function useCampaignStatus(
             autoRefetch: (state) =>
                 campaignStatusPollInterval(
                     state.data?.status ?? toValue(initialStatus),
-                    state.status === 'error',
+                    shouldStopPolling(state),
                 ),
         };
     });
 
     return {
         status: computed(() => query.data.value?.status ?? toValue(initialStatus)),
+        /** The last check failed, so what is on screen may be out of date. */
+        failed: computed(() => query.state.value.status === 'error'),
         refresh: () =>
             void queryCache.invalidateQueries({ key: ['campaigns', 'status', toValue(uuid)] }),
     };

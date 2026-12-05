@@ -4,9 +4,11 @@
  */
 import { computed, onScopeDispose, shallowRef } from 'vue';
 import { useMutation, useQuery } from '@pinia/colada';
+import { useDocumentVisibility } from '@vueuse/core';
 import { saveDownloadedFile } from '@/lib/download';
 import { downloadFile, HttpRequestError, requestJson } from '@/lib/http';
 import { NETWORK_ERROR_COPY } from '@/lib/inertia-errors';
+import { shouldStopPolling } from '@/lib/query-retry';
 import type { SocialMediaExportFilters } from '../listParams';
 import { POLL_INTERVAL_MS } from './constants';
 import { isRecord, unwrapData } from './payload';
@@ -41,6 +43,7 @@ const applied = (filters: SocialMediaExportFilters): Record<string, string> =>
 
 export function useSocialMediaExport() {
     const uuid = shallowRef(readSession(STORAGE_KEY));
+    const visibility = useDocumentVisibility();
 
     const commit = (next: string | null): void => {
         uuid.value = next;
@@ -65,11 +68,12 @@ export function useSocialMediaExport() {
             key: ['social-media', 'export', id],
             query: async ({ signal }): Promise<SocialMediaExport> =>
                 readExport(await requestJson(`/social-media/exports/${id}`, { signal })),
-            enabled: id !== null,
+            // A hidden tab does not poll.
+            enabled: id !== null && visibility.value === 'visible',
             staleTime: 0,
             gcTime: 300_000,
             autoRefetch: (state) =>
-                state.status !== 'error' &&
+                !shouldStopPolling(state) &&
                 (state.data?.status === 'queued' || state.data?.status === 'processing')
                     ? POLL_INTERVAL_MS
                     : false,

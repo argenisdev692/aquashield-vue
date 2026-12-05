@@ -6,9 +6,7 @@
  * Policy: errors only for rules with no false positives on this codebase.
  *
  * The architecture suite owns zero `any`, token-only colour and the network
- * boundary (tests/Architecture/FrontendBoundariesTest.php; `.tsx` globs so far).
- *
- * `.tsx` files are the React code awaiting migration and are not linted.
+ * boundary (tests/Architecture/FrontendBoundariesTest.php).
  */
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
@@ -27,11 +25,5 @@
     /* Test style in an existing suite; not a correctness signal. */
     "vitest/no-conditional-expect": "off"
   },
-  "ignorePatterns": [
-    "public/**",
-    "vendor/**",
-    "node_modules/**",
-    "resources/js/generated/**",
-    "**/*.tsx"
-  ]
+  "ignorePatterns": ["public/**", "vendor/**", "node_modules/**", "resources/js/generated/**"]
 }

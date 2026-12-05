@@ -7,7 +7,7 @@ The rule is in `.opencode/rules/rules.md`. This file explains the steps and the 
 `npm run module:done` (source of truth: `package.json` and `composer.json`):
 
 1. `npm run fix` — Prettier, then `npm run syn`
-2. `npm run types:check` — `tsc --noEmit`
+2. `npm run types:check` — `vue-tsc --noEmit`
 3. `npm run lint` — oxlint
 4. `npm run test:unit` — Vitest
 5. `npm run build` — Vite production build
@@ -19,7 +19,7 @@ followed by `module:done`.
 
 `npm run ci` is the pre-merge pipeline on a clean tree: `verify`, `audit`, `composer codegen:check`,
 unit tests, build and `composer gate`. `codegen:check` fails when a `Data` class changed without
-regenerating `generated.d.ts`; `tsc` cannot see that drift.
+regenerating `generated.d.ts`; the type check cannot see that drift.
 
 While iterating: `vendor/bin/pint --dirty` · `composer analyse` ·
 `npm run test:module -- Booking` · `npm run types:watch` · `npm run dev:async`.
@@ -32,6 +32,12 @@ While iterating: `vendor/bin/pint --dirty` · `composer analyse` ·
 
 ## Known traps
 
+- **`NODE_ENV=development` in the shell** makes `vite build` ship development code (larger, with
+  devtools). Build with `NODE_ENV` unset or `production`.
+- **Compiled Blade views affect CSS size.** `app.css` scans `storage/framework/views`; after running
+  tests, `php artisan view:clear` before measuring a bundle.
+- **Composer's 900 s process timeout** can cut the Pest step on a busy machine:
+  `composer run-script --timeout=0 gate`.
 - **ide-helper then Pint.** `ide-helper:models --write` must be followed by `pint`; in the other
   order they rewrite each other forever. `composer codegen` already does this.
 - **`laravel/doctor`** runs with two diagnostics excluded (`composer doctor`):

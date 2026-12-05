@@ -39,10 +39,6 @@ export const toTwoFactorError = (error: unknown): TwoFactorError => {
         return error;
     }
 
-    if (error instanceof Error && error.message !== '') {
-        return new TwoFactorError(error.message);
-    }
-
     return new TwoFactorError('Something went wrong. Reload the page and try again.');
 };
 

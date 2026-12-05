@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { propOf } from '@/test/props';
 import '@/test/observers';
 import type * as Inertia from '@inertiajs/vue3';
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
@@ -132,8 +133,8 @@ describe('BlogCategories/Index', () => {
         const table = wrapper.findComponent(DataTableKit);
 
         expect(wrapper.text()).toContain('Water Mitigation');
-        expect(table.props('page')).toBe(2);
-        expect(table.props('perPage')).toBe(25);
+        expect(propOf(table, 'page')).toBe(2);
+        expect(propOf(table, 'perPage')).toBe(25);
         expect(wrapper.find('a[href="/blog-categories/create"]').exists()).toBe(true);
     });
 

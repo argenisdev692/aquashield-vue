@@ -1,4 +1,6 @@
 import { defineConfig } from 'vite';
+import { mkdirSync, renameSync, rmSync } from 'node:fs';
+import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import laravel from 'laravel-vite-plugin';
 import tailwindcss from '@tailwindcss/vite';
@@ -19,6 +21,45 @@ const alias = [
         replacement: fileURLToPath(new URL('./resources/js/Layouts/', import.meta.url)),
     },
     { find: '@', replacement: fileURLToPath(new URL('./resources/js/', import.meta.url)) },
+];
+
+/*
+ * Source maps are kept to read production error reports (they name a chunk,
+ * line and column) and are moved out of the web root so they are never served:
+ * that would expose the original source (OWASP A02/A05).
+ */
+const privateSourceMaps = () => ({
+    name: 'private-source-maps',
+    apply: 'build',
+    writeBundle(options, bundle) {
+        const target = fileURLToPath(new URL('./sourcemaps/', import.meta.url));
+
+        rmSync(target, { recursive: true, force: true });
+        mkdirSync(target, { recursive: true });
+
+        for (const file of Object.keys(bundle)) {
+            if (file.endsWith('.map')) {
+                renameSync(join(options.dir, file), join(target, basename(file)));
+            }
+        }
+    },
+});
+
+/*
+ * Chunk groups chosen by measuring the gzip closure of every page: they cut
+ * requests per page by about a quarter without adding bytes. Grouping the UI
+ * libraries was measured and rejected, because the entry then ships all of them.
+ */
+const fromPackages = (names) => new RegExp(`node_modules[\\/](${names})[\\/]`);
+const chunkGroups = [
+    {
+        name: 'framework',
+        test: fromPackages(
+            'vue|@vue|@inertiajs|pinia|@pinia|es-toolkit|laravel-precognition|hookable',
+        ),
+        priority: 30,
+    },
+    { name: 'icons', test: fromPackages('@lucide'), minShareCount: 4, priority: 25 },
 ];
 
 export default defineConfig(({ command }) => ({
@@ -46,14 +87,15 @@ export default defineConfig(({ command }) => ({
             },
         }),
         tailwindcss(),
+        privateSourceMaps(),
     ],
     resolve: {
         alias,
     },
     build: {
-        // Production bundles ship no source maps: they would expose the
-        // original source to anyone with the asset URL (OWASP A02/A05 policy).
-        sourcemap: false,
+        // No `sourceMappingURL` comment; `privateSourceMaps` moves the files.
+        sourcemap: 'hidden',
+        rolldownOptions: { output: { codeSplitting: { groups: chunkGroups } } },
     },
     server: {
         // Bind IPv4 explicitly. Vite otherwise writes `http://[::1]:5173`

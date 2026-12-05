@@ -1,5 +1,5 @@
 import { createInertiaApp, router } from '@inertiajs/vue3';
-import { PiniaColada } from '@pinia/colada';
+import { PiniaColada, useQueryCache } from '@pinia/colada';
 import { PiniaColadaAutoRefetch } from '@pinia/colada-plugin-auto-refetch';
 import { PiniaColadaRetry } from '@pinia/colada-plugin-retry';
 import { createPinia } from 'pinia';
@@ -7,6 +7,7 @@ import { ConfigProvider, TooltipProvider } from 'reka-ui';
 import { createApp, h, type DefineComponent } from 'vue';
 import ConnectionBanner from '@/Components/ConnectionBanner.vue';
 import ErrorBoundary from '@/Components/ErrorBoundary.vue';
+import { installSignedOutCleanup } from '@/lib/session-teardown';
 import { getCspNonce } from '@/lib/csp';
 import { formatPageTitle } from '@/lib/page-title';
 import { QUERY_RETRY } from '@/lib/query-retry';
@@ -74,8 +75,10 @@ createInertiaApp({
             reportClientError('vue', error, info);
         };
 
+        const pinia = createPinia();
+
         app.use(plugin)
-            .use(createPinia())
+            .use(pinia)
             .use(PiniaColada, {
                 // Defaults for an unconfigured query; module composables still
                 // declare their own `staleTime` and `gcTime`.
@@ -86,8 +89,10 @@ createInertiaApp({
                     PiniaColadaRetry(QUERY_RETRY),
                     reportQueryFailures,
                 ],
-            })
-            .mount(el);
+            });
+
+        installSignedOutCleanup(useQueryCache(pinia), props.initialPage);
+        app.mount(el);
     },
     progress: {
         color: 'var(--color-aq-accent)',

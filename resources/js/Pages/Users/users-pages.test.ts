@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { propOf } from '@/test/props';
 import '@/test/observers';
 import { PiniaColada } from '@pinia/colada';
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
@@ -125,7 +126,7 @@ describe('Users pages', () => {
             .trigger('click');
         await flushPromises();
 
-        expect(wrapper.findComponent(DataTableKit).props('busy')).toBe(true);
+        expect(propOf(wrapper.findComponent(DataTableKit), 'busy')).toBe(true);
 
         // The reload replaces the rows, which clears the selection and the bar.
         await wrapper.setProps({ rows: [{ ...user }] });
@@ -133,7 +134,7 @@ describe('Users pages', () => {
         reload.mock.calls[0]![0].onFinish?.();
         await flushPromises();
 
-        expect(wrapper.findComponent(DataTableKit).props('busy')).toBe(false);
+        expect(propOf(wrapper.findComponent(DataTableKit), 'busy')).toBe(false);
         expect(wrapper.text()).toContain('1 account activated.');
     });
 

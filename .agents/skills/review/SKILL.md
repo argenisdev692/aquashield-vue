@@ -21,13 +21,13 @@ Review the change, not the branch's history and not your memory of an earlier se
 ## 2. Read the rules that the diff could violate
 
 `.opencode/skills/backend-php/SKILL.md` · `SKILL-ARCHITECTURE.md` · `.opencode/skills/frontend/SKILL.md`
-· `SKILL-ARCHITECTURE.md` (for `.tsx` files: `SKILL-REACT-LEGACY.md`) · `.opencode/skills/owasp/SKILL.md` + `STACK.md`. Read only the sections the
+· `SKILL-ARCHITECTURE.md` · `.opencode/skills/owasp/SKILL.md` + `STACK.md`. Read only the sections the
 diff touches. Judge design and readability against `.opencode/skills/PRINCIPLES/SKILL.md`.
 
 ## 3. Look for, in this order
 
 1. **Security** — missing authorisation on a new route, an id that is not `whereUuid`'d, a response
-   that serialises a raw model, a secret or PII reaching a log, a `v-html` (or `dangerouslySetInnerHTML`) on unsanitised input, a
+   that serialises a raw model, a secret or PII reaching a log, a `v-html` on unsanitised input, a
    client-only permission check, a missing 403 test on an ownership-scoped endpoint
 2. **Correctness** — logic errors, unhandled edge cases, null/undefined paths, race conditions,
    transaction scope around an HTTP call or a dispatch
@@ -36,7 +36,7 @@ diff touches. Judge design and readability against `.opencode/skills/PRINCIPLES/
 4. **Architecture** — a dependency pointing outward, a new layer with no test, an optional folder with
    no trigger, a layer declared in one mode and built in another
 5. **Rule violations** — `any`, a hand-written type mirroring a `Data` class, a TanStack Table v8
-   API (`useVueTable`/`useReactTable`, `get*RowModel` options) in a v9 codebase, a client-side sort in a server
+   API (`useVueTable`, `get*RowModel` options) in a v9 codebase, a client-side sort in a server
    list, a bare `with()`, a `JsonResource`, a hardcoded colour
 6. **Dead weight** — a port with one implementation and no test, an adapter with no consumer, a
    `Contracts/` folder created "just in case"

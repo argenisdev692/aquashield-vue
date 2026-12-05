@@ -11,16 +11,17 @@ Reviewed 2026-12-02. Rules for the target code: `.opencode/skills/frontend/`. De
 - The frontend layering (Pages / Layouts / Components / Modules / lib) maps one to one onto Vue.
 - Design tokens in `resources/css/globals.css` are framework-neutral.
 
-## State of `feat/vue-migration` (2026-12-03)
+## State (2026-12-05)
 
-**Every screen exists in Vue; no `.tsx` file is left.** Do not merge before the browser checks below:
-nothing has been checked in a real browser or under the production CSP.
+**The port is on `main`; no `.tsx` file is left.** The browser and production-CSP checks below have no
+recorded result: treat them as open until someone writes down who ran them and when.
 
-Ported: `lib/`, `Components/ui` (shadcn-vue layout on Reka UI, hand-ported to keep the app's variants),
-the form and DataTable kits, the app shell and layouts, and every page and module.
+Also check in a browser after the 2026-12-05 audit fixes:
 
-Verified on 2026-12-03: `types:check`, `lint`, `format:check` and `build` pass, and 485 unit tests pass.
-Every page name Laravel renders has its `.vue` file.
+- Welcome: the CSS entrances, scroll reveals and the pause button (they replaced `motion-v`).
+- Two tabs: work in one past the idle window; neither may sign you out.
+- Tables with a keyboard: focus must stay on Next and on a sort header while rows load.
+- Welcome on repeated scrolling: no "Too many active WebGL contexts" warning (not verified).
 
 `tests/Architecture/FrontendBoundariesTest.php` pins `PostContent.vue` as the one `v-html` sink.
 `FrontendRouteLinksTest.php` checks literal links.
@@ -133,16 +134,15 @@ Behaviour that differs from the React version, on purpose:
 
 ### Open
 
-| Area                      | Needed                                                                               |
-| ------------------------- | ------------------------------------------------------------------------------------ |
-| `Components/Forms/README` | still documents the React API                                                        |
-| React leftovers           | the `.tsx` globs in tests and oxlint; then this document and `SKILL-REACT-LEGACY.md` |
-| Agent guidance            | `AGENTS.md` and the rules still say the code on disk is React                        |
-| Table kit README          | still documents the React API                                                        |
-| Cropper                   | try `AvatarCropperField` in a browser, under the production CSP                      |
-| Failed queries            | decided 2026-12-03: retried twice when transient (`lib/query-retry.ts`)              |
-| Lint                      | oxlint skips templates; evaluate `eslint-plugin-vue`                                 |
-| `scripts/module-make.mjs` | backend only; write `.vue` pages by hand or extend the generator                     |
+| Area                      | Needed                                                                  |
+| ------------------------- | ----------------------------------------------------------------------- |
+| Browser                   | the checks listed above                                                 |
+| Cropper                   | try `AvatarCropperField` in a browser, under the production CSP         |
+| Lint                      | oxlint skips templates; evaluate `eslint-plugin-vue`                    |
+| Tests                     | architecture tests still name `.tsx` in helpers and titles (cosmetic)   |
+| `motion-v`                | installed and unused; remove it or keep it for layout work              |
+| Serving                   | `artisan serve` neither compresses nor caches assets: check the headers |
+| `scripts/module-make.mjs` | backend only; write `.vue` pages by hand                                |
 
 `npm audit --omit=dev` reports no vulnerabilities.
 

@@ -9,8 +9,7 @@ description: Stack bindings for the OWASP baseline — PHP 8.6 · Laravel 13 · 
 > is stack-specific: package names, snippets, env keys, verified state. When the
 > stack upgrades, update THIS file — the core stays untouched.
 >
-> Versions: `rules.md`. The frontend **target** is Vue (shadcn-vue, Pinia Colada); the code on disk is
-> still React (`frontend/SKILL-REACT-LEGACY.md`).
+> Versions: `rules.md`. The frontend is Vue (shadcn-vue, Pinia Colada).
 
 ---
 
@@ -43,8 +42,8 @@ $middleware->alias([
 - Hashing: `argon2id` in `config/hashing.php` (deliberately published — skeleton default is bcrypt).
 - `RateLimiter::for('login', …)` 5/min per IP+email (`FortifyServiceProvider`); `two-factor` + `passkeys` limiters too. The Fortify-owned password-confirm/change/reset/profile routes are limited by route name in `App\Http\Middleware\ThrottleAuthRoutes` (5/min for password checks/reset requests, 10/min for profile/passkey-delete/reset submission); `otp-send` also has a 10/min per-IP ceiling.
 - Production session env: `SESSION_DRIVER=database`, `SESSION_LIFETIME=120`, `SESSION_ENCRYPT=true`, `SESSION_SECURE_COOKIE=true`, `SESSION_HTTP_ONLY=true`, `SESSION_SAME_SITE=lax`, `SESSION_DOMAIN=null`, `SESSION_COOKIE=__Host-{app}_session`. The `__Host-` prefix is rejected by browsers unless the cookie is `Secure`, `Path=/` and has **no** `Domain` attribute — that is the hardening, and it is why `SESSION_DOMAIN` must stay `null` in production.
-- Login: `$request->session()->regenerate()`. Logout: `Auth::logout()` + `invalidate()` + `regenerateToken()`. Frontend logout: cancel and remove the query cache (Pinia Colada; `queryClient.clear()` in legacy React), reset user stores, then `router.visit('/login')`.
-- Idle timeout: sliding-expiration middleware (30 min default, `last_activity` in session).
+- Login: `$request->session()->regenerate()`. Logout: `Auth::logout()` + `invalidate()` + `regenerateToken()`. Frontend logout: `useLogout` (`lib/auth.ts`) drops client state (`lib/session-teardown.ts`), clears Inertia history and posts `/logout`.
+- Idle timeout: `EnforceIdleSession` (warn after 5 min, 60 s grace). Background polls are listed in `UNATTENDED_ROUTES` so they do not count as activity. Tabs share the activity clock. A server-ended session calls `Inertia::clearHistory()`.
 
 ## §3 — Validation, mass assignment, output
 
@@ -52,7 +51,7 @@ $middleware->alias([
 - Every model declares `$fillable` (or `#[Fillable]`). Never `$guarded = []`.
 - Eloquent everywhere; `DB::raw()`/`whereRaw()` only with bindings.
 - Shell: forbidden (use `Process` with arg arrays if ever unavoidable). No `file_get_contents($userInput)` — `Storage` API only.
-- Templates escape text. `v-html` (legacy React: `dangerouslySetInnerHTML`) is forbidden on user input (server sanitize first). No `eval()` / `new Function(string)`.
+- Templates escape text. `v-html` is forbidden on user input (server sanitize first). No `eval()` / `new Function(string)`.
 - Client validation: `useZodForm` (`lib/forms.ts`) + Zod v4 — the backend `Data` DTO stays authoritative. No second form library.
 
 ## §4 — Secrets, encryption, cookies
@@ -66,10 +65,10 @@ $middleware->alias([
 
 - `SecurityHeaders` middleware (`Shared\Infrastructure\Http\Middleware\`) is **prepended** ahead of Inertia in `bootstrap/app.php`: OWASP headers + nonce-based CSP + per-request Vite nonce sync. Single owner — never duplicate the sync.
 - TLS-terminating proxies (Railway): `$middleware->trustProxies(at: env('TRUSTED_PROXIES'))` in `bootstrap/app.php` makes `X-Forwarded-Proto: https` authoritative, so `@vite`/`asset()`/font preloads emit HTTPS URLs. Without it the page loads over HTTPS but references `http://` assets (mixed content + CSP `'self'` blocks them). `TRUSTED_PROXIES` must list the edge CIDRs in production: `*` lets a client-supplied `X-Forwarded-For` rotate IP-keyed throttles, and the app refuses to boot with `*` when `APP_ENV` is production (§17).
-- CSP nonce: spatie/laravel-csp v3 exposes **only** the `@cspNonce` Blade directive and the `csp-nonce` container binding — there is **NO `csp_nonce()` helper**. Never re-bind `csp-nonce` (shadow splits header/view nonces). `style-src` uses the CSP3 split (`style-src-elem`/`style-src-attr`) because UI-primitive portals (Reka UI; Base UI in legacy React) can carry inline style attributes and the theme boot script is inline; scoped relaxations exist ONLY for Scramble docs UI and Horizon/Telescope dashboards (gated pages).
+- CSP nonce: spatie/laravel-csp v3 exposes **only** the `@cspNonce` Blade directive and the `csp-nonce` container binding — there is **NO `csp_nonce()` helper**. Never re-bind `csp-nonce` (shadow splits header/view nonces). `style-src` uses the CSP3 split (`style-src-elem`/`style-src-attr`) because UI-primitive portals (Reka UI) can carry inline style attributes and the theme boot script is inline; scoped relaxations exist ONLY for Scramble docs UI and Horizon/Telescope dashboards (gated pages).
 - CORS: `config/cors.php` **must stay published**: without it the framework default allows every origin (`*`) on `api/*`. The allowlist is the company website (`CORS_ALLOWED_ORIGINS` replaces it) plus `APP_URL`; never `*`. Wildcard subdomains go through `allowed_origins_patterns` regex. CORS only restricts browsers: it is not an abuse control. Covered by `tests/Feature/CorsPolicyTest.php`.
 - Single header/CSP emitter is the Shared middleware; `bepsvpt/secure-headers` was removed (it was never registered, and a second CSP would intersect with this one).
-- Vite prod: minified, `build.sourcemap: false`, only `VITE_*` keys exposed — never secrets. Do not add a `VITE_*` key for a credential; there is no exempt licence key in this stack.
+- Vite prod: minified, hidden source maps moved to `sourcemaps/` (outside the web root, git-ignored, never served) so production error reports can be resolved; only `VITE_*` keys exposed — never secrets. Do not add a `VITE_*` key for a credential; there is no exempt licence key in this stack.
 
 ## §6 — Supply chain
 

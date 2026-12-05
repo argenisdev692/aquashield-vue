@@ -124,6 +124,14 @@ export function useRunBackup() {
 
     const poll = async (): Promise<void> => {
         pollTimer = null;
+
+        // A hidden tab does not poll; the next tick looks again.
+        if (document.visibilityState === 'hidden') {
+            schedulePoll();
+
+            return;
+        }
+
         const controller = new AbortController();
         abort = controller;
 

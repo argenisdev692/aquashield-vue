@@ -1,26 +1,20 @@
 <script setup lang="ts">
 /** The floating "Today at AquaShield" bar: categories, not invented counters. */
-import { motion } from 'motion-v';
 import { CircleDollarSign, Clock, Users } from '@lucide/vue';
-import { useReveal } from '@/lib/motion';
+import { vReveal } from '@/lib/reveal';
 
 const TODAY = [
     { icon: Clock, label: 'On-call rotation' },
     { icon: CircleDollarSign, label: 'Claims in flight' },
     { icon: Users, label: 'Crews today' },
 ];
-
-const reveal = useReveal();
 </script>
 
 <template>
     <section aria-labelledby="welcome-why-heading" class="bg-aq-void relative">
         <div class="mx-auto w-full max-w-6xl px-6 py-8 sm:px-8 sm:py-10 lg:px-12">
-            <motion.div
-                initial="hidden"
-                while-in-view="show"
-                :in-view-options="{ once: true, margin: '-80px' }"
-                :variants="reveal"
+            <div
+                v-reveal
                 class="aq-glass flex flex-wrap items-center gap-x-8 gap-y-5 rounded-2xl px-6 py-5"
             >
                 <h2
@@ -47,7 +41,7 @@ const reveal = useReveal();
                         </span>
                     </li>
                 </ul>
-            </motion.div>
+            </div>
         </div>
     </section>
 </template>

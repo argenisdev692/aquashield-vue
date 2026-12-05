@@ -25,9 +25,7 @@ import {
     ChevronsUpDown,
     ChevronUp,
     RefreshCw,
-    Search,
     Trash2,
-    X,
 } from '@lucide/vue';
 import { cn } from '@/lib/utils';
 import {
@@ -56,7 +54,6 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/Components/ui/dialog';
-import { Input } from '@/Components/ui/input';
 import {
     Select,
     SelectContent,
@@ -66,9 +63,9 @@ import {
 } from '@/Components/ui/select';
 import { Skeleton } from '@/Components/ui/skeleton';
 import DataTableColumns from './DataTableColumns.vue';
+import DataTableSearch from './DataTableSearch.vue';
 import ExportMenu from './ExportMenu.vue';
 import { useTableExport } from './useTableExport';
-import { SEARCH_MIN_LENGTH, useTableSearch } from './useTableSearch';
 
 const {
     columns,
@@ -195,13 +192,10 @@ watch([table.columnVisibility, density], () => {
     }
 });
 
-const draftSearch = useTableSearch(
-    () => search,
-    (value) => {
-        table.clearSelection();
-        emit('update:search', value);
-    },
-);
+const commitSearch = (value: string): void => {
+    table.clearSelection();
+    emit('update:search', value);
+};
 
 // Selection is page-scoped: a refetch or back/forward replaces the rows.
 watch(
@@ -303,8 +297,62 @@ const ARIA_SORT = { asc: 'ascending', desc: 'descending' } as const;
 const cellValue = (row: TData, column: SimpleColumn<TData>): unknown =>
     (row as Record<string, unknown>)[column.accessorKey];
 
+/*
+ * One persistent live region says what the table shows, including "nothing":
+ * the footer is gone when there are no records, so it cannot announce that.
+ */
+const announcement = computed(() => {
+    if (loading) {
+        return 'Loading table rows';
+    }
+
+    if (busy) {
+        return 'Updating table rows';
+    }
+
+    if (error) {
+        return '';
+    }
+
+    if (data.length === 0) {
+        if (total > 0) {
+            return 'This page is empty';
+        }
+
+        return filtered.value ? 'No matching records' : 'No records yet';
+    }
+
+    return `Showing ${firstRow.value} to ${lastRow.value} of ${total} records`;
+});
+
+/*
+ * Controls that start a visit use `aria-disabled`, never `disabled`: disabling
+ * the focused button drops keyboard focus on the document (WCAG 2.4.3).
+ */
+const atFirstPage = computed(() => page <= 1);
+const atLastPage = computed(() => page >= pageCount.value);
+
+const sortBy = (id: string): void => {
+    if (!controlsDisabled.value) {
+        table.toggleSort(id);
+    }
+};
+
+const goToPage = (next: number, unavailable: boolean): void => {
+    if (!unavailable && !loading) {
+        table.clearSelection();
+        table.setPage(next);
+    }
+};
+
+const changePerPage = (value: unknown): void => {
+    if (!controlsDisabled.value) {
+        table.clearSelection();
+        table.setPerPage(Number(value));
+    }
+};
+
 const rowsPerPageId = useId();
-const searchId = useId();
 </script>
 
 <template>
@@ -312,9 +360,7 @@ const searchId = useId();
         :aria-busy="loading || busy || undefined"
         class="border-aq-content-line bg-aq-card max-w-full min-w-0 overflow-hidden rounded-xl border shadow-sm"
     >
-        <p class="sr-only" role="status" aria-live="polite">
-            {{ loading ? 'Loading table rows' : busy ? 'Updating table rows' : '' }}
-        </p>
+        <p class="sr-only" role="status" aria-live="polite">{{ announcement }}</p>
 
         <header class="border-aq-shell-line border-b px-4 py-4 sm:px-5">
             <div v-if="title || description" class="mb-3.5">
@@ -331,41 +377,11 @@ const searchId = useId();
 
             <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
                 <div class="flex flex-1 flex-wrap items-center gap-2">
-                    <div class="relative w-full sm:max-w-xs">
-                        <Search
-                            class="text-surface-400 pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
-                            aria-hidden="true"
-                        />
-                        <label :for="searchId" class="sr-only">{{ searchPlaceholder }}</label>
-                        <!-- Never disabled: a visit would blur the input mid-word. -->
-                        <Input
-                            :id="searchId"
-                            :model-value="draftSearch"
-                            :placeholder="searchPlaceholder"
-                            class="dark:bg-surface-900 h-9 pr-9 pl-9"
-                            @update:model-value="draftSearch = String($event ?? '')"
-                        />
-                        <button
-                            v-if="draftSearch !== ''"
-                            type="button"
-                            aria-label="Clear search"
-                            class="text-surface-500 hover:bg-surface-100 hover:text-surface-800 dark:hover:bg-surface-800 dark:hover:text-surface-100 absolute top-1/2 right-2 grid size-7 -translate-y-1/2 place-items-center rounded-md transition-colors duration-150 motion-reduce:transition-none"
-                            @click="draftSearch = ''"
-                        >
-                            <X class="size-3.5" aria-hidden="true" />
-                        </button>
-                    </div>
-
-                    <span
-                        v-if="
-                            draftSearch.trim().length > 0 &&
-                            draftSearch.trim().length < SEARCH_MIN_LENGTH
-                        "
-                        aria-live="polite"
-                        class="text-surface-500 dark:text-surface-300 text-xs font-medium"
-                    >
-                        Type at least {{ SEARCH_MIN_LENGTH }} characters
-                    </span>
+                    <DataTableSearch
+                        :search="search"
+                        :placeholder="searchPlaceholder"
+                        @commit="commitSearch"
+                    />
 
                     <slot name="views" />
                 </div>
@@ -518,18 +534,18 @@ const searchId = useId();
                             <button
                                 v-if="column.sortable !== false"
                                 type="button"
-                                :disabled="controlsDisabled"
+                                :aria-disabled="controlsDisabled || undefined"
                                 :class="
                                     cn(
                                         'group/head -my-1 flex w-full items-center gap-1.5 rounded-sm py-1 transition-colors duration-150 motion-reduce:transition-none',
                                         headerType,
-                                        'hover:text-surface-900 focus-visible:outline-aq-focus dark:hover:text-surface-100 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60',
+                                        'hover:text-surface-900 focus-visible:outline-aq-focus dark:hover:text-surface-100 focus-visible:outline-2 focus-visible:outline-offset-2 aria-disabled:cursor-not-allowed aria-disabled:opacity-60',
                                         ALIGN[column.align ?? 'left'].flex,
                                         sortDirection(column) &&
                                             'text-surface-900 dark:text-surface-0',
                                     )
                                 "
-                                @click="table.toggleSort(columnId(column))"
+                                @click="sortBy(columnId(column))"
                             >
                                 {{ column.header }}
                                 <ChevronUp
@@ -732,7 +748,7 @@ const searchId = useId();
             v-if="total > 0"
             class="border-aq-shell-line flex flex-col gap-3 border-t px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5"
         >
-            <p aria-live="polite" class="text-surface-600 dark:text-surface-300 text-xs">
+            <p class="text-surface-600 dark:text-surface-300 text-xs">
                 <template v-if="firstRow === 0">
                     This page is empty ·
                     <span class="text-surface-900 dark:text-surface-0 font-medium tabular-nums">
@@ -760,14 +776,7 @@ const searchId = useId();
                     >
                         Rows per page
                     </span>
-                    <Select
-                        :model-value="String(perPage)"
-                        :disabled="controlsDisabled"
-                        @update:model-value="
-                            table.clearSelection();
-                            table.setPerPage(Number($event));
-                        "
-                    >
+                    <Select :model-value="String(perPage)" @update:model-value="changePerPage">
                         <SelectTrigger class="h-8 w-18" :aria-labelledby="rowsPerPageId">
                             <SelectValue>{{ perPage }}</SelectValue>
                         </SelectTrigger>
@@ -787,13 +796,10 @@ const searchId = useId();
                     <Button
                         size="icon-sm"
                         variant="outline"
-                        class="size-8"
+                        class="size-8 aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
                         aria-label="Previous page"
-                        :disabled="page <= 1 || loading"
-                        @click="
-                            table.clearSelection();
-                            table.setPage(shownPage - 1);
-                        "
+                        :aria-disabled="atFirstPage || loading || undefined"
+                        @click="goToPage(shownPage - 1, atFirstPage)"
                     >
                         <ChevronLeft class="size-4" aria-hidden="true" />
                     </Button>
@@ -803,13 +809,10 @@ const searchId = useId();
                     <Button
                         size="icon-sm"
                         variant="outline"
-                        class="size-8"
+                        class="size-8 aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
                         aria-label="Next page"
-                        :disabled="page >= pageCount || loading"
-                        @click="
-                            table.clearSelection();
-                            table.setPage(shownPage + 1);
-                        "
+                        :aria-disabled="atLastPage || loading || undefined"
+                        @click="goToPage(shownPage + 1, atLastPage)"
                     >
                         <ChevronRight class="size-4" aria-hidden="true" />
                     </Button>

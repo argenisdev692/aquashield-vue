@@ -22,6 +22,7 @@ const {
     guardDirty = true,
     submitDisabled = false,
     destructive = false,
+    failure = null,
     contentClass = undefined,
 } = defineProps<{
     title: string;
@@ -35,6 +36,7 @@ const {
     guardDirty?: boolean;
     submitDisabled?: boolean;
     destructive?: boolean;
+    failure?: string | null;
     /** Width override for a longer form; defaults to `sm:max-w-lg`. */
     contentClass?: HTMLAttributes['class'];
 }>();
@@ -68,6 +70,7 @@ const { confirmOpen, requestClose, discard } = useDirtyClose({
                 :cancel-label="cancelLabel"
                 :submit-disabled="submitDisabled"
                 :destructive="destructive"
+                :failure="failure"
                 @submit="emit('submit')"
                 @cancel="requestClose"
             >

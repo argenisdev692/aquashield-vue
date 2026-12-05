@@ -49,6 +49,16 @@ export function writeFailureHandlers(
     };
 }
 
+/**
+ * The same, for a form: field errors stay with their fields, so only the
+ * failures that carry no field are reported.
+ */
+export function formFailureHandlers(report: (message: string) => void) {
+    const { onHttpException, onNetworkError } = writeFailureHandlers(report);
+
+    return { onHttpException, onNetworkError };
+}
+
 export function httpErrorCopy(status: number): string {
     switch (status) {
         case 401:

@@ -64,7 +64,9 @@
         })();
     </script>
 
-    @vite(['resources/css/app.css', 'resources/js/app.ts'])
+    {{-- The page chunk is declared too, so it loads alongside the entry
+        instead of after it has run. --}}
+    @vite(['resources/css/app.css', 'resources/js/app.ts', "resources/js/Pages/{$page['component']}.vue"])
     @inertiaHead
 </head>
 {{--

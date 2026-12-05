@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { requestJson } from './http';
+import { HttpRequestError, requestJson, userMessage } from './http';
 import { isTransientFailure } from './query-retry';
 
 afterEach(() => {
@@ -39,5 +39,14 @@ describe('requestJson failures', () => {
 
         expect(error).toMatchObject({ status: 0 });
         expect(isTransientFailure(error)).toBe(true);
+    });
+});
+
+describe('userMessage', () => {
+    it('shows app copy and never the browser text', () => {
+        expect(userMessage(new HttpRequestError('Name taken.', 422), 'Try again.')).toBe(
+            'Name taken.',
+        );
+        expect(userMessage(new TypeError('Failed to fetch'), 'Try again.')).toBe('Try again.');
     });
 });

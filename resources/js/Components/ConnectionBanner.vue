@@ -14,10 +14,12 @@ const COPY: Record<ConnectionNotice, string> = {
     offline: 'You are offline. Nothing can be saved or loaded until the connection returns.',
     retrying: 'The connection failed. Trying again…',
     load: 'The page could not be loaded. Check your connection.',
+    chunk: 'Part of the app did not load. Save your work, then reload the page.',
     write: 'The connection failed while saving. It was not sent again: check whether the change was saved before repeating it.',
 };
 
 const { notice, retry, dismiss } = useConnectionMonitor();
+const reload = (): void => window.location.reload();
 </script>
 
 <template>
@@ -34,8 +36,9 @@ const { notice, retry, dismiss } = useConnectionMonitor();
             <WifiOff class="text-aq-warning-strong size-4 shrink-0" aria-hidden="true" />
             <p class="min-w-0 flex-1 font-medium">{{ COPY[notice] }}</p>
             <Button v-if="notice === 'load'" size="sm" @click="retry">Try again</Button>
+            <Button v-if="notice === 'chunk'" size="sm" @click="reload">Reload page</Button>
             <Button
-                v-if="notice === 'load' || notice === 'write'"
+                v-if="notice === 'load' || notice === 'write' || notice === 'chunk'"
                 size="icon"
                 variant="ghost"
                 aria-label="Dismiss connection message"

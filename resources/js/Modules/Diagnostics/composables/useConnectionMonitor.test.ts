@@ -123,6 +123,16 @@ describe('useConnectionMonitor', () => {
         expect(request).toHaveBeenCalledTimes(1);
     });
 
+    it('says when part of the app did not load, until dismissed', () => {
+        const { notice, dismiss } = monitor();
+
+        window.dispatchEvent(new Event('vite:preloadError'));
+        expect(notice.value).toBe('chunk');
+
+        dismiss();
+        expect(notice.value).toBeNull();
+    });
+
     it('logs a write whose screen handles the failure itself', () => {
         monitor();
 

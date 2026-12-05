@@ -19,6 +19,7 @@ const provider = (value: string, extra: Record<string, boolean> = {}) => ({
     value,
     label: value,
     is_default: false,
+    model: 'model',
     configured: true,
     reserved_for_evaluation: false,
     ...extra,
@@ -26,6 +27,8 @@ const provider = (value: string, extra: Record<string, boolean> = {}) => ({
 
 const aiOptions = (providers: ReturnType<typeof provider>[]) => ({
     providers,
+    default_provider: 'openai',
+    max_iterations: 3,
     image_provider: 'openai',
     image_model: 'image',
     image_size: '1536x1024',

@@ -1,6 +1,13 @@
 import { router } from '@inertiajs/vue3';
 import { useQueryCache } from '@pinia/colada';
 import { z } from 'zod';
+import { writeFailureHandlers } from '@/lib/inertia-errors';
+import { clearClientState } from '@/lib/session-teardown';
+
+export interface LogoutOptions {
+    /** The sign out did not happen. Without it Inertia's own handling applies. */
+    onFailure?: () => void;
+}
 
 /**
  * Sign out through one path.
@@ -10,32 +17,39 @@ import { z } from 'zod';
  * actor on a shared browser could read the previous actor's cached rows
  * (OWASP A07 — session teardown).
  */
-export function useLogout(endpoint = '/logout'): () => void {
+export function useLogout(endpoint = '/logout'): (options?: LogoutOptions) => void {
     const queryCache = useQueryCache();
 
-    return (): void => {
-        queryCache.cancelQueries();
-
-        for (const entry of queryCache.getEntries()) {
-            queryCache.remove(entry);
-        }
-
-        /*
-         * The SocialMedia wizard keeps the active generation UUID/title in
-         * sessionStorage so a refresh can resume polling. That state names a
-         * staff member's content, so it must not survive a sign-out on a shared
-         * browser.
-         */
-        for (let index = window.sessionStorage.length - 1; index >= 0; index -= 1) {
-            const key = window.sessionStorage.key(index);
-
-            if (key !== null && key.startsWith('social-media:')) {
-                window.sessionStorage.removeItem(key);
-            }
-        }
-
+    return ({ onFailure } = {}): void => {
+        clearClientState(queryCache);
         router.clearHistory();
-        router.post(endpoint);
+
+        if (onFailure === undefined) {
+            router.post(endpoint);
+
+            return;
+        }
+
+        const failures = writeFailureHandlers(() => onFailure());
+
+        router.post(
+            endpoint,
+            {},
+            {
+                ...failures,
+                onCancel: () => onFailure(),
+                onHttpException: (response: { status: number }): false => {
+                    // The session is already gone, which is what was asked for.
+                    if (response.status === 401 || response.status === 419) {
+                        window.location.assign('/login');
+
+                        return false;
+                    }
+
+                    return failures.onHttpException(response);
+                },
+            },
+        );
     };
 }
 

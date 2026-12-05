@@ -3,6 +3,7 @@
  * The lead file: identity, property, insurance, inspection, activity timeline
  * and the audited stage control.
  */
+import { writeFailureHandlers } from '@/lib/inertia-errors';
 import { computed, shallowRef, watch } from 'vue';
 import { Head, Link, router } from '@inertiajs/vue3';
 import { ArrowLeft, Pencil, Phone, RotateCcw, Trash2 } from '@lucide/vue';
@@ -88,6 +89,9 @@ const moveStage = (): void => {
         {
             preserveScroll: true,
             onSuccess: invalidate,
+            ...writeFailureHandlers((message) => {
+                stageError.value = message;
+            }),
             onError: (next) => {
                 stageError.value = next.status ?? 'That stage change is not allowed.';
             },
@@ -116,6 +120,9 @@ const restore = (): void => {
         {
             preserveScroll: true,
             onSuccess: invalidate,
+            ...writeFailureHandlers((message) => {
+                restoreError.value = message;
+            }),
             onError: (next) => {
                 restoreError.value = next.lead ?? 'The lead could not be restored. Try again.';
             },
@@ -149,6 +156,9 @@ const destroy = (): void => {
             invalidate();
             deleteOpen.value = false;
         },
+        ...writeFailureHandlers((message) => {
+            deleteError.value = message;
+        }),
         onError: (next) => {
             deleteError.value = next.lead ?? 'The lead could not be deleted. Try again.';
         },

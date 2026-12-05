@@ -12,7 +12,7 @@
  */
 import { computed, readonly, shallowRef, watch, type ComputedRef, type Ref } from 'vue';
 import { router, usePage } from '@inertiajs/vue3';
-import { requestJson } from '@/lib/http';
+import { requestJson, userMessage } from '@/lib/http';
 import {
     buildTableUrl,
     countActiveFilters,
@@ -339,20 +339,18 @@ export function useBulkActions({
                 method: 'POST',
                 body: { uuids: rows.map((row) => row.uuid) },
             });
-
-            // Reload the props the table renders; the URL (and therefore the
-            // active filters) stays exactly where the user left it.
+        } catch (cause) {
+            error.value = userMessage(
+                cause,
+                'The bulk action could not be confirmed. Check the list before trying again.',
+            );
+        } finally {
+            // A write that failed in transit may still have landed, so the rows
+            // are read again either way. The URL and its filters stay put.
             reloadCurrentPage({
                 only: ['rows', 'total', 'currentPage', 'perPage', 'filters'],
             });
-
             onSettled?.();
-        } catch (cause) {
-            error.value =
-                cause instanceof Error
-                    ? cause.message
-                    : 'The bulk action could not be completed. Try again.';
-        } finally {
             processing.value = false;
         }
     };

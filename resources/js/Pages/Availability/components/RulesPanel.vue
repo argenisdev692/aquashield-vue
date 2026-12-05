@@ -3,6 +3,7 @@
  * The weekly opening hours behind every open day. The list is Inertia state; a
  * saved, deleted or restored window asks the page to reload it.
  */
+import { userMessage } from '@/lib/http';
 import { shallowRef } from 'vue';
 import { Pencil, Plus, RotateCcw, Trash2 } from '@lucide/vue';
 import CrudDialog from '@/Components/DataTable/CrudDialog.vue';
@@ -34,9 +35,6 @@ const pendingDelete = shallowRef<Rule | null>(null);
 const deleteError = shallowRef<string | null>(null);
 const restoreError = shallowRef<string | null>(null);
 
-const messageOf = (cause: unknown, fallback: string): string =>
-    cause instanceof Error && cause.message !== '' ? cause.message : fallback;
-
 const askDelete = (rule: Rule): void => {
     deleteError.value = null;
     pendingDelete.value = rule;
@@ -52,7 +50,7 @@ const confirmDelete = async (): Promise<void> => {
     try {
         await deleteRule(target.uuid);
     } catch (cause) {
-        deleteError.value = messageOf(cause, 'The window could not be deleted. Try again.');
+        deleteError.value = userMessage(cause, 'The window could not be deleted. Try again.');
 
         return;
     }
@@ -68,7 +66,7 @@ const restore = async (rule: Rule): Promise<void> => {
         await restoreRule(rule.uuid);
         emit('changed');
     } catch (cause) {
-        restoreError.value = messageOf(cause, 'The window could not be restored. Try again.');
+        restoreError.value = userMessage(cause, 'The window could not be restored. Try again.');
     }
 };
 </script>

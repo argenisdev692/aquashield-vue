@@ -10,7 +10,7 @@
 - `rules/rules.md` — always-on MUST rules, closing gate and versions of record. Mirrored as `.md`
   for Claude Code and `.mdc` for Cursor.
 - `skills/**` — domain skills: `owasp` (always-on, + `STACK.md`), `backend-php` (+ `SKILL-ARCHITECTURE.md`),
-  `frontend` (+ `SKILL-ARCHITECTURE.md`, `SKILL-REACT-LEGACY.md`), `SSD`, `PRINCIPLES`.
+  `frontend` (+ `SKILL-ARCHITECTURE.md`, `REFERENCE-review.md`), `SSD`, `PRINCIPLES`.
   Canonical names are lowercase where the mirror is SCREAMING_CASE — the map lives in
   `scripts/ai-config-sync.mjs` (`SKILL_NAME_MAP`): `backend-php` → `BACKEND-PHP`,
   `frontend` → `FRONTEND`, `owasp` → `OWASP`; `SSD` and `PRINCIPLES` keep their names everywhere.

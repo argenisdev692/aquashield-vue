@@ -216,9 +216,8 @@ const confirmCrop = async (): Promise<void> => {
         });
         emit('blur');
         closeCrop(true);
-    } catch (cause) {
-        cropError.value =
-            cause instanceof Error ? cause.message : 'The image could not be cropped.';
+    } catch {
+        cropError.value = 'The image could not be cropped.';
     } finally {
         working.value = false;
     }

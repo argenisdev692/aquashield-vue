@@ -11,7 +11,12 @@ const { requestJson } = vi.hoisted(() => ({
     requestJson: vi.fn<(path: string) => Promise<unknown>>(),
 }));
 
-vi.mock('@/lib/http', () => ({ requestJson }));
+vi.mock('@/lib/http', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('@/lib/http')>()),
+    requestJson,
+}));
+
+import { HttpRequestError } from '@/lib/http';
 
 import {
     CAMPAIGN_STATUS_ACTIVE_POLL_INTERVAL_MS,
@@ -56,7 +61,7 @@ describe('campaign status polling', () => {
         },
     );
 
-    it('stops polling after a transport error', () => {
+    it('stops polling after a refusal', () => {
         expect(campaignStatusPollInterval('assets_generating', true)).toBe(false);
     });
 
@@ -77,6 +82,29 @@ describe('campaign status polling', () => {
         expect(requestJson).toHaveBeenCalledWith('/campaigns/ai/campaign-1/status', {
             signal: expect.any(AbortSignal),
         });
+        unmount();
+    });
+
+    it.each([
+        ['keeps polling after a server fault', 502, 'assets_review'],
+        ['stops polling after a refusal', 429, 'assets_generating'],
+    ] as const)('%s', async (_name, status, expected) => {
+        requestJson
+            .mockResolvedValueOnce({ data: { status: 'assets_generating' } })
+            .mockRejectedValueOnce(new HttpRequestError('failed', status))
+            .mockResolvedValue({ data: { status: 'assets_review' } });
+        const { result, unmount } = renderComposable(
+            () => useCampaignStatus('campaign-2', 'assets_generating'),
+            [createPinia(), colada],
+        );
+
+        await vi.advanceTimersByTimeAsync(0);
+        await vi.advanceTimersByTimeAsync(CAMPAIGN_STATUS_ACTIVE_POLL_INTERVAL_MS);
+        expect(result.failed.value).toBe(true);
+
+        await vi.advanceTimersByTimeAsync(CAMPAIGN_STATUS_ACTIVE_POLL_INTERVAL_MS * 4);
+
+        expect(result.status.value).toBe(expected);
         unmount();
     });
 });

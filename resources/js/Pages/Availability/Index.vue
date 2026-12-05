@@ -4,6 +4,7 @@
  * page visit with the URL as its state; the month grid is a client-owned panel
  * because it outlives a table visit and refreshes when a rule changes.
  */
+import { userMessage } from '@/lib/http';
 import { computed, shallowRef } from 'vue';
 import { Head, Link, router } from '@inertiajs/vue3';
 import {
@@ -235,10 +236,10 @@ const runHolidaySync = async (): Promise<void> => {
         syncMessage.value = describeSync(await syncHolidays());
         refresh();
     } catch (cause) {
-        syncError.value =
-            cause instanceof Error && cause.message !== ''
-                ? cause.message
-                : 'The holiday calendar could not be synced. Try again.';
+        syncError.value = userMessage(
+            cause,
+            'The holiday calendar could not be synced. Try again.',
+        );
     }
 };
 

@@ -7,12 +7,8 @@ description: Directory tree, layer boundaries and file placement for the Vue 3.5
 
 > Rules, patterns and APIs → `frontend/SKILL.md`.
 > Security → `owasp/SKILL.md`.
-> The React tree that exists today → `frontend/SKILL-REACT-LEGACY.md`.
 
-## 1. The target tree
-
-This is the **target** layout. It keeps the directories the React app already uses, so the migration
-changes file contents and extensions, not the shape of the project.
+## 1. The tree
 
 ```
 src/                         PHP only: backend modules and Shared (never frontend files)
@@ -86,8 +82,7 @@ function. Two queries with the same shape and different endpoints are a coincide
 ## 4. ARCHITECTURAL INVARIANTS (verifiable)
 
 > **Enforcement status:** `tests/Architecture/FrontendBoundariesTest.php` and
-> `FrontendRouteLinksTest.php` currently scan `.tsx` and enforce these on the React tree. Porting
-> their globs to `.vue` is part of the migration. Until then, **for Vue code these are review-only.**
+> `FrontendRouteLinksTest.php` scan the `.vue` components and enforce these.
 
 1. **Pages and Components MUST NOT call the network directly.** No `fetch(`, `XMLHttpRequest`,
    `WebSocket` or Axios. Network I/O lives in `Modules/{ctx}/composables/`. Non-GET `fetch` sends the

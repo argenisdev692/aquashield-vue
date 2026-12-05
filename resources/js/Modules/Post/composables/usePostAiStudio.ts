@@ -5,7 +5,9 @@
  */
 import { computed, shallowRef } from 'vue';
 import { useMutation, useQuery } from '@pinia/colada';
+import { useDocumentVisibility } from '@vueuse/core';
 import { requestJson } from '@/lib/http';
+import { shouldStopPolling } from '@/lib/query-retry';
 
 export type PostAiTopicIdea = Modules.Post.Application.DTOs.PostTopicIdeaData;
 export type PostAiGeneration = Modules.Post.Application.DTOs.PostAiGenerationData;
@@ -84,6 +86,7 @@ const suggestTopics = async (input: SuggestTopicsInput): Promise<PostAiTopicIdea
 
 export function usePostAiStudio() {
     const generationUuid = shallowRef<string | null>(null);
+    const visibility = useDocumentVisibility();
     const topics = useMutation({ mutation: suggestTopics });
     const start = useMutation({
         mutation: async (input: StartGenerationInput) =>
@@ -102,11 +105,12 @@ export function usePostAiStudio() {
             key: ['post-ai', 'generation', uuid],
             query: async ({ signal }): Promise<PostAiGeneration> =>
                 readGeneration(await requestJson(`/posts/ai/generations/${uuid}`, { signal })),
-            enabled: uuid !== null,
+            // A hidden tab does not poll.
+            enabled: uuid !== null && visibility.value === 'visible',
             staleTime: 0,
             gcTime: 300_000,
             autoRefetch: (state) =>
-                state.status !== 'error' && state.data?.is_terminal === false
+                !shouldStopPolling(state) && state.data?.is_terminal === false
                     ? POLL_INTERVAL_MS
                     : false,
         };

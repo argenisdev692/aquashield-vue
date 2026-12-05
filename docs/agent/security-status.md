@@ -38,6 +38,18 @@ compliance.
 - PostgreSQL `sslmode` defaults to `prefer`.
 - `TRUSTED_PROXIES` defaults to `*`.
 
+## Frontend session and delivery (2026-12-05)
+
+| Control                            | Evidence                                                   |
+| ---------------------------------- | ---------------------------------------------------------- |
+| Idle clock shared by tabs          | `useIdleSession.ts`; failed sign out re-arms it            |
+| Polls are not activity             | `EnforceIdleSession::UNATTENDED_ROUTES`, `IdleSessionTest` |
+| History dropped on forced sign out | `Inertia::clearHistory()` in both middleware               |
+| Guest pages drop client state      | `resources/js/lib/session-teardown.ts`                     |
+| Source maps kept, never served     | `privateSourceMaps` in `vite.config.js`, `/sourcemaps`     |
+
+Not verified in a browser: what Back shows after a forced sign out.
+
 ## Environment items closed (2026-11-26)
 
 Session encryption and secure cookie resolve `true`; `SESSION_DOMAIN` is `null` on purpose; no

@@ -1,5 +1,5 @@
 ---
-description: Read-only, evidence-based audit of the frontend (Vue 3.5 target, React code today). Produces a PASS/FAIL/WARN report with file:line evidence and a prioritized plan; does not modify application files.
+description: Read-only, evidence-based audit of the frontend (Vue 3.5). Produces a PASS/FAIL/WARN report with file:line evidence and a prioritized plan; does not modify application files.
 ---
 
 # FRONTEND AUDIT
@@ -31,8 +31,7 @@ made. Details: `docs/agent/codebase-graph.md`.
    abstraction you recommend.
 3. Detect what is installed (`package.json`, lockfile, `tsconfig.json`, `vite.config.js`,
    `components.json`, `composer.json`).
-4. **If the code is React**, say so first. Audit `.tsx` against `SKILL-REACT-LEGACY.md`, assess Vue
-   migration readiness against `docs/VUE-MIGRATION.md`, and do not report React code as a Vue defect.
+4. Check the file types on disk before relying on any description of the stack.
 5. Verify version-sensitive claims (`docs/agent/research.md`). Documentation must match the installed
    major.
 

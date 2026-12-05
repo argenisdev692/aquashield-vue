@@ -266,7 +266,7 @@ const PRESSED = 'bg-aq-accent/10 text-aq-accent-text';
     >
         <div
             v-if="!readOnly && editor"
-            role="toolbar"
+            role="group"
             aria-label="Text formatting"
             class="border-aq-shell-line bg-surface-0/95 dark:bg-surface-900/95 sticky top-16 z-20 flex items-center gap-1 overflow-x-auto border-b px-2 py-2 backdrop-blur"
         >

@@ -12,18 +12,20 @@ use Modules\Backups\Providers\BackupsServiceProvider;
 use Modules\Blog\Providers\BlogServiceProvider;
 use Modules\Campaigns\Providers\CampaignServiceProvider;
 use Modules\CompanyData\Providers\CompanyServiceProvider;
+use Modules\AllianceCompanies\Providers\AllianceCompaniesServiceProvider;
+use Modules\CauseOfLosses\Providers\CauseOfLossesServiceProvider;
 use Modules\ContactSupport\Providers\ContactSupportServiceProvider;
 use Modules\InsuranceCompanies\Providers\InsuranceCompaniesServiceProvider;
 use Modules\LeadAppointment\Providers\LeadAppointmentServiceProvider;
-use Modules\Post\Providers\PostServiceProvider;
-use Modules\SocialMedia\Providers\SocialMediaServiceProvider;
-use Modules\Users\Providers\UsersServiceProvider;
-use Modules\TypeDamages\Providers\TypeDamagesServiceProvider;
-use Modules\CauseOfLosses\Providers\CauseOfLossesServiceProvider;
-use Modules\ServiceCategories\Providers\ServiceCategoriesServiceProvider;
-use Modules\PublicCompanies\Providers\PublicCompaniesServiceProvider;
-use Modules\AllianceCompanies\Providers\AllianceCompaniesServiceProvider;
 use Modules\MortgageCompanies\Providers\MortgageCompaniesServiceProvider;
+use Modules\Post\Providers\PostServiceProvider;
+use Modules\Products\Providers\ProductsServiceProvider;
+use Modules\PublicCompanies\Providers\PublicCompaniesServiceProvider;
+use Modules\ServiceCategories\Providers\ServiceCategoriesServiceProvider;
+use Modules\SocialMedia\Providers\SocialMediaServiceProvider;
+use Modules\TypeDamages\Providers\TypeDamagesServiceProvider;
+use Modules\Users\Providers\UsersServiceProvider;
+use Modules\Zones\Providers\ZonesServiceProvider;
 use Shared\Providers\SharedServiceProvider;
 
 return [
@@ -39,16 +41,18 @@ return [
     CampaignServiceProvider::class,
     CompanyServiceProvider::class,
     ContactSupportServiceProvider::class,
-    InsuranceCompaniesServiceProvider::class,
     LeadAppointmentServiceProvider::class,
     PostServiceProvider::class,
     SocialMediaServiceProvider::class,
     UsersServiceProvider::class,
+    ZonesServiceProvider::class,
+    SharedServiceProvider::class,
+    InsuranceCompaniesServiceProvider::class,
     TypeDamagesServiceProvider::class,
     CauseOfLossesServiceProvider::class,
     ServiceCategoriesServiceProvider::class,
     PublicCompaniesServiceProvider::class,
     AllianceCompaniesServiceProvider::class,
     MortgageCompaniesServiceProvider::class,
-    SharedServiceProvider::class,
+    ProductsServiceProvider::class,
 ];

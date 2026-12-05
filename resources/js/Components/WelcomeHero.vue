@@ -7,9 +7,7 @@
 import { computed, shallowRef } from 'vue';
 import { Link } from '@inertiajs/vue3';
 import { useIntervalFn } from '@vueuse/core';
-import { motion } from 'motion-v';
 import { PanelsTopLeft } from '@lucide/vue';
-import { useEntrance, useLineReveal, useRise, useWord } from '@/lib/motion';
 
 const HOUSTON = 'America/Chicago';
 const clock = new Intl.DateTimeFormat('en-US', {
@@ -46,11 +44,6 @@ const CAPABILITIES = [
     'Invoices & insurance claims',
 ];
 const HEADLINE = ['Water wins', 'every minute', 'you wait.'];
-
-const entrance = useEntrance();
-const rise = useRise();
-const lineReveal = useLineReveal();
-const word = useWord();
 </script>
 
 <template>
@@ -76,21 +69,18 @@ const word = useWord();
             class="from-aq-void pointer-events-none absolute inset-x-0 bottom-0 -z-10 h-48 bg-linear-to-t to-transparent"
         />
 
-        <motion.div
-            :variants="entrance"
-            initial="hidden"
-            animate="show"
+        <div
             class="mx-auto flex w-full max-w-5xl flex-1 flex-col items-center justify-center px-6 pt-28 pb-24 text-center sm:px-8"
         >
-            <motion.div :variants="rise" class="mb-6 flex justify-center" aria-hidden="true">
+            <div class="aq-enter mb-6 flex justify-center" style="--aq-step: 0" aria-hidden="true">
                 <span class="aq-mark aspect-[358/402] h-15 sm:h-16">
                     <span class="aq-mark__water" />
                 </span>
-            </motion.div>
+            </div>
 
-            <motion.p
-                :variants="rise"
-                class="text-aq-ink-muted inline-flex items-center gap-2.5 text-xs font-medium tracking-wide sm:text-sm"
+            <p
+                style="--aq-step: 1"
+                class="aq-enter text-aq-ink-muted inline-flex items-center gap-2.5 text-xs font-medium tracking-wide sm:text-sm"
             >
                 <span class="relative flex size-2" aria-hidden="true">
                     <span
@@ -104,45 +94,40 @@ const word = useWord();
                         Houston <span class="tabular-nums">{{ time }}</span>
                     </span>
                 </span>
-            </motion.p>
+            </p>
 
             <h1
                 id="welcome-heading"
                 class="text-aq-ink mt-6 text-[clamp(2.5rem,min(9vw,10vh),7rem)] leading-[0.98] font-bold tracking-[-0.04em]"
             >
                 <span class="sr-only">{{ HEADLINE.join(' ') }}</span>
-                <motion.span
+                <span
                     v-for="(line, lineIndex) in HEADLINE"
                     :key="line"
                     aria-hidden="true"
                     class="block"
-                    :variants="lineReveal"
-                    initial="hidden"
-                    animate="show"
                 >
-                    <motion.span
+                    <!-- The wrapper animates: `.aq-grad-ink` has its own animation. -->
+                    <span
                         v-for="(token, tokenIndex) in line.split(' ')"
                         :key="tokenIndex"
-                        :class="[
-                            'mr-[0.24em] inline-block last:mr-0',
-                            lineIndex === 2 && 'aq-grad-ink',
-                        ]"
-                        :variants="word"
+                        class="aq-word mr-[0.24em] inline-block last:mr-0"
+                        :style="{ '--aq-word': tokenIndex }"
                     >
-                        {{ token }}
-                    </motion.span>
-                </motion.span>
+                        <span :class="lineIndex === 2 && 'aq-grad-ink'">{{ token }}</span>
+                    </span>
+                </span>
             </h1>
 
-            <motion.p
-                :variants="rise"
-                class="text-aq-ink-soft mt-6 max-w-xl text-base leading-relaxed text-pretty sm:text-lg"
+            <p
+                style="--aq-step: 2"
+                class="aq-enter text-aq-ink-soft mt-6 max-w-xl text-base leading-relaxed text-pretty sm:text-lg"
             >
                 The internal workspace for AquaShield operations — dispatch, jobs, customers,
                 invoicing and insurance claims in one place.
-            </motion.p>
+            </p>
 
-            <motion.div :variants="rise" class="mt-8 flex justify-center">
+            <div class="aq-enter mt-8 flex justify-center" style="--aq-step: 3">
                 <Link
                     href="/dashboard"
                     class="group bg-aq-accent text-aq-void shadow-aq-accent/25 hover:shadow-aq-accent/35 focus-visible:outline-aq-accent relative inline-flex h-13 items-center justify-center gap-2 overflow-hidden rounded-xl px-8 text-sm font-semibold shadow-lg transition-[transform,box-shadow] duration-200 hover:-translate-y-0.5 hover:shadow-xl focus-visible:outline-2 focus-visible:outline-offset-2 active:translate-y-0 motion-reduce:transform-none motion-reduce:transition-none"
@@ -154,12 +139,12 @@ const word = useWord();
                     <PanelsTopLeft class="size-4 shrink-0" aria-hidden="true" />
                     Open dashboard
                 </Link>
-            </motion.div>
+            </div>
 
             <!-- Hidden on phones: the line above already lists the same surfaces. -->
-            <motion.p
-                :variants="rise"
-                class="text-aq-ink-muted mt-9 hidden flex-wrap items-center justify-center gap-x-3 gap-y-1.5 text-sm sm:flex"
+            <p
+                style="--aq-step: 4"
+                class="aq-enter text-aq-ink-muted mt-9 hidden flex-wrap items-center justify-center gap-x-3 gap-y-1.5 text-sm sm:flex"
             >
                 <span
                     v-for="(capability, index) in CAPABILITIES"
@@ -169,7 +154,7 @@ const word = useWord();
                     <span v-if="index > 0" aria-hidden="true" class="text-aq-ink-disabled">·</span>
                     <span>{{ capability }}</span>
                 </span>
-            </motion.p>
-        </motion.div>
+            </p>
+        </div>
     </section>
 </template>

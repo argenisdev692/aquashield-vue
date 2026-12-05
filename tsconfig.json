@@ -18,10 +18,7 @@
     }
   },
   "include": [
-    "resources/js/app.ts",
-    "resources/js/lib/**/*.ts",
-    "resources/js/test/**/*.ts",
-    "resources/js/Modules/**/composables/**/*.ts",
+    "resources/js/**/*.ts",
     "resources/js/**/*.vue",
     "resources/js/inertia.d.ts",
     "resources/js/generated/**/*.d.ts"

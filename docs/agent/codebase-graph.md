@@ -39,7 +39,7 @@ A first request ("go to X", "fix Y", "review Z") is an orientation request, not 
 - A Blade view is not evidence of a backend feature.
 - `parse_partial` on these is a parser limit, not a defect; never rewrite source to silence it:
   `clone($obj, [...])` (`CacheablePrompt.php` and several Campaigns and SocialMedia DTOs), a call inside
-  a Blade directive argument, Tailwind v4 `@custom-variant` / `@source`. Some `.tsx` files and tests are
+  a Blade directive argument, Tailwind v4 `@custom-variant` / `@source`. Some `.vue` files and tests are
   also flagged; grep the flagged ranges.
 - `freshness: metadata_changed` with `status: no_recorded_issue` means the file changed after the
   record; confirm with `search_code` and say so.

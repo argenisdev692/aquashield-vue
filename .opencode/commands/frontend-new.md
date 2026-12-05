@@ -1,5 +1,5 @@
 ---
-description: Builds a production-ready frontend module on the project's Vue 3.5 target stack, following the frontend skills, with tests and the closing gate.
+description: Builds a production-ready frontend module on the project's Vue 3.5 stack, following the frontend skills, with tests and the closing gate.
 ---
 
 # FRONTEND NEW — Vue 3.5
@@ -18,12 +18,6 @@ description: Builds a production-ready frontend module on the project's Vue 3.5 
 Read files directly for routes, configuration, templates and anything the graph cannot address. If the
 tool is unavailable, say so and use targeted search; never skip silently. Report the calls actually
 made. Details: `docs/agent/codebase-graph.md`.
-
-## Migration gate
-
-Check that Vue is installed (`resources/js/app.ts`, `@inertiajs/vue3` in `package.json`). While the
-app is still React, do not add `.vue` files: stop and ask whether the task belongs to the migration
-(`docs/VUE-MIGRATION.md`) or should be built following `SKILL-REACT-LEGACY.md`.
 
 ## 1. Understand
 

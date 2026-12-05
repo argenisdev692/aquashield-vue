@@ -27,7 +27,7 @@ import {
 import { useForm, type InertiaForm } from '@inertiajs/vue3';
 import type { FormDataKeys, FormDataType } from '@inertiajs/core';
 import type { ZodType } from 'zod';
-import { HttpRequestError } from '@/lib/http';
+import { HttpRequestError, userMessage } from '@/lib/http';
 
 export type FormValues = Record<string, unknown>;
 
@@ -389,8 +389,5 @@ export function serverErrorFrom(cause: unknown, fallback: string): ServerErrorSt
         };
     }
 
-    return {
-        fieldErrors: {},
-        serverError: cause instanceof Error && cause.message !== '' ? cause.message : fallback,
-    };
+    return { fieldErrors: {}, serverError: userMessage(cause, fallback) };
 }

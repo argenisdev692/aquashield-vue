@@ -15,6 +15,7 @@ vi.mock('@/lib/http', async (importOriginal) => ({
 }));
 vi.mock('@inertiajs/vue3', () => ({ router: { reload } }));
 
+import { HttpRequestError } from '@/lib/http';
 import { useTwoFactorSettings } from './useTwoFactorSettings';
 
 const mounted: (() => void)[] = [];
@@ -55,7 +56,7 @@ describe('useTwoFactorSettings', () => {
         requestJson.mockImplementation((_path, options) =>
             options?.method === 'POST'
                 ? Promise.resolve(null)
-                : Promise.reject(new Error('read failed')),
+                : Promise.reject(new HttpRequestError('read failed', 500)),
         );
 
         await expect(twoFactor.regenerateRecoveryCodes()).rejects.toThrow('read failed');

@@ -38,6 +38,15 @@ export class HttpRequestError extends Error {
     }
 }
 
+/**
+ * What a user may read. Only app errors carry app copy: `fetch` and SDKs reject
+ * with their own text ("Failed to fetch"), which gets the fallback instead.
+ */
+export const userMessage = (cause: unknown, fallback: string): string =>
+    cause instanceof HttpRequestError || cause instanceof PasswordConfirmationRequiredError
+        ? cause.message
+        : fallback;
+
 export interface JsonRequestOptions {
     method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
     body?: unknown;

@@ -12,13 +12,15 @@ import { computed, onScopeDispose, shallowRef, watch } from 'vue';
 import { WRITE_NETWORK_FAILURE_EVENT } from '@/lib/inertia-errors';
 import { flushClientErrors, reportClientError } from './clientErrors';
 
-export type ConnectionNotice = 'write' | 'offline' | 'retrying' | 'load';
+export type ConnectionNotice = 'write' | 'offline' | 'retrying' | 'load' | 'chunk';
 
 const RETRY_DELAYS_MS = [1_000, 2_000];
 
 export function useConnectionMonitor() {
     const online = useOnline();
     const problem = shallowRef<'write' | 'retrying' | 'load' | null>(null);
+    /* A missing chunk stays missing: only a reload or a dismissal clears it. */
+    const chunkFailed = shallowRef(false);
 
     let failed: ActiveVisit | null = null;
     let attempts = 0;
@@ -116,6 +118,11 @@ export function useConnectionMonitor() {
         reportClientError('network', (event as CustomEvent<unknown>).detail, 'visit write');
     });
 
+    /* No automatic reload: it would discard whatever the user was typing. */
+    useEventListener(window, 'vite:preloadError', () => {
+        chunkFailed.value = true;
+    });
+
     watch(online, (connected) => {
         if (connected) {
             flushClientErrors();
@@ -135,8 +142,17 @@ export function useConnectionMonitor() {
             return 'write';
         }
 
-        return online.value ? problem.value : 'offline';
+        if (!online.value) {
+            return 'offline';
+        }
+
+        return chunkFailed.value ? 'chunk' : problem.value;
     });
 
-    return { notice, retry, dismiss: forget };
+    const dismiss = (): void => {
+        chunkFailed.value = false;
+        forget();
+    };
+
+    return { notice, retry, dismiss };
 }

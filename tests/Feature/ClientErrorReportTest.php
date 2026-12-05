@@ -10,7 +10,7 @@ use Illuminate\Support\Str;
 uses(RefreshDatabase::class);
 
 $report = fn (array $overrides = []): array => [
-    'kind' => 'vue',
+    'kind' => 'render',
     'name' => 'TypeError',
     'path' => '/settings/profile',
     'info' => 'render function',
@@ -34,7 +34,7 @@ it('logs the failure with the route pattern and nothing else', function () use (
         ->assertNoContent();
 
     Log::shouldHaveReceived('warning')->once()->with('client.error', [
-        'kind' => 'vue',
+        'kind' => 'render',
         'name' => 'TypeError',
         'route' => 'users/{user}',
         'info' => 'render function',

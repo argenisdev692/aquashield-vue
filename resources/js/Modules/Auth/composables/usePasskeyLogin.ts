@@ -1,5 +1,5 @@
 import { onScopeDispose, readonly, shallowRef } from 'vue';
-import { xsrfToken } from '@/lib/http';
+import { xsrfToken, userMessage } from '@/lib/http';
 import { isWebAuthnSupported, parseVerificationOptions, serialiseAssertion } from '@/lib/webauthn';
 
 /**
@@ -80,11 +80,7 @@ const describe = (error: unknown): string => {
         }
     }
 
-    if (error instanceof Error && error.message !== '') {
-        return error.message;
-    }
-
-    return 'The passkey could not be verified. Try again.';
+    return userMessage(error, 'The passkey could not be verified. Try again.');
 };
 
 /**

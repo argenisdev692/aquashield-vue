@@ -5,8 +5,12 @@
  * `auth.last_activity_at` in sync while the user is active, and the countdown
  * that ends in a real logout.
  *
- * Activity while the warning is visible is not consent: only "Keep working"
- * extends the session, so an abandoned tab always signs out.
+ * The session is shared by every tab, so the clock is too: each tab publishes
+ * its last activity in `localStorage` (a timestamp, nothing else) and reads the
+ * others, so an abandoned tab cannot sign out someone working in another one.
+ *
+ * Activity over the warning is not consent: only "Keep working" in that tab, or
+ * work in another tab, extends the session.
  */
 import { onScopeDispose, readonly, shallowRef, type Ref } from 'vue';
 import { useEventListener } from '@vueuse/core';
@@ -17,7 +21,7 @@ export interface IdleSession {
     visible: Readonly<Ref<boolean>>;
     remainingSeconds: Readonly<Ref<number>>;
     keeping: Readonly<Ref<boolean>>;
-    /** A failed "keep working"; the dialog stays open so it can be retried. */
+    /** A failed "keep working" or sign out; the dialog stays open for a retry. */
     keepError: Readonly<Ref<string | null>>;
     keepSession: () => Promise<void>;
     logout: () => void;
@@ -30,9 +34,32 @@ export interface IdleSessionOptions {
     logoutEndpoint: string;
 }
 
+export const LAST_ACTIVITY_STORAGE_KEY = 'app:last-activity';
+
 const ACTIVITY_EVENTS = ['pointerdown', 'keydown', 'touchstart', 'scroll'];
 const TICK_MS = 1_000;
 const HEARTBEAT_MS = 60_000;
+/* `scroll` fires every frame; the other tabs only need second precision. */
+const PUBLISH_EVERY_MS = 1_000;
+
+/* A value from the future means the clock moved: it proves no activity. */
+const readSharedActivity = (now: number): number => {
+    try {
+        const at = Number(window.localStorage.getItem(LAST_ACTIVITY_STORAGE_KEY));
+
+        return Number.isFinite(at) && at <= now ? at : 0;
+    } catch {
+        return 0;
+    }
+};
+
+const writeSharedActivity = (at: number): void => {
+    try {
+        window.localStorage.setItem(LAST_ACTIVITY_STORAGE_KEY, String(at));
+    } catch {
+        // Storage is blocked: this tab keeps its own clock.
+    }
+};
 
 export function useIdleSession(options: IdleSessionOptions): IdleSession {
     const visible = shallowRef(false);
@@ -42,9 +69,36 @@ export function useIdleSession(options: IdleSessionOptions): IdleSession {
 
     let lastActivity = Date.now();
     let lastHeartbeat = Date.now();
+    let published = 0;
+    let warnedAt = 0;
     let deadline = 0;
     let logoutStarted = false;
     const performLogout = useLogout(options.logoutEndpoint);
+
+    const recordActivity = (): void => {
+        lastActivity = Date.now();
+
+        if (lastActivity - published >= PUBLISH_EVERY_MS) {
+            published = lastActivity;
+            writeSharedActivity(lastActivity);
+        }
+    };
+
+    /* Opening a page is activity, here and for the other tabs. */
+    recordActivity();
+
+    const openWarning = (now: number): void => {
+        warnedAt = now;
+        deadline = now + options.graceSeconds * 1_000;
+        remainingSeconds.value = options.graceSeconds;
+        visible.value = true;
+    };
+
+    const closeWarning = (): void => {
+        keepError.value = null;
+        remainingSeconds.value = options.graceSeconds;
+        visible.value = false;
+    };
 
     const post = async (url: string): Promise<void> => {
         const response = await fetch(url, {
@@ -84,10 +138,20 @@ export function useIdleSession(options: IdleSessionOptions): IdleSession {
     };
 
     const logout = (): void => {
-        if (!logoutStarted) {
-            logoutStarted = true;
-            performLogout();
+        if (logoutStarted) {
+            return;
         }
+
+        logoutStarted = true;
+        keepError.value = null;
+        performLogout({
+            // Without this the idle clock would stay off for the life of the tab.
+            onFailure: () => {
+                logoutStarted = false;
+                openWarning(Date.now());
+                keepError.value = 'Sign out failed. Check your connection and try again.';
+            },
+        });
     };
 
     const keepSession = async (): Promise<void> => {
@@ -100,14 +164,13 @@ export function useIdleSession(options: IdleSessionOptions): IdleSession {
 
         try {
             await post(options.keepAliveEndpoint);
-            lastActivity = lastHeartbeat = Date.now();
-            remainingSeconds.value = options.graceSeconds;
-            visible.value = false;
+            lastHeartbeat = Date.now();
+            recordActivity();
+            closeWarning();
         } catch {
             // Re-arm the grace window: closing here would claim an extension
             // that did not happen.
-            deadline = Date.now() + options.graceSeconds * 1_000;
-            remainingSeconds.value = options.graceSeconds;
+            openWarning(Date.now());
             keepError.value =
                 'The session could not be kept alive. Check your connection and try again.';
         } finally {
@@ -121,8 +184,16 @@ export function useIdleSession(options: IdleSessionOptions): IdleSession {
         }
 
         const now = Date.now();
+        const shared = readSharedActivity(now);
 
         if (visible.value) {
+            if (shared > warnedAt) {
+                lastActivity = shared;
+                closeWarning();
+
+                return;
+            }
+
             remainingSeconds.value = Math.max(0, Math.ceil((deadline - now) / 1_000));
 
             if (remainingSeconds.value === 0) {
@@ -132,12 +203,12 @@ export function useIdleSession(options: IdleSessionOptions): IdleSession {
             return;
         }
 
+        lastActivity = Math.max(lastActivity, shared);
+
         if (Math.floor((now - lastActivity) / 1_000) >= options.warnAfterSeconds) {
             // No heartbeat here. Every request restarts the server window, which
             // would extend the session without consent.
-            deadline = now + options.graceSeconds * 1_000;
-            remainingSeconds.value = options.graceSeconds;
-            visible.value = true;
+            openWarning(now);
         } else if (now - lastHeartbeat >= HEARTBEAT_MS) {
             void heartbeat();
         }
@@ -149,7 +220,7 @@ export function useIdleSession(options: IdleSessionOptions): IdleSession {
             event,
             () => {
                 if (!visible.value) {
-                    lastActivity = Date.now();
+                    recordActivity();
                 }
             },
             { passive: true },

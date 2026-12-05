@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { HttpRequestError } from '@/lib/http';
 import '@/test/observers';
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -68,6 +69,11 @@ beforeEach(() => {
 });
 
 const user = {
+    uuid: 'user-1',
+    terms_and_conditions: true,
+    registered_by_id: null,
+    two_factor_enabled: false,
+    permissions: [],
     name: 'Ada Lovelace',
     first_name: 'Ada',
     last_name: 'Lovelace',
@@ -236,7 +242,9 @@ describe('PasskeySection', () => {
     };
 
     it('shows a failed removal inside the open dialog', async () => {
-        const wrapper = section(() => Promise.reject(new Error('Cannot remove it now.')));
+        const wrapper = section(() =>
+            Promise.reject(new HttpRequestError('Cannot remove it now.', 409)),
+        );
         await confirmRemoval(wrapper);
 
         expect(document.querySelector('[role="dialog"] [role="alert"]')?.textContent?.trim()).toBe(

@@ -12,6 +12,7 @@
  * Layouts: `scroll` keeps every stage at card width in a horizontal scroller;
  * `fit` stretches the four primary stages and lists the rest as counted links.
  */
+import { writeFailureHandlers } from '@/lib/inertia-errors';
 import { computed, nextTick, onBeforeUnmount, shallowRef, useTemplateRef, watch } from 'vue';
 import { Link, router } from '@inertiajs/vue3';
 import { useIntervalFn } from '@vueuse/core';
@@ -158,6 +159,9 @@ const move = (card: LeadCard, status: string, fromMenu = false): void => {
                 announcement.value = `${card.full_name} moved to ${humanize(status)}.`;
                 invalidate();
             },
+            ...writeFailureHandlers((message) => {
+                moveError.value = message;
+            }),
             onError: (nextErrors) => {
                 moveError.value = nextErrors.status ?? 'That stage change is not allowed.';
             },

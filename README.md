@@ -1,6 +1,6 @@
 # AquaShield
 
-Laravel 13 · PHP 8.6 · React 19.3 · Inertia v3. The stack, skills and closing gate are documented in
+Laravel 13 · PHP 8.6 · Vue 3.5 · Inertia v3. The stack, skills and closing gate are documented in
 `AGENTS.md`.
 
 ## Bootstrap

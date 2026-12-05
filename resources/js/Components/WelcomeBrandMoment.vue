@@ -9,6 +9,7 @@
 import { computed, defineAsyncComponent, onErrorCaptured, shallowRef, useTemplateRef } from 'vue';
 import { useIntersectionObserver, useMediaQuery } from '@vueuse/core';
 import { ArrowDown, Check } from '@lucide/vue';
+import { useMotionPause } from '@/lib/motion-pause';
 import { cn } from '@/lib/utils';
 
 // `three` is large; the dynamic import keeps it out of the Welcome chunk.
@@ -33,6 +34,7 @@ const deviceAllowsScene = (): boolean => {
 };
 
 const reduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
+const { paused } = useMotionPause();
 const stage = useTemplateRef<HTMLDivElement>('stage');
 const nearby = shallowRef(false);
 const ready = shallowRef(false);
@@ -60,7 +62,12 @@ useIntersectionObserver(
 );
 
 const showScene = computed(
-    () => nearby.value && capable.value === true && !reduceMotion.value && !failed.value,
+    () =>
+        nearby.value &&
+        capable.value === true &&
+        !reduceMotion.value &&
+        !paused.value &&
+        !failed.value,
 );
 
 // A renderer that cannot start leaves the poster; it never takes the page down.

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 /** Branded shell for the Fortify screens. Always dark, with its own scope. */
+import MotionToggle from '@/Components/MotionToggle.vue';
 import { Link, usePage } from '@inertiajs/vue3';
 import { cn } from '@/lib/utils';
 import AppFooter from '@/Components/AppFooter.vue';
@@ -41,6 +42,8 @@ const page = usePage();
             />
             <div class="aq-grid-overlay absolute inset-0" />
         </div>
+
+        <MotionToggle class="text-aq-ink-soft absolute top-3 right-3" />
 
         <div :class="cn('w-full', width === 'md' ? 'max-w-md' : 'max-w-sm')">
             <div class="mb-6 flex justify-center">

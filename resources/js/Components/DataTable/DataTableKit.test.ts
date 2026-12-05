@@ -199,3 +199,39 @@ describe('DataTableKit selection', () => {
         expect(wrapper.emitted('bulkDelete')).toEqual([[[mixed[0]]]]);
     });
 });
+
+describe('DataTableKit keyboard and announcements', () => {
+    it('keeps focus on a paging button while its visit loads', async () => {
+        const wrapper = render({ total: 40, page: 2 });
+        const next = wrapper.get<HTMLButtonElement>('[aria-label="Next page"]');
+        next.element.focus();
+
+        await wrapper.setProps({ loading: true } as never);
+
+        expect(next.element.disabled).toBe(false);
+        expect(next.attributes('aria-disabled')).toBe('true');
+        expect(document.activeElement).toBe(next.element);
+
+        await next.trigger('click');
+        expect(wrapper.emitted('update:page')).toBeUndefined();
+    });
+
+    it('does not page past either end', async () => {
+        const wrapper = render();
+
+        await wrapper.get('[aria-label="Previous page"]').trigger('click');
+        await wrapper.get('[aria-label="Next page"]').trigger('click');
+
+        expect(wrapper.emitted('update:page')).toBeUndefined();
+    });
+
+    it('announces what the table shows, including nothing', async () => {
+        const wrapper = render();
+        const status = () => wrapper.get('[role="status"]').text();
+        expect(status()).toBe('Showing 1 to 2 of 2 records');
+
+        await wrapper.setProps({ data: [], total: 0, search: 'zz' } as never);
+
+        expect(status()).toBe('No matching records');
+    });
+});

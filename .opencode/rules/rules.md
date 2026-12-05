@@ -29,7 +29,7 @@ leave with a stated reason. Each rule has one owner; other files link to it.
 | Zero `any`; backend types are generated, never hand-written             | `FrontendBoundariesTest`, `codegen:check` | `frontend/SKILL.md` §4                    |
 | Colours come from tokens                                                | `FrontendBoundariesTest`                  | `frontend/SKILL.md` §0                    |
 
-All skill paths are under `.opencode/skills/`. The frontend tests currently check the React code only.
+All skill paths are under `.opencode/skills/`. The frontend tests scan the Vue components.
 
 ## Closing gate
 
@@ -53,27 +53,26 @@ unavailable, say so and use targeted search.
 - Procedure, tiers and re-indexing: `docs/agent/codebase-graph.md`.
 - Researching an API or a version: `docs/agent/research.md`.
 
-## Frontend: target is Vue, code is React
+## Frontend
 
-- `resources/js/` is React today (251 `.tsx`, 0 `.vue` on 2026-12-02). The frontend skill describes
-  the Vue target; check `package.json` before assuming it is installed.
-- A fix to React code stays React (`frontend/SKILL-REACT-LEGACY.md`). Never convert a screen as a side
-  effect. Migration work follows `docs/VUE-MIGRATION.md`.
+- `resources/js/` is Vue 3.5 with `<script setup lang="ts">`. Rules: `frontend/SKILL.md`.
+- Do not add React, TanStack Query, `vue-router` or a second component library.
+- Browser and production-CSP checks of the ported screens are still open (`docs/VUE-MIGRATION.md`).
 
 ## Versions of record
 
-Verify against the lockfiles; skills do not repeat versions.
+Verify against the lockfiles; skills do not repeat versions. Installed on 2026-12-05:
 
-| Installed (2026-11-23)  |                | Vue target (2026-12-02)      |                         |
-| ----------------------- | -------------- | ---------------------------- | ----------------------- |
-| PHP                     | 8.6.0          | Vue                          | 3.5.46 (3.6 is RC)      |
-| Laravel                 | 13.44.1        | `@inertiajs/vue3`            | 3.11.0                  |
-| Inertia server / client | 3.4.0 / 3.11.0 | shadcn-vue CLI / Reka UI     | 2.9.0 / 2.12.0          |
-| Tailwind                | 4.3.5          | Pinia / Pinia Colada         | 4.1.0 / 2.0.0           |
-| Vite                    | 8.3.8          | `@tanstack/vue-table`        | 9.3.1                   |
-| React                   | 19.3.1         | TypeScript / `vue-tsc`       | ~6.0.3 / 3.3.14         |
-| TypeScript              | 7.0.2          | FullCalendar / motion-v      | 7.1.5 / 2.13.0          |
-| Node                    | ≥ 24           | Zod / VueUse / `@lucide/vue` | 4.6.7 / 15.1.0 / 1.86.0 |
+| Backend        |         | Frontend                     |                         |
+| -------------- | ------- | ---------------------------- | ----------------------- |
+| PHP            | 8.6.0   | Vue                          | 3.5.46 (3.6 is RC)      |
+| Laravel        | 13.44.1 | `@inertiajs/vue3`            | 3.11.0                  |
+| Inertia server | 3.4.0   | Reka UI                      | 2.12.0                  |
+| Tailwind       | 4.3.5   | Pinia / Pinia Colada         | 4.1.0 / 2.0.0           |
+| Vite           | 8.3.8   | `@tanstack/vue-table`        | 9.3.1                   |
+| Node           | ≥ 24    | TypeScript / `vue-tsc`       | 6.0.3 / 3.3.14          |
+|                |         | FullCalendar / motion-v      | 7.1.5 / 2.13.0          |
+|                |         | Zod / VueUse / `@lucide/vue` | 4.6.7 / 15.1.0 / 1.86.0 |
 
 SSR is disabled (`INERTIA_SSR_ENABLED=false`).
 

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { propOf } from '@/test/props';
 import '@/test/observers';
 import type * as Inertia from '@inertiajs/vue3';
 import { PiniaColada } from '@pinia/colada';
@@ -124,8 +125,8 @@ describe('Posts/Index', () => {
         const table = wrapper.findComponent(DataTableKit);
 
         expect(wrapper.text()).toContain('Storm damage guide');
-        expect(table.props('page')).toBe(2);
-        expect(table.props('perPage')).toBe(25);
+        expect(propOf(table, 'page')).toBe(2);
+        expect(propOf(table, 'perPage')).toBe(25);
     });
 
     it('confirms a single delete before sending it', async () => {

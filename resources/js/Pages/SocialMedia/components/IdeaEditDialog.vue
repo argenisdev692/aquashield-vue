@@ -1,5 +1,7 @@
 <script setup lang="ts">
 /** Edit a saved idea. Mount it only while open. */
+import { formFailureHandlers } from '@/lib/inertia-errors';
+import { shallowRef } from 'vue';
 import { router } from '@inertiajs/vue3';
 import FormDialog from '@/Components/Forms/FormDialog.vue';
 import { useZodForm } from '@/lib/forms';
@@ -26,10 +28,17 @@ const { form, errors, submit, submitAttempts, touch, setFields } = useZodForm({
     schema: manualIdeaSchema,
 });
 
+const failure = shallowRef<string | null>(null);
+const failures = formFailureHandlers((message) => {
+    failure.value = message;
+});
+
 const onSubmit = (): void => {
+    failure.value = null;
     submit(() =>
         form.put(`/social-media/ideas/${idea.uuid}`, {
             preserveScroll: true,
+            ...failures,
             onSuccess: () => {
                 emit('close');
                 router.reload({ only: ['ideas'] });
@@ -41,6 +50,7 @@ const onSubmit = (): void => {
 
 <template>
     <FormDialog
+        :failure="failure"
         :open="true"
         title="Edit idea"
         description="Changes apply to the saved idea. Existing generated content is not modified."

@@ -1,9 +1,8 @@
 <script setup lang="ts">
 /** The workspace surfaces: four entries into the same board. */
 import { Link } from '@inertiajs/vue3';
-import { motion } from 'motion-v';
 import { ArrowRight, CalendarDays, Columns3, ReceiptText, Users } from '@lucide/vue';
-import { useReveal } from '@/lib/motion';
+import { vReveal } from '@/lib/reveal';
 
 const SURFACES = [
     {
@@ -36,10 +35,6 @@ const SURFACES = [
         icon: ReceiptText,
     },
 ];
-
-const heading = useReveal(0);
-// One stagger step per card, resolved once for the fixed list.
-const cards = SURFACES.map((surface, index) => ({ ...surface, variants: useReveal(index) }));
 </script>
 
 <template>
@@ -50,13 +45,7 @@ const cards = SURFACES.map((surface, index) => ({ ...surface, variants: useRevea
         />
 
         <div class="mx-auto w-full max-w-6xl px-6 pt-14 pb-16 sm:px-8 lg:px-12 lg:pt-18 lg:pb-20">
-            <motion.div
-                initial="hidden"
-                while-in-view="show"
-                :in-view-options="{ once: true, margin: '-80px' }"
-                :variants="heading"
-                class="max-w-2xl"
-            >
+            <div v-reveal class="max-w-2xl">
                 <p class="text-aq-accent text-xs font-semibold tracking-[0.18em] uppercase">
                     Inside the workspace
                 </p>
@@ -70,16 +59,13 @@ const cards = SURFACES.map((surface, index) => ({ ...surface, variants: useRevea
                     The board is the front door. Each surface below opens the same live job — not a
                     copy of it.
                 </p>
-            </motion.div>
+            </div>
 
             <div class="mt-10 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                <motion.div
-                    v-for="card in cards"
+                <div
+                    v-for="(card, index) in SURFACES"
                     :key="card.title"
-                    initial="hidden"
-                    while-in-view="show"
-                    :in-view-options="{ once: true, margin: '-60px' }"
-                    :variants="card.variants.value"
+                    v-reveal="index"
                     class="h-full"
                 >
                     <Link
@@ -105,7 +91,7 @@ const cards = SURFACES.map((surface, index) => ({ ...surface, variants: useRevea
                             />
                         </span>
                     </Link>
-                </motion.div>
+                </div>
             </div>
         </div>
     </section>

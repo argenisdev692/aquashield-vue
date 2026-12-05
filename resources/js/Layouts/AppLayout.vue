@@ -16,6 +16,7 @@ import CookieConsentBanner from '@/Components/CookieConsentBanner.vue';
 import CursorOrb from '@/Components/CursorOrb.vue';
 import FlashToaster from '@/Components/FlashToaster.vue';
 import HeaderFeeds from '@/Components/HeaderFeeds.vue';
+import MotionToggle from '@/Components/MotionToggle.vue';
 import SessionIdleWarning from '@/Components/SessionIdleWarning.vue';
 import ThemeToggle from '@/Components/ThemeToggle.vue';
 import { useRouteFocus } from '@/lib/route-focus';
@@ -122,6 +123,7 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
                             <Search class="size-4" aria-hidden="true" />
                         </button>
                         <HeaderFeeds />
+                        <MotionToggle />
                         <ThemeToggle />
                     </div>
                 </div>

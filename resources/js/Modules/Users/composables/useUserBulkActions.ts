@@ -12,7 +12,7 @@
  * Feedback is lifted to the page through `onFeedback` for the same reason.
  */
 import { readonly, shallowRef } from 'vue';
-import { HttpRequestError, requestJson } from '@/lib/http';
+import { HttpRequestError, requestJson, userMessage } from '@/lib/http';
 import { reloadCurrentPage } from '@/lib/visits';
 
 /** Generated from `Modules\Users\Data\BulkSkipData` — never hand-written. */
@@ -150,9 +150,7 @@ const errorMessage = (cause: unknown, action: BulkAction): string => {
     const reason =
         cause instanceof HttpRequestError
             ? (Object.values(cause.fieldErrors)[0] ?? cause.message)
-            : cause instanceof Error
-              ? cause.message
-              : 'The request could not be completed. Try again.';
+            : userMessage(cause, 'Check the list before trying again.');
 
     return `Could not ${action.verb} the selected ${action.target}. ${reason}`;
 };
@@ -200,7 +198,8 @@ export function useUserBulkActions({ onFeedback }: UseUserBulkActionsOptions = {
             reloadTable();
         } catch (cause) {
             onFeedback?.({ tone: 'error', message: errorMessage(cause, action) });
-            done();
+            // The write may have landed before the failure.
+            reloadTable();
         }
     };
 

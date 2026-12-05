@@ -19,6 +19,13 @@ export const isTransientFailure = (error: unknown): boolean => {
     );
 };
 
+/*
+ * For `autoRefetch`: a refusal (session, permission, throttle, bad payload) would
+ * only repeat itself, but a server restart or a dropped network passes.
+ */
+export const shouldStopPolling = (state: { status: string; error: unknown }): boolean =>
+    state.status === 'error' && !isTransientFailure(state.error);
+
 /** The plugin waits 1 s, then 2 s. */
 export const QUERY_RETRY = {
     retry: (failures: number, error: unknown): boolean =>

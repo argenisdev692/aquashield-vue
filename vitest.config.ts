@@ -36,8 +36,6 @@ export default defineConfig({
     },
     test: {
         environment: 'node',
-        // Legacy React suites stay included: they fail until their code is ported,
-        // so no coverage disappears silently.
-        include: ['resources/js/**/*.test.{ts,tsx}'],
+        include: ['resources/js/**/*.test.ts'],
     },
 });

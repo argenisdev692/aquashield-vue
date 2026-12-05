@@ -5,7 +5,9 @@
  */
 import { computed, onScopeDispose, shallowRef } from 'vue';
 import { useMutation, useQuery } from '@pinia/colada';
+import { useDocumentVisibility } from '@vueuse/core';
 import { requestJson } from '@/lib/http';
+import { shouldStopPolling } from '@/lib/query-retry';
 import { POLL_INTERVAL_MS, SLOW_REQUEST_TIMEOUT_MS } from './constants';
 import { isRecord, unwrapData } from './payload';
 import { readSession, writeSession } from './session';
@@ -63,6 +65,7 @@ const readContent = (payload: unknown): SocialMediaContent => {
 
 export function useSocialMediaStudio() {
     const uuid = shallowRef(readSession(STORAGE_KEY));
+    const visibility = useDocumentVisibility();
 
     const commit = (next: string | null): void => {
         uuid.value = next;
@@ -111,11 +114,12 @@ export function useSocialMediaStudio() {
             key: ['social-media', 'generation', id],
             query: async ({ signal }): Promise<SocialMediaContent> =>
                 readContent(await requestJson(`/social-media/ai/${id}/status`, { signal })),
-            enabled: id !== null,
+            // A hidden tab does not poll.
+            enabled: id !== null && visibility.value === 'visible',
             staleTime: 0,
             gcTime: 300_000,
             autoRefetch: (state) =>
-                state.status !== 'error' && state.data?.status === 'generating'
+                !shouldStopPolling(state) && state.data?.status === 'generating'
                     ? POLL_INTERVAL_MS
                     : false,
         };

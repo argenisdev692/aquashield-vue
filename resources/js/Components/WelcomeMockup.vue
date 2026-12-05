@@ -1,17 +1,8 @@
 <script setup lang="ts">
 /** Product band: the app shown, not described, with a one-shot specular pass. */
-import { useTemplateRef } from 'vue';
-import { motion, useInView } from 'motion-v';
-import { useEntrance, useRise, useSettle } from '@/lib/motion';
+import { vReveal } from '@/lib/reveal';
 
 const mockup = '/img/mockup.webp';
-
-const entrance = useEntrance();
-const rise = useRise();
-const settle = useSettle();
-
-const plate = useTemplateRef<HTMLDivElement>('plate');
-const inView = useInView(plate, { once: true, margin: '-80px' });
 </script>
 
 <template>
@@ -20,24 +11,17 @@ const inView = useInView(plate, { once: true, margin: '-80px' });
             <div class="aq-grid-overlay absolute inset-0" />
         </div>
 
-        <motion.div
-            initial="hidden"
-            while-in-view="show"
-            :in-view-options="{ once: true, margin: '-80px' }"
-            :variants="entrance"
-            class="relative mx-auto w-full max-w-5xl px-6 pt-10 pb-4 sm:px-8"
-        >
-            <motion.h2
+        <div class="relative mx-auto w-full max-w-5xl px-6 pt-10 pb-4 sm:px-8">
+            <h2
                 id="mockup-heading"
-                :variants="rise"
+                v-reveal
                 class="text-aq-ink-muted text-center text-xs font-semibold tracking-[0.18em] uppercase"
             >
                 The workspace
-            </motion.h2>
+            </h2>
 
-            <div ref="plate">
-                <motion.div
-                    :variants="settle"
+            <div v-reveal="1" class="aq-settle">
+                <div
                     class="border-aq-line bg-aq-base shadow-aq-void/60 ring-aq-accent/10 relative mt-8 overflow-hidden rounded-2xl border shadow-2xl ring-1"
                 >
                     <div
@@ -75,15 +59,10 @@ const inView = useInView(plate, { once: true, margin: '-80px' });
 
                     <span
                         aria-hidden="true"
-                        :class="[
-                            'bg-aq-sheen/25 pointer-events-none absolute inset-y-0 -left-1/3 w-1/3 blur-md',
-                            inView
-                                ? 'animate-[aq-shine_1.4s_ease-out_1_forwards] opacity-100 motion-reduce:hidden'
-                                : 'opacity-0',
-                        ]"
+                        class="aq-shine-pass bg-aq-sheen/25 pointer-events-none absolute inset-y-0 -left-1/3 w-1/3 opacity-0 blur-md"
                     />
-                </motion.div>
+                </div>
             </div>
-        </motion.div>
+        </div>
     </section>
 </template>

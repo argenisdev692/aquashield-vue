@@ -341,9 +341,11 @@ describe('useBulkActions', () => {
         table.restoreRows([{ uuid: 'a' }]);
 
         await flushPromises();
-        expect(table.error.value).toBe('Network is down');
+        expect(table.error.value).toBe(
+            'The bulk action could not be confirmed. Check the list before trying again.',
+        );
+        expect(reloadCurrentPage).toHaveBeenCalled();
         expect(table.processing.value).toBe(false);
-        expect(reloadCurrentPage).not.toHaveBeenCalled();
     });
 
     it('ignores a second write while the first is in flight', async () => {

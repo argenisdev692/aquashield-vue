@@ -20,6 +20,7 @@ const {
     guardDirty = true,
     submitDisabled = false,
     destructive = false,
+    failure = null,
 } = defineProps<{
     title: string;
     description?: string;
@@ -32,6 +33,7 @@ const {
     guardDirty?: boolean;
     submitDisabled?: boolean;
     destructive?: boolean;
+    failure?: string | null;
 }>();
 
 const open = defineModel<boolean>('open', { required: true });
@@ -65,6 +67,7 @@ const { confirmOpen, requestClose, discard } = useDirtyClose({
                 :cancel-label="cancelLabel"
                 :submit-disabled="submitDisabled"
                 :destructive="destructive"
+                :failure="failure"
                 @submit="emit('submit')"
                 @cancel="requestClose"
             >
