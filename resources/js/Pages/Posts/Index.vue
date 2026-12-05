@@ -13,6 +13,7 @@ import DataTableRowActions, {
 import PageHeader from '@/Components/PageHeader.vue';
 import { Button } from '@/Components/ui/button';
 import { Tag } from '@/Components/ui/tag';
+import { useStableRowActions } from '@/lib/row-actions';
 import type { CrudFilterDef } from '@/lib/crud-filters';
 import { useCrudTable } from '@/lib/crud-table';
 import type { SimpleColumn } from '@/lib/data-table';
@@ -245,6 +246,7 @@ const emptyDescription = computed(() => {
         ? 'Create the first post to start building the public blog.'
         : 'No posts have been created yet.';
 });
+const actionsOf = useStableRowActions(() => posts.data, actionsFor);
 </script>
 
 <template>
@@ -360,7 +362,7 @@ const emptyDescription = computed(() => {
             </span>
         </template>
         <template v-if="hasRowActions" #rowActions="{ row }">
-            <DataTableRowActions :label="`Actions for ${row.title}`" :actions="actionsFor(row)" />
+            <DataTableRowActions :label="`Actions for ${row.title}`" :actions="actionsOf(row)" />
         </template>
         <template v-if="hasActiveFilters" #emptyAction>
             <Button variant="outline" size="lg" @click="reset">Clear all filters</Button>

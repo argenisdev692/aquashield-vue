@@ -5,16 +5,20 @@
  */
 import type { Page } from '@inertiajs/core';
 import { router } from '@inertiajs/vue3';
-import type { useQueryCache } from '@pinia/colada';
 
-type QueryCache = ReturnType<typeof useQueryCache>;
+/** Only what teardown calls, so `lib/` does not depend on the query library. */
+interface QueryCache<Entry> {
+    cancelQueries(): unknown;
+    getEntries(): Entry[];
+    remove(entry: Entry): void;
+}
 
 /**
  * Drops everything this tab holds about the signed-in actor: the query cache
  * and the SocialMedia wizard state, which names a staff member's content and
  * would otherwise survive in `sessionStorage` on a shared browser.
  */
-export function clearClientState(queryCache: QueryCache): void {
+export function clearClientState<Entry>(queryCache: QueryCache<Entry>): void {
     queryCache.cancelQueries();
 
     for (const entry of queryCache.getEntries()) {
@@ -34,7 +38,10 @@ export function clearClientState(queryCache: QueryCache): void {
  * The server can end a session without `useLogout` running (idle expiry,
  * suspension, password change). A guest page therefore tears down too.
  */
-export function installSignedOutCleanup(queryCache: QueryCache, initialPage: Page): void {
+export function installSignedOutCleanup<Entry>(
+    queryCache: QueryCache<Entry>,
+    initialPage: Page,
+): void {
     const clearForGuest = (page: Page): void => {
         if (page.props.user === null) {
             clearClientState(queryCache);

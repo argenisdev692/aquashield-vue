@@ -11,23 +11,34 @@
  */
 import type { LucideIcon } from '@lucide/vue';
 import {
+    AtSign,
+    Banknote,
+    Boxes,
     Building2,
     CalendarClock,
     CalendarDays,
     ChartColumn,
+    CloudLightning,
     Database,
+    Droplets,
     FileText,
     Film,
+    Flag,
+    Handshake,
     History,
     Inbox,
     KanbanSquare,
+    Landmark,
     LayoutDashboard,
     LockKeyhole,
+    MapPin,
+    Package,
     Settings,
     ShieldCheck,
     Sparkles,
     Tags,
     Users,
+    Wrench,
 } from '@lucide/vue';
 
 export const DASHBOARD_PATH = '/dashboard';
@@ -39,7 +50,15 @@ export const CONTACT_INBOX_PATH = '/contact-supports';
  * the palette keeps the same mental model as the rail.
  */
 export type NavSection =
-    'primary' | 'workspace' | 'content' | 'organization' | 'system' | 'account';
+    | 'primary'
+    | 'workspace'
+    | 'content'
+    | 'companies'
+    | 'claims'
+    | 'pricing'
+    | 'organization'
+    | 'system'
+    | 'account';
 
 export interface NavItem {
     readonly label: string;
@@ -152,6 +171,14 @@ export const PRIMARY_NAV: readonly NavItem[] = [
         permission: 'VIEW_COMPANY_DATA',
     },
     {
+        label: 'Email data',
+        href: '/email-data',
+        icon: AtSign,
+        keywords: 'email data addresses mailboxes company contact',
+        section: 'organization',
+        permission: 'VIEW_ANY_EMAIL_DATA',
+    },
+    {
         label: 'Users',
         href: '/users',
         icon: Users,
@@ -193,6 +220,94 @@ export const PRIMARY_NAV: readonly NavItem[] = [
         section: 'system',
         permission: 'VIEW_ANY_ACTIVITY_LOGS',
     },
+    {
+        label: 'Insurance companies',
+        href: '/insurance-companies',
+        icon: Building2,
+        keywords: 'carrier insurer insurance companies claim',
+        section: 'companies',
+        permission: 'VIEW_ANY_INSURANCE_COMPANY',
+    },
+    {
+        label: 'Public companies',
+        href: '/public-companies',
+        icon: Landmark,
+        keywords: 'public adjuster company companies',
+        section: 'companies',
+        permission: 'VIEW_ANY_PUBLIC_COMPANY',
+    },
+    {
+        label: 'Alliance companies',
+        href: '/alliance-companies',
+        icon: Handshake,
+        keywords: 'alliance partner companies',
+        section: 'companies',
+        permission: 'VIEW_ANY_ALLIANCE_COMPANY',
+    },
+    {
+        label: 'Mortgage companies',
+        href: '/mortgage-companies',
+        icon: Banknote,
+        keywords: 'mortgage lender bank servicer',
+        section: 'companies',
+        permission: 'VIEW_ANY_MORTGAGE_COMPANY',
+    },
+    {
+        label: 'Claim statuses',
+        href: '/claim-statuses',
+        icon: Flag,
+        keywords: 'claim statuses status stages workflow colors',
+        section: 'claims',
+        permission: 'VIEW_ANY_CLAIM_STATU',
+    },
+    {
+        label: 'Damage types',
+        href: '/type-damages',
+        icon: Droplets,
+        keywords: 'damage types severity water roof',
+        section: 'claims',
+        permission: 'VIEW_ANY_TYPE_DAMAGE',
+    },
+    {
+        label: 'Causes of loss',
+        href: '/cause-of-losses',
+        icon: CloudLightning,
+        keywords: 'cause of loss peril storm severity',
+        section: 'claims',
+        permission: 'VIEW_ANY_CAUSE_OF_LOSS',
+    },
+    {
+        label: 'Zones',
+        href: '/zones',
+        icon: MapPin,
+        keywords: 'zones areas rooms interior exterior roof property',
+        section: 'claims',
+        permission: 'VIEW_ANY_ZONE',
+    },
+    {
+        label: 'Products',
+        href: '/products',
+        icon: Package,
+        keywords: 'products price list items units estimate materials equipment services',
+        section: 'pricing',
+        permission: 'VIEW_ANY_PRODUCT',
+    },
+    {
+        label: 'Product categories',
+        href: '/category-products',
+        icon: Boxes,
+        keywords: 'product categories groups price list classification',
+        section: 'pricing',
+        permission: 'VIEW_ANY_CATEGORY_PRODUCT',
+    },
+    {
+        label: 'Service categories',
+        href: '/service-categories',
+        icon: Wrench,
+        keywords: 'service categories type',
+        section: 'pricing',
+        permission: 'VIEW_ANY_SERVICE_CATEGORY',
+    },
 ];
 
 /**
@@ -221,6 +336,9 @@ const NAV_SECTIONS: readonly { key: Exclude<NavSection, 'account'>; label?: stri
     { key: 'primary' },
     { key: 'workspace', label: 'Workspace' },
     { key: 'content', label: 'Content' },
+    { key: 'companies', label: 'Companies' },
+    { key: 'claims', label: 'Claim setup' },
+    { key: 'pricing', label: 'Products & services' },
     { key: 'organization', label: 'Organization' },
     { key: 'system', label: 'System' },
 ];

@@ -13,6 +13,7 @@ import DataTableRowActions, {
 import PageHeader from '@/Components/PageHeader.vue';
 import { Button } from '@/Components/ui/button';
 import { Tag } from '@/Components/ui/tag';
+import { useStableRowActions } from '@/lib/row-actions';
 import type { CrudFilterDef } from '@/lib/crud-filters';
 import { useCrudTable } from '@/lib/crud-table';
 import type { SimpleColumn } from '@/lib/data-table';
@@ -141,6 +142,7 @@ const actionsFor = (row: ContactMessage): DataTableRowAction[] => {
 const rowState = (row: ContactMessage): 'default' | 'deleted' =>
     row.deleted_at !== null ? 'deleted' : 'default';
 const selectionLabel = (row: ContactMessage): string => `${row.full_name}: ${row.subject}`;
+const actionsOf = useStableRowActions(() => messages.data, actionsFor);
 </script>
 
 <template>
@@ -220,7 +222,7 @@ const selectionLabel = (row: ContactMessage): string => `${row.full_name}: ${row
         <template #rowActions="{ row }">
             <DataTableRowActions
                 :label="`Actions for the message from ${row.full_name}`"
-                :actions="actionsFor(row)"
+                :actions="actionsOf(row)"
             />
         </template>
         <template v-if="hasActiveFilters" #emptyAction>

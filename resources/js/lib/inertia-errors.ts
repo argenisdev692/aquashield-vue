@@ -49,6 +49,22 @@ export function writeFailureHandlers(
     };
 }
 
+export const INTERRUPTED_COPY =
+    'The action was interrupted before the server confirmed it. Check the record before trying again.';
+
+/**
+ * `writeFailureHandlers` plus the race it does not cover. Inertia cancels an
+ * in-flight write when another visit starts (a sidebar link, browser Back, a
+ * table search). The server may or may not have applied it, so silence would be
+ * a lie.
+ */
+export function interruptibleWriteHandlers(report: (message: string) => void, fallback?: string) {
+    return {
+        ...writeFailureHandlers(report, fallback),
+        onCancel: (): void => report(INTERRUPTED_COPY),
+    };
+}
+
 /**
  * The same, for a form: field errors stay with their fields, so only the
  * failures that carry no field are reported.

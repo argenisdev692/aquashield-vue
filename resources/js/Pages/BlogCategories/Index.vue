@@ -13,6 +13,7 @@ import DataTableRowActions, {
 import PageHeader from '@/Components/PageHeader.vue';
 import { Button } from '@/Components/ui/button';
 import { Tag } from '@/Components/ui/tag';
+import { useStableRowActions } from '@/lib/row-actions';
 import type { CrudFilterDef } from '@/lib/crud-filters';
 import { useCrudTable } from '@/lib/crud-table';
 import type { SimpleColumn } from '@/lib/data-table';
@@ -222,6 +223,7 @@ const actionsFor = (row: BlogCategory): DataTableRowAction[] => {
 const rowState = (row: BlogCategory): 'default' | 'deleted' =>
     row.deleted_at !== null ? 'deleted' : 'default';
 const selectionLabel = (row: BlogCategory): string => row.blog_category_name;
+const actionsOf = useStableRowActions(() => categories.data, actionsFor);
 </script>
 
 <template>
@@ -315,7 +317,7 @@ const selectionLabel = (row: BlogCategory): string => row.blog_category_name;
         <template #rowActions="{ row }">
             <DataTableRowActions
                 :label="`Actions for ${row.blog_category_name}`"
-                :actions="actionsFor(row)"
+                :actions="actionsOf(row)"
             />
         </template>
         <template v-if="hasActiveFilters" #emptyAction>

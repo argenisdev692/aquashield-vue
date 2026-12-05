@@ -2,7 +2,8 @@
 /**
  * Decorative flowing wave behind the top right of the dashboard. Dark mode and
  * tablet up only: on a light surface or a narrow screen it competes with text.
- * Static and without filters, so it is painted once.
+ * It drifts in once (`aq-wave-drift`), then stays still. The whole SVG moves and
+ * there are no filters, so the strands are not recalculated per frame.
  */
 import { useId } from 'vue';
 
@@ -37,7 +38,7 @@ const ribbon = `${curve(CREST)} L${t12} ${t13} C${t10} ${t11} ${t8} ${t9} ${t6} 
         focusable="false"
         viewBox="320 0 880 240"
         preserveAspectRatio="none"
-        class="pointer-events-none absolute -top-8 -right-4 -z-10 hidden h-72 w-2/3 opacity-70 sm:-right-6 lg:-right-8 dark:md:block"
+        class="aq-wave-drift pointer-events-none absolute -top-8 -right-4 -z-10 hidden h-72 w-3/5 opacity-55 sm:-right-6 lg:-right-8 dark:md:block"
     >
         <defs>
             <!-- Transparent at the left edge, so the strands never reach the page title. -->

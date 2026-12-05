@@ -9,20 +9,12 @@
 import { computed, onWatcherCleanup, shallowRef, toValue, watch, type MaybeRefOrGetter } from 'vue';
 import { defineQueryOptions, useQuery } from '@pinia/colada';
 import { requestJson } from '@/lib/http';
+import type { CatalogResource } from '../definitions';
 
 const DEBOUNCE_MS = 375;
 const MIN_PHONE_DIGITS = 10;
 
-export type CatalogResource =
-    | 'alliance-companies'
-    | 'cause-of-losses'
-    | 'insurance-companies'
-    | 'mortgage-companies'
-    | 'public-companies'
-    | 'service-categories'
-    | 'type-damages';
-
-export type CatalogField = 'name' | 'phone';
+export type CatalogAvailabilityField = 'name' | 'phone';
 
 export type CatalogAvailabilityState =
     'idle' | 'checking' | 'available' | 'taken' | 'warning' | 'error';
@@ -59,7 +51,7 @@ export const catalogAvailabilityQuery = defineQueryOptions(
         ignoreUuid,
     }: {
         resource: CatalogResource;
-        field: CatalogField;
+        field: CatalogAvailabilityField;
         value: string;
         ignoreUuid: string | null;
     }) => ({
@@ -90,7 +82,7 @@ export const catalogAvailabilityQuery = defineQueryOptions(
 
 export function useCatalogAvailability(
     resource: CatalogResource,
-    field: CatalogField,
+    field: CatalogAvailabilityField,
     value: MaybeRefOrGetter<string>,
     ignoreUuid: string | null = null,
     enabled: MaybeRefOrGetter<boolean> = true,

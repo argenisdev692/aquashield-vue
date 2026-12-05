@@ -4,6 +4,7 @@
  * page visit with the URL as its state; the month grid is a client-owned panel
  * because it outlives a table visit and refreshes when a rule changes.
  */
+import { useStableRowActions } from '@/lib/row-actions';
 import { userMessage } from '@/lib/http';
 import { computed, shallowRef } from 'vue';
 import { Head, Link, router } from '@inertiajs/vue3';
@@ -322,6 +323,7 @@ const rowState = (row: ExceptionRow): 'default' | 'deleted' =>
     row.deleted_at !== null ? 'deleted' : 'default';
 const selectionLabel = (row: ExceptionRow): string =>
     `${dayLabel(row.date)} (${row.reason ?? 'no reason'})`;
+const actionsOf = useStableRowActions(() => rows, actionsFor);
 </script>
 
 <template>
@@ -525,7 +527,7 @@ const selectionLabel = (row: ExceptionRow): string =>
             <template #rowActions="{ row }">
                 <DataTableRowActions
                     :label="`Actions for ${dayLabel(row.date)}`"
-                    :actions="actionsFor(row)"
+                    :actions="actionsOf(row)"
                 />
             </template>
             <template v-if="hasActiveFilters" #emptyAction>

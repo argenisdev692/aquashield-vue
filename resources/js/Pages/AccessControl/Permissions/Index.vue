@@ -16,6 +16,7 @@ import DataTableRowActions, {
 import PageHeader from '@/Components/PageHeader.vue';
 import { Button } from '@/Components/ui/button';
 import { Tag } from '@/Components/ui/tag';
+import { useStableRowActions } from '@/lib/row-actions';
 import type { CrudFilterDef } from '@/lib/crud-filters';
 import { useCrudTable } from '@/lib/crud-table';
 import type { SimpleColumn } from '@/lib/data-table';
@@ -187,6 +188,7 @@ const actionsFor = (row: Permission): DataTableRowAction[] =>
                     ]
                   : []),
           ];
+const actionsOf = useStableRowActions(() => rows, actionsFor);
 </script>
 
 <template>
@@ -238,7 +240,7 @@ const actionsFor = (row: Permission): DataTableRowAction[] =>
         <template #cell-users_count="{ row }">{{ row.users_count }}</template>
         <template #cell-created_at="{ row }">{{ formatDateTime(row.created_at) || '—' }}</template>
         <template #rowActions="{ row }">
-            <DataTableRowActions :label="`Actions for ${row.name}`" :actions="actionsFor(row)" />
+            <DataTableRowActions :label="`Actions for ${row.name}`" :actions="actionsOf(row)" />
         </template>
     </DataTableKit>
 

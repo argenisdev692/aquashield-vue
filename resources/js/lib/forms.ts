@@ -336,6 +336,28 @@ export function useFocusFirstInvalid(
 }
 
 /**
+ * For a form that is `inert` while saving, which drops focus to `<body>`. When
+ * the save comes back without leaving the page, focus the message that explains
+ * why: the first `role="alert"` inside `alerts`. A successful save redirects, so
+ * the form unmounts and there is nothing to find.
+ */
+export function useFocusOnRejection(
+    processing: MaybeRefOrGetter<boolean>,
+    alerts: () => HTMLElement | null,
+): void {
+    watch(
+        () => toValue(processing),
+        (busy, wasBusy) => {
+            if (!busy && wasBusy) {
+                void nextTick(() =>
+                    alerts()?.querySelector<HTMLElement>('[role="alert"]')?.focus(),
+                );
+            }
+        },
+    );
+}
+
+/**
  * Warn before a full page unload while a form has unsaved changes.
  *
  * Inertia's SPA navigation does not fire `beforeunload`; this covers tab close,

@@ -9,7 +9,6 @@ use App\Support\AccountAccess;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Inertia\Inertia;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -52,7 +51,6 @@ final class EnsureAccountIsActive
                 Auth::guard('web')->logout();
                 $request->session()->invalidate();
                 $request->session()->regenerateToken();
-                Inertia::clearHistory();
             }
 
             $message = AccountAccess::messageFor($user)

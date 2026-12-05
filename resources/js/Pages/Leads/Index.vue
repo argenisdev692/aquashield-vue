@@ -14,6 +14,7 @@ import DataTableRowActions, {
 } from '@/Components/DataTable/DataTableRowActions.vue';
 import PageHeader from '@/Components/PageHeader.vue';
 import { Button } from '@/Components/ui/button';
+import { useStableRowActions } from '@/lib/row-actions';
 import type { CrudFilterDef } from '@/lib/crud-filters';
 import { useBulkActions, useCrudTable } from '@/lib/crud-table';
 import { tableErrorFrom } from '@/lib/table';
@@ -144,6 +145,7 @@ const actionsFor = (row: LeadRow): DataTableRowAction[] => [
 const rowState = (row: LeadRow): 'default' | 'deleted' =>
     row.deleted_at !== null ? 'deleted' : 'default';
 const selectionLabel = (row: LeadRow): string => `${row.full_name} (${row.phone ?? 'no phone'})`;
+const actionsOf = useStableRowActions(() => rows, actionsFor);
 </script>
 
 <template>
@@ -206,7 +208,7 @@ const selectionLabel = (row: LeadRow): string => `${row.full_name} (${row.phone 
         <template #rowActions="{ row }">
             <DataTableRowActions
                 :label="`Actions for ${row.full_name}`"
-                :actions="actionsFor(row)"
+                :actions="actionsOf(row)"
             />
         </template>
         <template v-if="hasActiveFilters" #emptyAction>

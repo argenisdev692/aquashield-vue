@@ -32,6 +32,7 @@ const {
     placeholder = undefined,
     disabled = false,
     country: initialCountry = DEFAULT_PHONE_COUNTRY,
+    describedBy: extraDescribedBy = undefined,
 } = defineProps<{
     label: string;
     name: string;
@@ -43,6 +44,8 @@ const {
     disabled?: boolean;
     /** Initial country when the value is empty; `US` is the product default. */
     country?: CountryCode;
+    /** Extra id for `aria-describedby`: a second live message beside the field. */
+    describedBy?: string;
 }>();
 
 const model = defineModel<string>({ required: true });
@@ -128,7 +131,9 @@ const pickCountry = (next: CountryCode): void => {
                 maxlength="24"
                 :aria-invalid="invalid || undefined"
                 :aria-required="required || undefined"
-                :aria-describedby="describedBy"
+                :aria-describedby="
+                    [describedBy, extraDescribedBy].filter(Boolean).join(' ') || undefined
+                "
                 @input="onInput"
                 @blur="emit('blur')"
             />

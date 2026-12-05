@@ -13,6 +13,35 @@ const MODALS = '[data-slot="dialog-content"], [data-slot="sheet-content"], [data
 
 const pathOf = (url: string): string => url.split(/[?#]/)[0] ?? '/';
 
+const headingOf = (main: HTMLElement): void => {
+    const target = main.querySelector<HTMLElement>('h1') ?? main;
+    target.setAttribute('tabindex', '-1');
+    // Inertia owns the scroll position.
+    target.focus({ preventScroll: true });
+};
+
+/**
+ * A delete or restore removes the control that started it, which leaves focus on
+ * `<body>` and a keyboard or screen-reader user at the top of the document
+ * (WCAG 2.4.3). Focus the page heading then, and only then: it waits its turn so
+ * a dialog or a form that places focus itself always wins.
+ */
+export function focusPageIfLost(): void {
+    // Two turns: Reka restores a closing dialog's focus in the first.
+    window.setTimeout(() => {
+        window.setTimeout(() => {
+            const active = document.activeElement;
+            const main = document.getElementById('main');
+
+            if (main === null || (active !== null && active !== document.body)) {
+                return;
+            }
+
+            headingOf(main);
+        });
+    });
+}
+
 export function useRouteFocus(region: () => HTMLElement | null, url: () => string): void {
     let path = pathOf(url());
 
@@ -28,11 +57,17 @@ export function useRouteFocus(region: () => HTMLElement | null, url: () => strin
             return;
         }
 
-        const target = main.querySelector<HTMLElement>('h1') ?? main;
-        target.setAttribute('tabindex', '-1');
-        // Inertia owns the scroll position.
-        target.focus({ preventScroll: true });
+        headingOf(main);
     };
+
+    // A write that stays on the page can take the focused row with it.
+    onScopeDispose(
+        router.on('finish', (event) => {
+            if (event.detail.visit.method !== 'get') {
+                focusPageIfLost();
+            }
+        }),
+    );
 
     onScopeDispose(
         router.on('navigate', (event) => {

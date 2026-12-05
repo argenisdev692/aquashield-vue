@@ -8,6 +8,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/Components/ui/dialog';
+import { focusPageIfLost } from '@/lib/route-focus';
 
 const {
     title,
@@ -51,6 +52,7 @@ const onOpenChange = (next: boolean): void => {
     <Dialog :open="open" @update:open="onOpenChange">
         <DialogContent
             class="sm:max-w-md"
+            @close-auto-focus="focusPageIfLost"
             v-bind="description ? {} : { 'aria-describedby': undefined }"
         >
             <DialogHeader>

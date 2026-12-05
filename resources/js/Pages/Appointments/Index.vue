@@ -16,6 +16,7 @@ import DataTableRowActions, {
 import PageHeader from '@/Components/PageHeader.vue';
 import { Button } from '@/Components/ui/button';
 import { Tag } from '@/Components/ui/tag';
+import { useStableRowActions } from '@/lib/row-actions';
 import type { CrudFilterDef } from '@/lib/crud-filters';
 import { useBulkActions, useCrudTable } from '@/lib/crud-table';
 import type { SimpleColumn } from '@/lib/data-table';
@@ -256,6 +257,7 @@ const when = (row: AppointmentRow): string =>
 const rowState = (row: AppointmentRow): 'default' | 'deleted' =>
     row.deleted_at !== null ? 'deleted' : 'default';
 const selectionLabel = (row: AppointmentRow): string => `${row.customer_name} (${row.kind})`;
+const actionsOf = useStableRowActions(() => rows, actionsFor);
 </script>
 
 <template>
@@ -337,7 +339,7 @@ const selectionLabel = (row: AppointmentRow): string => `${row.customer_name} ($
         <template #rowActions="{ row }">
             <DataTableRowActions
                 :label="`Actions for ${row.customer_name}`"
-                :actions="actionsFor(row)"
+                :actions="actionsOf(row)"
             />
         </template>
         <template v-if="hasActiveFilters" #emptyAction>

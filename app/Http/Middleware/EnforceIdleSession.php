@@ -7,7 +7,6 @@ namespace App\Http\Middleware;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Inertia\Inertia;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -23,17 +22,6 @@ use Symfony\Component\HttpFoundation\Response;
  */
 final class EnforceIdleSession
 {
-    /** @var list<string> */
-    private const array UNATTENDED_ROUTES = [
-        'client-errors.store',
-        'contact-supports.unread',
-        'leads.new-summary',
-        'backups.run-status',
-        'campaigns.ai.status',
-        'posts.ai.generation-status',
-        'social-media.ai.status',
-    ];
-
     public function handle(Request $request, Closure $next): Response
     {
         if ($request->user() === null) {
@@ -54,9 +42,6 @@ final class EnforceIdleSession
 
             $session->invalidate();
             $session->regenerateToken();
-            // After `invalidate`, which would drop the flag: the next page rotates
-            // the history key so Back cannot decrypt the previous actor's pages.
-            Inertia::clearHistory();
 
             if ($request->header('X-Inertia') !== null) {
                 return response()->noContent(409)->header('X-Inertia-Location', route('login'));
@@ -76,8 +61,8 @@ final class EnforceIdleSession
         // Any authenticated request is activity: an Inertia visit, a form
         // submit, or the explicit keep-alive ping the dialog sends. The
         // exceptions are requests a tab nobody is using sends by itself: an
-        // error report, the polled header feeds and the background job polls.
-        if (! $request->routeIs(...self::UNATTENDED_ROUTES)) {
+        // error report and the polled header feeds (messages and new leads).
+        if (! $request->routeIs('client-errors.store', 'contact-supports.unread', 'leads.new-summary')) {
             $session->put('auth.last_activity_at', $now);
         }
 

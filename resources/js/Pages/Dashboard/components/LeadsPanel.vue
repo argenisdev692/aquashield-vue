@@ -11,6 +11,7 @@ import DataTableKit from '@/Components/DataTable/DataTableKit.vue';
 import DataTableRowActions, {
     type DataTableRowAction,
 } from '@/Components/DataTable/DataTableRowActions.vue';
+import { useStableRowActions } from '@/lib/row-actions';
 import type { CrudFilterDef } from '@/lib/crud-filters';
 import type { ServerTableSort } from '@/lib/data-table';
 import {
@@ -119,6 +120,7 @@ const actionsFor = (row: LeadRow): DataTableRowAction[] => [
         ? [{ label: 'Edit', icon: Pencil, href: `/leads/${row.uuid}/edit` }]
         : []),
 ];
+const actionsOf = useStableRowActions(() => rows, actionsFor);
 </script>
 
 <template>
@@ -171,7 +173,7 @@ const actionsFor = (row: LeadRow): DataTableRowAction[] => [
             <template #rowActions="{ row }">
                 <DataTableRowActions
                     :label="`Actions for ${row.full_name}`"
-                    :actions="actionsFor(row)"
+                    :actions="actionsOf(row)"
                 />
             </template>
         </DataTableKit>
