@@ -90,6 +90,33 @@ describe('DatePickerField', () => {
 
         expect(wrapper.emitted('update:modelValue')?.[0]).toEqual(['2026-03-15']);
     });
+
+    it('does not let a day before min be picked', async () => {
+        const wrapper = mount(DatePickerField, {
+            attachTo: document.body,
+            props: {
+                label: 'Visit date',
+                name: 'visit_date',
+                modelValue: '2026-12-12',
+                min: '2026-12-10',
+            },
+        });
+
+        await wrapper.get('button[name="visit_date"]').trigger('click');
+        await flushPromises();
+        const day = (iso: string): HTMLElement | undefined =>
+            [...document.body.querySelectorAll<HTMLElement>('[role="button"]')].find(
+                (element) => element.getAttribute('data-value') === iso,
+            );
+
+        expect(day('2026-12-09')?.getAttribute('aria-disabled')).toBe('true');
+        expect(day('2026-12-10')?.getAttribute('aria-disabled')).not.toBe('true');
+
+        day('2026-12-09')?.click();
+        await flushPromises();
+
+        expect(wrapper.emitted('update:modelValue')).toBeUndefined();
+    });
 });
 
 describe('DropzoneField', () => {

@@ -3,14 +3,18 @@
 import { shallowRef, useTemplateRef } from 'vue';
 import { router } from '@inertiajs/vue3';
 import FormAlert from '@/Components/Forms/FormAlert.vue';
-import FormErrorSummary from '@/Components/Forms/FormErrorSummary.vue';
 import SelectField from '@/Components/Forms/SelectField.vue';
 import StickyFormBar from '@/Components/Forms/StickyFormBar.vue';
 import TextField from '@/Components/Forms/TextField.vue';
 import TextareaField from '@/Components/Forms/TextareaField.vue';
 import UnsavedChangesDialog from '@/Components/Forms/UnsavedChangesDialog.vue';
 import { Card, CardContent, CardHeader, CardTitle } from '@/Components/ui/card';
-import { useFocusOnRejection, useUnsavedChangesWarning, useZodForm } from '@/lib/forms';
+import {
+    useFocusFirstInvalid,
+    useFocusOnRejection,
+    useUnsavedChangesWarning,
+    useZodForm,
+} from '@/lib/forms';
 import { formFailureHandlers } from '@/lib/inertia-errors';
 import { useNavigationGuard } from '@/lib/leave-guard';
 import { productForm, productSchema, type ProductForm } from '../schemas/product';
@@ -41,6 +45,8 @@ useFocusOnRejection(
     () => form.processing,
     () => alerts.value,
 );
+// Each message prints once, under its field; focus lands on the first invalid one.
+useFocusFirstInvalid(submitAttempts, errors);
 
 const labels = {
     category_uuid: 'Category',
@@ -88,7 +94,6 @@ const onSubmit = (): void => {
     >
         <div ref="alerts" class="flex flex-col gap-3 empty:hidden">
             <FormAlert :message="submitError" />
-            <FormErrorSummary :errors="errors" :labels="labels" :submit-attempts="submitAttempts" />
         </div>
 
         <Card>

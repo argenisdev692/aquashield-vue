@@ -30,5 +30,5 @@ const { exception, timezone } = defineProps<{
             </Button>
         </template>
     </PageHeader>
-    <ExceptionForm :key="exception.uuid" class="mt-6" :exception="exception" />
+    <ExceptionForm :key="exception.uuid" class="mt-6" :exception="exception" :timezone="timezone" />
 </template>

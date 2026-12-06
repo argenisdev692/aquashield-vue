@@ -276,8 +276,12 @@ export matches the screen. Validate `date_from <= date_to` before sending.
 
 Flashed `status` and `error` messages are Sonner toasts: `Components/FlashToaster.vue`, mounted once
 in `AppLayout`, top right: confirmations for five seconds, errors until closed. Never mount a second
-`Toaster`. Form failures are field errors, never toasts: long forms add `FormErrorSummary`; short
-access forms use `useFocusFirstInvalid` and `FormAlert` for what no field owns. Use a `Dialog` for
+`Toaster`. Form failures are field errors, never toasts. **Each message prints once.** CRUD forms,
+access forms and dialogs show it under its field only, call `useFocusFirstInvalid` for focus, and use
+`FormAlert` for what no field owns (`FormBody` does both for every dialog). `FormErrorSummary` repeats
+what the fields show, so it is reserved for multi-section screens (Settings, Post, Campaign, Social
+Media) where the invalid field can be off screen. A server key that spans two fields (an appointment's
+`starts_at`) is shown under one of them. Use a `Dialog` for
 destructive confirmation. Never `window.confirm()` or `window.alert()`.
 
 ## 11. Forms

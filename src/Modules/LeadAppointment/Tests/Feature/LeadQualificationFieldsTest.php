@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\LeadAppointment\Domain\Enums\AppointmentStatus;
 use Modules\LeadAppointment\Infrastructure\Persistence\Eloquent\Models\Appointment;
@@ -16,6 +17,9 @@ beforeEach(function (): void {
 });
 
 it('accepts the legacy column aliases and stores the qualification fields', function (): void {
+    // The follow-up date is a plan, so it must not be in the past.
+    $this->travelTo(CarbonImmutable::parse('2026-11-15 10:00:00', 'America/Chicago'));
+
     $response = $this->actingAs($this->admin)->postJson('/leads', [
         'first_name' => 'Ada',
         'last_name' => 'Lovelace',

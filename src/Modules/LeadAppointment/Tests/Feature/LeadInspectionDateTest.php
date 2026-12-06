@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\LeadAppointment\Domain\Enums\AppointmentStatus;
 use Modules\LeadAppointment\Infrastructure\Persistence\Eloquent\Models\Appointment;
@@ -16,6 +17,8 @@ beforeEach(function (): void {
 });
 
 it('records the inspection date when the operator marks the lead as called', function (): void {
+    $this->travelTo(CarbonImmutable::parse('2026-11-15 10:00:00', 'America/Chicago'));
+
     $lead = Lead::factory()->create(['status' => 'new', 'region' => 'houston', 'state' => 'TX']);
 
     $this->actingAs($this->admin)
@@ -40,6 +43,8 @@ it('records the inspection date when the operator marks the lead as called', fun
 });
 
 it('updates the inspection date without requiring a second status transition', function (): void {
+    $this->travelTo(CarbonImmutable::parse('2026-11-15 10:00:00', 'America/Chicago'));
+
     $lead = Lead::factory()->create(['status' => 'contacted', 'region' => 'houston', 'state' => 'TX']);
 
     $this->actingAs($this->admin)

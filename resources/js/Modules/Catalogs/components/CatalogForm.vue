@@ -4,7 +4,6 @@ import { computed, defineAsyncComponent, h, shallowRef, useId, useTemplateRef } 
 import { router } from '@inertiajs/vue3';
 import DateField from '@/Components/Forms/DateField.vue';
 import FormAlert from '@/Components/Forms/FormAlert.vue';
-import FormErrorSummary from '@/Components/Forms/FormErrorSummary.vue';
 import SelectField from '@/Components/Forms/SelectField.vue';
 import StickyFormBar from '@/Components/Forms/StickyFormBar.vue';
 import TextField from '@/Components/Forms/TextField.vue';
@@ -13,7 +12,12 @@ import UnsavedChangesDialog from '@/Components/Forms/UnsavedChangesDialog.vue';
 import { Card, CardContent, CardHeader, CardTitle } from '@/Components/ui/card';
 import { Skeleton } from '@/Components/ui/skeleton';
 import { todayLocalIso } from '@/lib/date';
-import { useFocusOnRejection, useUnsavedChangesWarning, useZodForm } from '@/lib/forms';
+import {
+    useFocusFirstInvalid,
+    useFocusOnRejection,
+    useUnsavedChangesWarning,
+    useZodForm,
+} from '@/lib/forms';
 import { formFailureHandlers } from '@/lib/inertia-errors';
 import { useNavigationGuard } from '@/lib/leave-guard';
 import { useCatalogAvailability } from '../composables/useCatalogAvailability';
@@ -59,6 +63,8 @@ useFocusOnRejection(
     () => form.processing,
     () => alerts.value,
 );
+// Each message prints once, under its field; focus lands on the first invalid one.
+useFocusFirstInvalid(submitAttempts, errors);
 
 const name = computed(() => form[catalog.nameKey] ?? '');
 const phone = computed(() => form.phone ?? '');
@@ -82,13 +88,6 @@ const phoneAvailability = useCatalogAvailability(
     phone,
     initialRecord?.uuid ?? null,
     () => phone.value !== (initialRecord?.phone ?? ''),
-);
-
-const labels = Object.fromEntries(
-    [{ key: catalog.nameKey, label: catalog.nameLabel }, ...catalog.fields].map((field) => [
-        field.key,
-        field.label,
-    ]),
 );
 
 const today = todayLocalIso();
@@ -130,7 +129,6 @@ const onSubmit = (): void => {
     >
         <div ref="alerts" class="flex flex-col gap-3 empty:hidden">
             <FormAlert :message="submitError" />
-            <FormErrorSummary :errors="errors" :labels="labels" :submit-attempts="submitAttempts" />
         </div>
 
         <Card>

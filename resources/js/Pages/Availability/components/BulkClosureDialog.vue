@@ -4,14 +4,19 @@
  * any date already has an active exception. Mount it only while open.
  */
 import { computed, shallowRef } from 'vue';
-import DateField from '@/Components/Forms/DateField.vue';
+import DatePickerField from '@/Components/Forms/DatePickerField.vue';
 import FormDialog from '@/Components/Forms/FormDialog.vue';
 import TextField from '@/Components/Forms/TextField.vue';
+import { todayIso } from '@/lib/date';
 import { NO_SERVER_ERROR, serverErrorFrom, useZodForm } from '@/lib/forms';
 import { useAvailabilityMutations } from '@/Modules/LeadAppointment/composables/useAvailabilityMutations';
-import { bulkClosureSchema } from '@/Modules/LeadAppointment/schemas/availability';
+import { createBulkClosureSchema } from '@/Modules/LeadAppointment/schemas/availability';
 
-const { maxDays } = defineProps<{ maxDays: number }>();
+const { maxDays, timezone = undefined } = defineProps<{
+    maxDays: number;
+    /** The company zone that decides which day is "today". */
+    timezone?: string;
+}>();
 const emit = defineEmits<{ close: []; created: [] }>();
 
 const { closeRange, isClosing } = useAvailabilityMutations();
@@ -19,7 +24,7 @@ const server = shallowRef(NO_SERVER_ERROR);
 
 const { form, errors, submit, submitAttempts, touch, setField } = useZodForm({
     initial: { from: '', to: '', reason: '' },
-    schema: bulkClosureSchema,
+    schema: createBulkClosureSchema(() => timezone),
 });
 
 const mergedErrors = computed(() => ({ ...errors.value, ...server.value.fieldErrors }));
@@ -65,20 +70,24 @@ const onSubmit = (): void => {
         >
             {{ server.serverError }}
         </p>
-        <DateField
+        <DatePickerField
             label="First closed day"
             name="from"
             required
+            :clearable="false"
+            :min="todayIso(timezone)"
             :disabled="isClosing"
             :model-value="form.from || null"
             :error="mergedErrors.from"
             @update:model-value="setField('from', $event ?? '')"
             @blur="touch('from')"
         />
-        <DateField
+        <DatePickerField
             label="Last closed day"
             name="to"
             required
+            :clearable="false"
+            :min="form.from || todayIso(timezone)"
             :disabled="isClosing"
             :model-value="form.to || null"
             :error="mergedErrors.to"

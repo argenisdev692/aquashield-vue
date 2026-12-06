@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { pastSlotField, TODAY_OR_LATER } from '@/lib/date';
+import { regionTimezone } from '@/lib/regions';
 
 /**
  * Client mirror of StoreAppointmentRequest / RescheduleAppointmentRequest /
@@ -20,49 +22,82 @@ export const APPOINTMENT_KINDS = [
     'follow_up',
 ] as const;
 
-export const appointmentFormSchema = z
-    .object({
-        lead_uuid: z.string().trim(),
-        kind: z.enum(APPOINTMENT_KINDS),
-        date: z.string().regex(ISO_DATE, 'Choose a date'),
-        time: z.string().regex(TIME, 'Choose a time'),
-        duration_minutes: z
-            .number()
-            .int('Use whole minutes')
-            .min(15, 'At least 15 minutes')
-            .max(480, 'At most 480 minutes'),
-        region: z.enum(['', 'houston', 'dallas', 'florida']),
-        is_emergency: z.boolean(),
-        notes: z.string().max(5000),
-    })
-    .superRefine((value, ctx) => {
-        if (value.lead_uuid === '') {
-            ctx.addIssue({
-                code: 'custom',
-                path: ['lead_uuid'],
-                message: 'Choose the lead this visit belongs to',
-            });
-        }
-    });
+const PAST_TIME = 'Choose a time that has not passed';
 
-export type AppointmentFormValues = z.infer<typeof appointmentFormSchema>;
+const durationMinutes = z
+    .number()
+    .int('Use whole minutes')
+    .min(15, 'At least 15 minutes')
+    .max(480, 'At most 480 minutes');
 
-export const rescheduleSchema = z.object({
-    date: z.string().regex(ISO_DATE, 'Choose a date'),
-    time: z.string().regex(TIME, 'Choose a time'),
-    duration_minutes: z
-        .number()
-        .int('Use whole minutes')
-        .min(15, 'At least 15 minutes')
-        .max(480, 'At most 480 minutes'),
-    reason: z
-        .string()
-        .trim()
-        .min(3, 'Say why the visit moves')
-        .max(500, 'Keep the reason under 500 characters'),
-});
+/**
+ * Reports a slot that is already over in the zone the server will read it in.
+ * The server stays the authority (`BookingGuard`); this only fails early, before
+ * a round trip.
+ */
+const rejectPastSlot = (
+    value: { date: string; time: string },
+    ctx: z.core.$RefinementCtx,
+    timezone: string | undefined,
+): void => {
+    const field = pastSlotField(value.date, value.time, timezone);
 
-export type RescheduleFormValues = z.infer<typeof rescheduleSchema>;
+    if (field !== null) {
+        ctx.addIssue({
+            code: 'custom',
+            path: [field],
+            message: field === 'date' ? TODAY_OR_LATER : PAST_TIME,
+        });
+    }
+};
+
+/**
+ * The booking schema. The zone is the lead's region zone when a region is set
+ * (the rule the server applies), else `fallbackTimezone()`, else the browser's.
+ * It is a getter so a prop that changes is read at validation time.
+ */
+export const createAppointmentFormSchema = (fallbackTimezone: () => string | undefined) =>
+    z
+        .object({
+            lead_uuid: z.string().trim(),
+            kind: z.enum(APPOINTMENT_KINDS),
+            date: z.string().regex(ISO_DATE, 'Choose a date'),
+            time: z.string().regex(TIME, 'Choose a time'),
+            duration_minutes: durationMinutes,
+            region: z.enum(['', 'houston', 'dallas', 'florida']),
+            is_emergency: z.boolean(),
+            notes: z.string().max(5000),
+        })
+        .superRefine((value, ctx) => {
+            if (value.lead_uuid === '') {
+                ctx.addIssue({
+                    code: 'custom',
+                    path: ['lead_uuid'],
+                    message: 'Choose the lead this visit belongs to',
+                });
+            }
+
+            rejectPastSlot(value, ctx, regionTimezone(value.region) ?? fallbackTimezone());
+        });
+
+export type AppointmentFormValues = z.infer<ReturnType<typeof createAppointmentFormSchema>>;
+
+/** A visit keeps its own zone, so the reschedule schema takes it directly. */
+export const createRescheduleSchema = (timezone: () => string | undefined) =>
+    z
+        .object({
+            date: z.string().regex(ISO_DATE, 'Choose a date'),
+            time: z.string().regex(TIME, 'Choose a time'),
+            duration_minutes: durationMinutes,
+            reason: z
+                .string()
+                .trim()
+                .min(3, 'Say why the visit moves')
+                .max(500, 'Keep the reason under 500 characters'),
+        })
+        .superRefine((value, ctx) => rejectPastSlot(value, ctx, timezone()));
+
+export type RescheduleFormValues = z.infer<ReturnType<typeof createRescheduleSchema>>;
 
 export const cancelAppointmentSchema = z.object({
     reason: z
@@ -73,6 +108,20 @@ export const cancelAppointmentSchema = z.object({
 });
 
 export type CancelAppointmentValues = z.infer<typeof cancelAppointmentSchema>;
+
+/**
+ * The server reports every slot problem (taken, outside the window, in the past,
+ * over the daily cap) under one key, `starts_at`. A slot is a date and a time, so
+ * showing it under both fields prints the same sentence twice. The Time field
+ * owns it; the Date field keeps its own format errors.
+ */
+export const slotErrorOnTime = (
+    errors: Readonly<Partial<Record<string, string>>>,
+): Partial<Record<string, string>> => {
+    const { starts_at: slot, ...rest } = errors;
+
+    return slot === undefined ? rest : { ...rest, time: rest.time ?? slot };
+};
 
 /** The string the server parses in the region timezone. */
 export const startsAtFrom = (date: string, time: string): string => `${date} ${time}`;

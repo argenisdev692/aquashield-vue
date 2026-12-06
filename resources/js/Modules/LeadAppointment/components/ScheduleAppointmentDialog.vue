@@ -12,7 +12,8 @@ import { serverErrorFrom, useZodForm } from '@/lib/forms';
 import { isServiceRegion } from '@/lib/regions';
 import { useScheduleAppointment } from '../composables/useScheduleAppointment';
 import {
-    appointmentFormSchema,
+    createAppointmentFormSchema,
+    slotErrorOnTime,
     startsAtFrom,
     type AppointmentFormValues,
 } from '../schemas/appointment';
@@ -52,10 +53,10 @@ const initial: AppointmentFormValues = {
 
 const { form, errors, submit, submitAttempts, touch, setFields } = useZodForm({
     initial,
-    schema: appointmentFormSchema,
+    schema: createAppointmentFormSchema(() => timezone),
 });
 
-const mergedErrors = computed(() => ({ ...errors.value, ...fieldErrors.value }));
+const mergedErrors = computed(() => slotErrorOnTime({ ...errors.value, ...fieldErrors.value }));
 
 const change = (patch: Partial<AppointmentFormValues>): void => {
     setFields(patch);

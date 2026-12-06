@@ -17,7 +17,7 @@ export type LeadFormOptions = {
 import { computed } from 'vue';
 import AddressAutocompleteField from '@/Components/Forms/AddressAutocompleteField.vue';
 import CheckboxField from '@/Components/Forms/CheckboxField.vue';
-import DateField from '@/Components/Forms/DateField.vue';
+import DatePickerField from '@/Components/Forms/DatePickerField.vue';
 import PhoneField from '@/Components/Forms/PhoneField.vue';
 import SelectField from '@/Components/Forms/SelectField.vue';
 import PersonNameField from '@/Components/Forms/PersonNameField.vue';
@@ -25,7 +25,8 @@ import TextField from '@/Components/Forms/TextField.vue';
 import TextareaField from '@/Components/Forms/TextareaField.vue';
 import type { FormErrorMap } from '@/lib/forms';
 import type { AddressSelection } from '@/lib/google-maps';
-import { regionForAddress, regionLabel } from '@/lib/regions';
+import { todayIso } from '@/lib/date';
+import { regionForAddress, regionLabel, regionTimezone } from '@/lib/regions';
 import type { LeadFormValues } from '../schemas/lead';
 
 const {
@@ -55,6 +56,12 @@ const emit = defineEmits<{
 }>();
 
 const update = (patch: Partial<LeadFormValues>): void => emit('change', patch);
+
+/* The picker hint behind the schema's rule: today in the lead's region zone. */
+const today = computed(() => todayIso(regionTimezone(values.region) ?? undefined));
+const inspectionIsOver = computed(
+    () => values.inspection_status === 'completed' || values.inspection_status === 'declined',
+);
 
 const LANGUAGES = [
     { value: 'en', label: 'English' },
@@ -344,17 +351,19 @@ const sectionTitle = 'text-sm font-semibold text-surface-900 dark:text-surface-0
         <section v-if="mode === 'edit'" class="grid gap-4 md:grid-cols-2">
             <h2 :class="[sectionTitle, 'md:col-span-2']">Inspection</h2>
 
-            <DateField
+            <DatePickerField
                 label="Follow-up date"
                 name="follow_up_date"
+                :min="today"
                 :model-value="values.follow_up_date || null"
                 :error="errors.follow_up_date"
                 @update:model-value="update({ follow_up_date: $event ?? '' })"
                 @blur="emit('blur', 'follow_up_date')"
             />
-            <DateField
+            <DatePickerField
                 label="Inspection date"
                 name="inspection_date"
+                :min="inspectionIsOver ? undefined : today"
                 :model-value="values.inspection_date || null"
                 :error="errors.inspection_date"
                 @update:model-value="update({ inspection_date: $event ?? '' })"

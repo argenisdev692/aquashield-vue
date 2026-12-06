@@ -6,12 +6,11 @@
 import { computed, type HTMLAttributes } from 'vue';
 import { router } from '@inertiajs/vue3';
 import { ShieldCheck } from '@lucide/vue';
-import FormErrorSummary from '@/Components/Forms/FormErrorSummary.vue';
 import StickyFormBar from '@/Components/Forms/StickyFormBar.vue';
 import TextField from '@/Components/Forms/TextField.vue';
 import UnsavedChangesDialog from '@/Components/Forms/UnsavedChangesDialog.vue';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/Components/ui/card';
-import { useUnsavedChangesWarning, useZodForm } from '@/lib/forms';
+import { useFocusFirstInvalid, useUnsavedChangesWarning, useZodForm } from '@/lib/forms';
 import { useNavigationGuard } from '@/lib/leave-guard';
 import { cn } from '@/lib/utils';
 import { accessControlUrls } from '@/Modules/AccessControl/endpoints';
@@ -44,6 +43,8 @@ const { form, errors, submit, submitAttempts, touch, setField } = useZodForm({
 
 useUnsavedChangesWarning(() => form.isDirty);
 const guard = useNavigationGuard(() => form.isDirty);
+// Each message prints once, under its field; focus lands on the first invalid one.
+useFocusFirstInvalid(submitAttempts, errors);
 
 const systemRole = computed(() => role?.is_system === true);
 const summary = computed(() => {
@@ -73,12 +74,6 @@ const onSubmit = (): void => {
         novalidate
         @submit.prevent="onSubmit"
     >
-        <FormErrorSummary
-            :errors="errors"
-            :labels="{ name: 'Role name', permissions: 'Permissions' }"
-            :submit-attempts="submitAttempts"
-        />
-
         <Card>
             <CardHeader>
                 <CardTitle>Identity</CardTitle>

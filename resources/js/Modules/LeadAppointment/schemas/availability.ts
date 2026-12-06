@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isBeforeToday, TODAY_OR_LATER } from '@/lib/date';
 
 /**
  * Client mirror of SaveAvailabilityExceptionRequest / BulkRangeExceptionRequest
@@ -52,39 +53,61 @@ const windowFields = (
     }
 };
 
-export const availabilityExceptionSchema = z
-    .object({
-        date: z.string().regex(ISO_DATE, 'Choose the day this applies to'),
-        is_available: z.boolean(),
-        start_time: z.string(),
-        end_time: z.string(),
-        reason: z.string().max(255, 'Keep the reason under 255 characters'),
-    })
-    .superRefine((value, ctx) => {
-        if (value.is_available) {
-            windowFields(value, ctx);
-        }
-    });
+/**
+ * A closure for a day that is over changes nothing a visit can use, so a new
+ * exception must start today or later, in the company zone the server reads.
+ * An existing exception keeps its date: `savedDate` lets the operator edit the
+ * reason of a past row without being forced to move it.
+ */
+export const createAvailabilityExceptionSchema = (
+    timezone: () => string | undefined,
+    savedDate?: string,
+) =>
+    z
+        .object({
+            date: z.string().regex(ISO_DATE, 'Choose the day this applies to'),
+            is_available: z.boolean(),
+            start_time: z.string(),
+            end_time: z.string(),
+            reason: z.string().max(255, 'Keep the reason under 255 characters'),
+        })
+        .superRefine((value, ctx) => {
+            if (value.date !== savedDate && isBeforeToday(value.date, timezone())) {
+                ctx.addIssue({ code: 'custom', path: ['date'], message: TODAY_OR_LATER });
+            }
 
-export type AvailabilityExceptionFormValues = z.infer<typeof availabilityExceptionSchema>;
+            if (value.is_available) {
+                windowFields(value, ctx);
+            }
+        });
 
-export const bulkClosureSchema = z
-    .object({
-        from: z.string().regex(ISO_DATE, 'Choose the first closed day'),
-        to: z.string().regex(ISO_DATE, 'Choose the last closed day'),
-        reason: z.string().max(255, 'Keep the reason under 255 characters'),
-    })
-    .superRefine((value, ctx) => {
-        if (ISO_DATE.test(value.from) && ISO_DATE.test(value.to) && value.to < value.from) {
-            ctx.addIssue({
-                code: 'custom',
-                path: ['to'],
-                message: 'The last day cannot precede the first one',
-            });
-        }
-    });
+export type AvailabilityExceptionFormValues = z.infer<
+    ReturnType<typeof createAvailabilityExceptionSchema>
+>;
 
-export type BulkClosureFormValues = z.infer<typeof bulkClosureSchema>;
+export const createBulkClosureSchema = (timezone: () => string | undefined) =>
+    z
+        .object({
+            from: z.string().regex(ISO_DATE, 'Choose the first closed day'),
+            to: z.string().regex(ISO_DATE, 'Choose the last closed day'),
+            reason: z.string().max(255, 'Keep the reason under 255 characters'),
+        })
+        .superRefine((value, ctx) => {
+            // `to >= from >= today`, so one check on `from` covers the whole range.
+            if (isBeforeToday(value.from, timezone())) {
+                ctx.addIssue({ code: 'custom', path: ['from'], message: TODAY_OR_LATER });
+            }
+
+            if (ISO_DATE.test(value.from) && ISO_DATE.test(value.to) && value.to < value.from) {
+                ctx.addIssue({
+                    code: 'custom',
+                    path: ['to'],
+                    message: 'The last day cannot precede the first one',
+                });
+            }
+        });
+
+export type BulkClosureFormValues = z.infer<ReturnType<typeof createBulkClosureSchema>>;
 
 export const availabilityRuleSchema = z
     .object({

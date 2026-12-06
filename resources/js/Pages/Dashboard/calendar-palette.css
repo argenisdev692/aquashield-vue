@@ -43,6 +43,13 @@
     --fc-forma-strong-border: var(--p-surface-400);
 }
 
+/* A day before today: still shown with its events, but not bookable. */
+.aq-cal-past {
+    background: var(--fc-forma-muted-border);
+    color: var(--fc-forma-faint-foreground);
+    cursor: default;
+}
+
 [data-color-scheme='dark'] {
     --aq-calendar-normal-bg: var(--p-primary-400);
     --aq-calendar-normal-ink: var(--p-primary-contrast-color);

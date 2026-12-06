@@ -30,5 +30,10 @@ const { defaults, timezone } = defineProps<{
             </Button>
         </template>
     </PageHeader>
-    <ExceptionForm :key="defaults.date ?? 'new'" class="mt-6" :defaults="defaults" />
+    <ExceptionForm
+        :key="defaults.date ?? 'new'"
+        class="mt-6"
+        :defaults="defaults"
+        :timezone="timezone"
+    />
 </template>

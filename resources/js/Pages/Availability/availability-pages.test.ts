@@ -133,6 +133,42 @@ describe('Availability pages', () => {
         expect(router.visit).toHaveBeenCalledWith('/availability/create?date=2026-12-01');
     });
 
+    describe('a day that is over', () => {
+        beforeEach(() => {
+            requestJson.mockImplementation(async () => ({
+                data: [
+                    day('2026-12-01', 'company_exception'),
+                    day('2026-12-02'),
+                    day('2026-12-03'),
+                ],
+            }));
+        });
+
+        const today = { ...indexProps.calendar, today: '2026-12-03' };
+        const tag = (wrapper: Awaited<ReturnType<typeof render>>, date: string): string =>
+            wrapper.get(`[data-date="${date}"]`).element.tagName;
+
+        it('cannot get a new closure, but an editor still opens its existing exception', async () => {
+            const wrapper = await render(Index, {
+                ...indexProps,
+                calendar: today,
+                canUpdate: true,
+            });
+
+            expect(tag(wrapper, '2026-12-01')).toBe('BUTTON'); // past, has an exception
+            expect(tag(wrapper, '2026-12-02')).toBe('DIV'); // past, plain
+            expect(tag(wrapper, '2026-12-03')).toBe('BUTTON'); // today
+        });
+
+        it('opens nothing before today for a create-only editor', async () => {
+            const wrapper = await render(Index, { ...indexProps, calendar: today });
+
+            expect(tag(wrapper, '2026-12-01')).toBe('DIV');
+            expect(tag(wrapper, '2026-12-02')).toBe('DIV');
+            expect(tag(wrapper, '2026-12-03')).toBe('BUTTON');
+        });
+    });
+
     it('asks for the next month when the arrow is pressed', async () => {
         const wrapper = await render(Index, indexProps);
 

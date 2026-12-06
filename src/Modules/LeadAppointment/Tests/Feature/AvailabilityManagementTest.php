@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\LeadAppointment\Domain\Enums\AvailabilitySource;
 use Modules\LeadAppointment\Infrastructure\Persistence\Eloquent\Models\AvailabilityException;
@@ -91,6 +92,8 @@ it('creates and lists a weekly availability rule', function (): void {
 });
 
 it('creates a bulk closure range without overwriting existing dates', function (): void {
+    $this->travelTo(CarbonImmutable::parse('2026-12-01 10:00:00', 'America/Chicago'));
+
     $this->actingAs($this->admin)->postJson('/availability-exceptions/bulk-range', [
         'from' => '2026-12-27',
         'to' => '2026-12-29',
@@ -102,6 +105,8 @@ it('creates a bulk closure range without overwriting existing dates', function (
 });
 
 it('rejects a bulk range that touches an existing exception', function (): void {
+    $this->travelTo(CarbonImmutable::parse('2026-12-01 10:00:00', 'America/Chicago'));
+
     AvailabilityException::factory()->create([
         'date' => '2026-12-24',
         'is_available' => false,
@@ -227,6 +232,8 @@ it('applies an exception on the last day of the calendar window', function (): v
 });
 
 it('rejects a duplicate active exception with 422', function (): void {
+    $this->travelTo(CarbonImmutable::parse('2026-12-01 10:00:00', 'America/Chicago'));
+
     $payload = [
         'date' => '2026-12-24',
         'is_available' => false,
@@ -316,4 +323,69 @@ it('forbids availability mutations without the matching permission', function ()
     $this->actingAs($outsider)->patchJson('/availability-exceptions/'.$exception->uuid.'/restore')->assertForbidden();
     $this->actingAs($outsider)->postJson('/availability-exceptions/bulk-range', [])->assertForbidden();
     $this->actingAs($outsider)->postJson('/availability/sync-holidays')->assertForbidden();
+});
+
+it('refuses a bulk closure that starts before today in the company zone', function (): void {
+    $this->travelTo(CarbonImmutable::parse('2026-12-10 10:00:00', 'America/Chicago'));
+
+    $this->actingAs($this->admin)->postJson('/availability-exceptions/bulk-range', [
+        'from' => '2026-12-09',
+        'to' => '2026-12-12',
+        'is_available' => false,
+    ])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['from' => 'Choose today or a later date.']);
+
+    expect(AvailabilityException::query()->count())->toBe(0);
+});
+
+it('accepts a bulk closure that starts today', function (): void {
+    $this->travelTo(CarbonImmutable::parse('2026-12-10 10:00:00', 'America/Chicago'));
+
+    $this->actingAs($this->admin)->postJson('/availability-exceptions/bulk-range', [
+        'from' => '2026-12-10',
+        'to' => '2026-12-11',
+        'is_available' => false,
+    ])->assertCreated()->assertJsonPath('created', 2);
+});
+
+it('judges today in the company zone, not in UTC', function (): void {
+    // 23:30 on the 10th in Chicago is already the 11th in UTC.
+    $this->travelTo(CarbonImmutable::parse('2026-12-10 23:30:00', 'America/Chicago'));
+
+    $this->actingAs($this->admin)->postJson('/availability-exceptions', [
+        'date' => '2026-12-10',
+        'is_available' => false,
+    ])->assertCreated();
+});
+
+it('refuses a new exception for a day that is over', function (): void {
+    $this->travelTo(CarbonImmutable::parse('2026-12-10 10:00:00', 'America/Chicago'));
+
+    $this->actingAs($this->admin)->postJson('/availability-exceptions', [
+        'date' => '2026-12-09',
+        'is_available' => false,
+    ])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['date' => 'Choose today or a later date.']);
+});
+
+it('lets an existing exception keep its past date while its reason changes', function (): void {
+    $this->travelTo(CarbonImmutable::parse('2026-12-10 10:00:00', 'America/Chicago'));
+
+    $past = AvailabilityException::factory()->create([
+        'date' => '2026-11-26',
+        'is_available' => false,
+        'reason' => 'Thanksgiving',
+    ]);
+
+    $this->actingAs($this->admin)
+        ->putJson("/availability-exceptions/{$past->uuid}", [
+            'date' => '2026-11-26',
+            'is_available' => false,
+            'reason' => 'Thanksgiving, office closed',
+        ])
+        ->assertOk();
+
+    expect($past->refresh()->reason)->toBe('Thanksgiving, office closed');
 });

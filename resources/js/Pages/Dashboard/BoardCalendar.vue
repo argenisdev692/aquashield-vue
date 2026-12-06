@@ -15,7 +15,7 @@ import FullCalendar, {
 import dayGridPlugin from '@fullcalendar/vue3/daygrid';
 import interactionPlugin from '@fullcalendar/vue3/interaction';
 import formaTheme from '@fullcalendar/vue3/themes/forma';
-import { toIsoDate } from '@/lib/date';
+import { todayIso, toIsoDate } from '@/lib/date';
 import type { CalendarEvent } from '@/Modules/LeadAppointment/composables/useCalendarEvents';
 import { toCalendarEvent } from './calendarEvents';
 
@@ -29,6 +29,7 @@ const {
     colorScheme,
     isFetching = false,
     canSchedule = false,
+    timezone = undefined,
 } = defineProps<{
     events: CalendarEvent[];
     colorScheme: 'light' | 'dark';
@@ -36,6 +37,8 @@ const {
     isFetching?: boolean;
     /** A day click may schedule a visit. */
     canSchedule?: boolean;
+    /** The company zone that decides which day is "today" for a booking. */
+    timezone?: string;
 }>();
 
 const emit = defineEmits<{
@@ -58,8 +61,11 @@ const onEventClick = (info: EventClickInfo): void => {
 
 // Always bound: the connector only watches the option keys it saw first.
 const onDateClick = (info: DateClickInfo): void => {
-    if (canSchedule) {
-        emit('dateClick', toIsoDate(info.date));
+    const date = toIsoDate(info.date);
+
+    // A day before today cannot hold a visit; the server refuses it too.
+    if (canSchedule && date >= todayIso(timezone)) {
+        emit('dateClick', date);
     }
 };
 
@@ -82,6 +88,8 @@ const options = computed<CalendarOptions>(() => ({
     firstDay: 0,
     // Events are focusable and open with Enter, not only with a pointer.
     eventInteractive: true,
+    // Past days stay visible with their events but read as not bookable.
+    dayCellClass: (info) => (info.isPast ? 'aq-cal-past' : ''),
     events: calendarEvents.value,
     datesSet: onDatesSet,
     eventClick: onEventClick,

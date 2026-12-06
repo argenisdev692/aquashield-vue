@@ -1,12 +1,29 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-    availabilityExceptionSchema,
     availabilityRulePayload,
     availabilityRuleSchema,
-    bulkClosureSchema,
+    createAvailabilityExceptionSchema,
+    createBulkClosureSchema,
     wireWindow,
     type AvailabilityExceptionFormValues,
 } from './availability';
+
+/*
+ * The schemas judge "today" in the company zone, so the clock is pinned: 10:00 on
+ * 2026-12-06 in Chicago. Only `Date` is faked.
+ */
+beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-06T16:00:00Z'));
+});
+
+afterEach(() => {
+    vi.useRealTimers();
+});
+
+const chicago = (): string => 'America/Chicago';
+const availabilityExceptionSchema = createAvailabilityExceptionSchema(chicago);
+const bulkClosureSchema = createBulkClosureSchema(chicago);
 
 const openDay: AvailabilityExceptionFormValues = {
     date: '2026-12-24',
@@ -65,8 +82,8 @@ describe('availabilityExceptionSchema', () => {
 describe('bulkClosureSchema', () => {
     it('rejects a range that ends before it starts', () => {
         const result = bulkClosureSchema.safeParse({
-            from: '2026-05-10',
-            to: '2026-05-09',
+            from: '2026-12-10',
+            to: '2026-12-09',
             reason: '',
         });
 
@@ -79,8 +96,68 @@ describe('bulkClosureSchema', () => {
 
     it('accepts a single-day range', () => {
         expect(
-            bulkClosureSchema.safeParse({ from: '2026-05-10', to: '2026-05-10', reason: '' })
+            bulkClosureSchema.safeParse({ from: '2026-12-10', to: '2026-12-10', reason: '' })
                 .success,
+        ).toBe(true);
+    });
+
+    it('rejects a range that starts before today, on the first day only', () => {
+        const result = bulkClosureSchema.safeParse({
+            from: '2026-12-05',
+            to: '2026-12-08',
+            reason: '',
+        });
+
+        expect(result.success).toBe(false);
+        expect(result.error?.issues.map((issue) => [issue.path[0], issue.message])).toEqual([
+            ['from', 'Choose today or a later date'],
+        ]);
+    });
+
+    it('accepts a range that starts today', () => {
+        expect(
+            bulkClosureSchema.safeParse({ from: '2026-12-06', to: '2026-12-08', reason: '' })
+                .success,
+        ).toBe(true);
+    });
+});
+
+describe('closure dates before today', () => {
+    it('rejects a new exception for a day that is over', () => {
+        const result = availabilityExceptionSchema.safeParse({ ...openDay, date: '2026-12-05' });
+
+        expect(result.error?.issues.map((issue) => [issue.path[0], issue.message])).toEqual([
+            ['date', 'Choose today or a later date'],
+        ]);
+    });
+
+    it('accepts today', () => {
+        expect(
+            availabilityExceptionSchema.safeParse({ ...openDay, date: '2026-12-06' }).success,
+        ).toBe(true);
+    });
+
+    it('lets an existing past exception keep its date while its reason changes', () => {
+        const editing = createAvailabilityExceptionSchema(chicago, '2026-11-26');
+
+        expect(
+            editing.safeParse({ ...openDay, date: '2026-11-26', reason: 'Thanksgiving, edited' })
+                .success,
+        ).toBe(true);
+    });
+
+    it('still rejects moving an existing exception to another past day', () => {
+        const editing = createAvailabilityExceptionSchema(chicago, '2026-11-26');
+
+        expect(editing.safeParse({ ...openDay, date: '2026-11-25' }).success).toBe(false);
+    });
+
+    it('judges the day in the company zone, not in UTC', () => {
+        // 03:00 UTC on the 7th is still the 6th in Chicago.
+        vi.setSystemTime(new Date('2026-12-07T03:00:00Z'));
+
+        expect(
+            availabilityExceptionSchema.safeParse({ ...openDay, date: '2026-12-06' }).success,
         ).toBe(true);
     });
 });

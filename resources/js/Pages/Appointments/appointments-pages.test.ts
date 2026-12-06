@@ -8,7 +8,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Component } from 'vue';
 import DataTableRowActions from '@/Components/DataTable/DataTableRowActions.vue';
 
-const { router, post, transformed } = vi.hoisted(() => ({
+const { router, post, transformed, forms } = vi.hoisted(() => ({
+    forms: { last: null as null | { setError: (field: string, message: string) => void } },
     router: {
         delete: vi.fn<(url: string, options: unknown) => void>(),
         post: vi.fn<(url: string, data: unknown, options: unknown) => void>(),
@@ -31,6 +32,7 @@ vi.mock('@inertiajs/vue3', async (importOriginal) => {
         router,
         useForm: (data: Record<string, never>) => {
             const form = actual.useForm(data);
+            forms.last = form;
 
             return Object.assign(form, {
                 post,
@@ -116,6 +118,20 @@ const click = async (label: string): Promise<void> => {
 };
 
 describe('Appointments pages', () => {
+    /*
+     * The fixture visit is on 2026-12-10 and the form refuses a past slot, so the
+     * clock is pinned before it. Only `Date` is faked: timers and promises keep
+     * running, or `flushPromises` would hang.
+     */
+    beforeEach(() => {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(new Date('2026-12-05T12:00:00Z'));
+    });
+
+    afterEach(() => {
+        vi.useRealTimers();
+    });
+
     it('offers only the actions legal for a completed visit', async () => {
         const wrapper = await render(Index, {
             rows: [{ ...appointment, status: 'completed' }],
@@ -153,6 +169,33 @@ describe('Appointments pages', () => {
         expect(router.delete).not.toHaveBeenCalled();
         await click('Delete appointment');
         expect(router.delete).toHaveBeenCalledWith('/appointments/visit-1', expect.anything());
+    });
+
+    it('prints a server slot refusal once, under the time field', async () => {
+        const wrapper = await render(Edit, { appointment });
+        const refusal = 'That slot is outside the office hours.';
+
+        forms.last?.setError('starts_at', refusal);
+        await flushPromises();
+
+        expect(wrapper.text().split(refusal)).toHaveLength(2);
+        expect(wrapper.get('[name="time"]').attributes('aria-invalid')).toBe('true');
+        expect(wrapper.get('[name="date"]').attributes('aria-invalid')).toBeUndefined();
+    });
+
+    it('prints a client past-date error once and no summary repeats it', async () => {
+        // The picker cannot select a past day, so the day passes under the form instead:
+        // the visit is on 2026-12-10 and the clock moves to the 12th.
+        vi.setSystemTime(new Date('2026-12-12T12:00:00Z'));
+        const wrapper = await render(Edit, { appointment });
+
+        await wrapper.get('textarea[name="reason"]').setValue('Customer asked for a later day');
+        await wrapper.get('form').trigger('submit');
+        await flushPromises();
+
+        expect(wrapper.text().split('Choose today or a later date')).toHaveLength(2);
+        expect(wrapper.text()).not.toContain('Please fix the following');
+        expect(post).not.toHaveBeenCalled();
     });
 
     it('sends the new slot as one wall-clock value with the reason', async () => {

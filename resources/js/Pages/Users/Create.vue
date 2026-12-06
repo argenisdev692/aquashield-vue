@@ -7,7 +7,6 @@ import { computed } from 'vue';
 import { Head, router } from '@inertiajs/vue3';
 import { KeyRound, Mail, ShieldCheck } from '@lucide/vue';
 import AppLayout from '@/layouts/AppLayout.vue';
-import FormErrorSummary from '@/Components/Forms/FormErrorSummary.vue';
 import MultiSelectField from '@/Components/Forms/MultiSelectField.vue';
 import PasswordField from '@/Components/Forms/PasswordField.vue';
 import StickyFormBar from '@/Components/Forms/StickyFormBar.vue';
@@ -15,7 +14,7 @@ import SwitchField from '@/Components/Forms/SwitchField.vue';
 import PageHeader from '@/Components/PageHeader.vue';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/Components/ui/card';
 import { PASSWORD_HINT, PASSWORD_MAX_LENGTH } from '@/lib/auth';
-import { useUnsavedChangesWarning, useZodForm } from '@/lib/forms';
+import { useFocusFirstInvalid, useUnsavedChangesWarning, useZodForm } from '@/lib/forms';
 import { useUserAvailability } from '@/Modules/Users/composables/useUserAvailability';
 import {
     createUserSchema,
@@ -55,6 +54,8 @@ const blocked = computed(() =>
 );
 
 useUnsavedChangesWarning(() => form.isDirty);
+// Each message prints once, under its field; focus lands on the first invalid one.
+useFocusFirstInvalid(submitAttempts, errors);
 
 const roleOptions = computed(() =>
     catalog.roles.map((role) => ({ value: role.name, label: role.name })),
@@ -84,8 +85,6 @@ const onSubmit = (): void => {
     <PageHeader title="Create user" />
 
     <form class="mt-6 flex max-w-4xl flex-col gap-6" novalidate @submit.prevent="onSubmit">
-        <FormErrorSummary :errors="errors" :submit-attempts="submitAttempts" />
-
         <Card>
             <CardHeader>
                 <CardTitle>Identity and contact</CardTitle>

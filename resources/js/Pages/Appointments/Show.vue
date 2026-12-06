@@ -69,7 +69,11 @@ const formatSlot = (value: string, dateStyle: 'full' | 'medium'): string =>
 
 const acting = shallowRef(false);
 const actionError = shallowRef<string | null>(null);
-const alert = computed(() => actionError.value ?? errors?.status ?? errors?.starts_at);
+// While the cancel dialog is open it shows the refusal itself; the page must not repeat it.
+const alert = computed(
+    () =>
+        actionError.value ?? (cancelOpen.value ? undefined : (errors?.status ?? errors?.starts_at)),
+);
 
 const act = (method: 'post' | 'patch', action: 'confirm' | 'complete' | 'restore'): void => {
     if (acting.value) {
@@ -377,6 +381,7 @@ const CONTACT_EMPTY = 'text-surface-500 dark:text-surface-300 flex items-center 
         title="Cancel this visit?"
         description="The customer is notified and the slot is released immediately."
         :errors="cancelErrors"
+        :failure="cancelErrors.status ?? cancelErrors.starts_at ?? null"
         :processing="form.processing"
         :is-dirty="form.isDirty"
         :submit-attempts="submitAttempts"

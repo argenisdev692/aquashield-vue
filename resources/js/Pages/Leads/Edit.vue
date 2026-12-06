@@ -7,16 +7,15 @@ import { Head, Link, router } from '@inertiajs/vue3';
 import { ArrowLeft } from '@lucide/vue';
 import AppLayout from '@/layouts/AppLayout.vue';
 import FormActions from '@/Components/Forms/FormActions.vue';
-import FormErrorSummary from '@/Components/Forms/FormErrorSummary.vue';
 import UnsavedChangesDialog from '@/Components/Forms/UnsavedChangesDialog.vue';
 import PageHeader from '@/Components/PageHeader.vue';
 import { Button } from '@/Components/ui/button';
-import { useUnsavedChangesWarning, useZodForm } from '@/lib/forms';
+import { useFocusFirstInvalid, useUnsavedChangesWarning, useZodForm } from '@/lib/forms';
 import { useNavigationGuard } from '@/lib/leave-guard';
 import { regionForAddress } from '@/lib/regions';
 import LeadForm, { type LeadFormOptions } from '@/Modules/LeadAppointment/components/LeadForm.vue';
 import { useLeadAppointmentInvalidator } from '@/Modules/LeadAppointment/composables/useLeadAppointmentInvalidator';
-import { leadFormSchema, type LeadFormValues } from '@/Modules/LeadAppointment/schemas/lead';
+import { createLeadFormSchema, type LeadFormValues } from '@/Modules/LeadAppointment/schemas/lead';
 
 defineOptions({ layout: AppLayout, inheritAttrs: false });
 
@@ -67,13 +66,21 @@ const valuesFromLead = (): LeadFormValues => {
     };
 };
 
+const initialValues = valuesFromLead();
+
 const { form, errors, submit, submitAttempts, touch, setFields } = useZodForm({
-    initial: valuesFromLead(),
-    schema: leadFormSchema,
+    initial: initialValues,
+    // The lead's stored dates are not re-judged; only a date the operator sets is.
+    schema: createLeadFormSchema({
+        follow_up_date: initialValues.follow_up_date,
+        inspection_date: initialValues.inspection_date,
+    }),
 });
 const invalidate = useLeadAppointmentInvalidator();
 const guard = useNavigationGuard(() => form.isDirty);
 useUnsavedChangesWarning(() => form.isDirty);
+// Each message prints once, under its field; focus lands on the first invalid one.
+useFocusFirstInvalid(submitAttempts, errors);
 
 const onSubmit = (): void =>
     submit(() => form.put(`/leads/${lead.uuid}`, { preserveScroll: true, onSuccess: invalidate }));
@@ -96,8 +103,6 @@ const onSubmit = (): void =>
     </PageHeader>
 
     <div class="mx-auto mt-6 flex w-full max-w-4xl flex-col gap-6">
-        <FormErrorSummary :errors="errors" :submit-attempts="submitAttempts" />
-
         <form
             class="border-surface-200 bg-surface-0 dark:border-surface-800 dark:bg-surface-900 rounded-xl border p-4 sm:p-6"
             novalidate

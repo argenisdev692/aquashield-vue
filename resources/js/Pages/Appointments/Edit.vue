@@ -3,12 +3,12 @@
  * Move a visit. The server records the previous slot, appends the reason to the
  * notes and re-runs the availability guard.
  */
+import { computed } from 'vue';
 import { Head, Link, router } from '@inertiajs/vue3';
 import { ArrowLeft } from '@lucide/vue';
 import AppLayout from '@/layouts/AppLayout.vue';
-import DateField from '@/Components/Forms/DateField.vue';
+import DatePickerField from '@/Components/Forms/DatePickerField.vue';
 import FormActions from '@/Components/Forms/FormActions.vue';
-import FormErrorSummary from '@/Components/Forms/FormErrorSummary.vue';
 import NumberField from '@/Components/Forms/NumberField.vue';
 import TextareaField from '@/Components/Forms/TextareaField.vue';
 import TimeField from '@/Components/Forms/TimeField.vue';
@@ -17,14 +17,15 @@ import PageHeader from '@/Components/PageHeader.vue';
 import { Button } from '@/Components/ui/button';
 import { Tag } from '@/Components/ui/tag';
 import { formatDateTime, todayIso } from '@/lib/date';
-import { useUnsavedChangesWarning, useZodForm } from '@/lib/forms';
+import { useFocusFirstInvalid, useUnsavedChangesWarning, useZodForm } from '@/lib/forms';
 import { useNavigationGuard } from '@/lib/leave-guard';
 import AvailabilityNotice from '@/Modules/LeadAppointment/components/AvailabilityNotice.vue';
 import { useLeadAppointmentInvalidator } from '@/Modules/LeadAppointment/composables/useLeadAppointmentInvalidator';
 import {
+    createRescheduleSchema,
     durationBetween,
     localParts,
-    rescheduleSchema,
+    slotErrorOnTime,
     startsAtFrom,
 } from '@/Modules/LeadAppointment/schemas/appointment';
 import { humanize, statusVariant } from './components/appointmentDisplay';
@@ -44,8 +45,12 @@ const { form, errors, submit, submitAttempts, touch, setField } = useZodForm({
         duration_minutes: durationBetween(appointment.starts_at, appointment.ends_at) ?? 60,
         reason: '',
     },
-    schema: rescheduleSchema,
+    schema: createRescheduleSchema(() => appointment.timezone),
 });
+
+/* The slot error shows once, under Time; each message prints once, under its field. */
+const fieldErrors = computed(() => slotErrorOnTime(errors.value));
+useFocusFirstInvalid(submitAttempts, fieldErrors);
 
 const invalidate = useLeadAppointmentInvalidator();
 const guard = useNavigationGuard(() => form.isDirty);
@@ -110,8 +115,6 @@ const onSubmit = (): void => {
             </p>
         </section>
 
-        <FormErrorSummary :errors="errors" :submit-attempts="submitAttempts" />
-
         <form
             class="border-surface-200 bg-surface-0 dark:border-surface-800 dark:bg-surface-900 flex flex-col gap-4 rounded-xl border p-4 sm:p-6"
             novalidate
@@ -119,13 +122,14 @@ const onSubmit = (): void => {
         >
             <div class="grid gap-4 sm:grid-cols-2">
                 <div class="flex flex-col gap-2">
-                    <DateField
+                    <DatePickerField
                         label="New date"
                         name="date"
                         required
+                        :clearable="false"
                         :min="todayIso(appointment.timezone)"
                         :model-value="form.date || null"
-                        :error="errors.date ?? errors.starts_at"
+                        :error="fieldErrors.date"
                         @update:model-value="setField('date', $event ?? '')"
                         @blur="touch('date')"
                     />
@@ -141,7 +145,7 @@ const onSubmit = (): void => {
                     :hint="`Times are read in ${appointment.timezone}.`"
                     required
                     :model-value="form.time"
-                    :error="errors.time ?? errors.starts_at"
+                    :error="fieldErrors.time"
                     @update:model-value="setField('time', $event)"
                     @blur="touch('time')"
                 />

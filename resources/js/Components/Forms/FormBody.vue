@@ -1,12 +1,19 @@
 <script setup lang="ts">
-/** Title, error summary, scrollable fields and the submit/cancel row. */
-import type { HTMLAttributes } from 'vue';
+/**
+ * Title, scrollable fields and the submit/cancel row.
+ *
+ * Each field message prints once, under its field. There is no error summary: it
+ * repeated every message the fields already show. After a failed submit, focus
+ * goes to the first invalid control, or to the `failure` alert for an error no
+ * field owns.
+ */
+import { computed, type HTMLAttributes } from 'vue';
+import { useFocusFirstInvalid } from '@/lib/forms';
 import { cn } from '@/lib/utils';
 import { Button } from '@/Components/ui/button';
 import { DialogDescription, DialogTitle } from '@/Components/ui/dialog';
 import AppButton from './AppButton.vue';
 import FormAlert from './FormAlert.vue';
-import FormErrorSummary from './FormErrorSummary.vue';
 
 const {
     title,
@@ -36,6 +43,11 @@ const {
 }>();
 
 const emit = defineEmits<{ submit: []; cancel: [] }>();
+
+useFocusFirstInvalid(
+    computed(() => submitAttempts),
+    computed(() => errors ?? {}),
+);
 </script>
 
 <template>
@@ -58,7 +70,6 @@ const emit = defineEmits<{ submit: []; cancel: [] }>();
             </DialogDescription>
         </div>
 
-        <FormErrorSummary v-if="errors" :errors="errors" :submit-attempts="submitAttempts" />
         <FormAlert :message="failure" />
 
         <div class="max-h-[60vh] space-y-3 overflow-y-auto p-0.5 pr-1">

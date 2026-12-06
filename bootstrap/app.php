@@ -29,6 +29,7 @@ use Modules\LeadAppointment\Domain\Exceptions\InvalidStatusTransitionException;
 use Modules\LeadAppointment\Domain\Exceptions\LeadHasAppointmentsException;
 use Modules\LeadAppointment\Domain\Exceptions\LeadNotFoundException;
 use Modules\LeadAppointment\Domain\Exceptions\LeadRestoreConflictException;
+use Modules\LeadAppointment\Domain\Exceptions\PastDateException;
 use Modules\LeadAppointment\Domain\Exceptions\PastDateSchedulingException;
 use Modules\LeadAppointment\Domain\Exceptions\SlotUnavailableException;
 use Modules\SocialMedia\Domain\Exceptions\InvalidSocialMediaStatusTransitionException;
@@ -134,6 +135,18 @@ $app = Application::configure(basePath: dirname(__DIR__))
             }
 
             return response()->json(['message' => $exception->getMessage()], 422);
+        });
+
+        // A date that is over names its field, so the form shows the sentence under it.
+        $exceptions->render(function (PastDateException $exception, Request $request) {
+            if (! $request->is('api/*') && ! $request->expectsJson()) {
+                return null;
+            }
+
+            return response()->json([
+                'message' => $exception->getMessage(),
+                'errors' => [$exception->field => [$exception->getMessage()]],
+            ], 422);
         });
 
         // An unreachable destination is a 503, not an empty inventory: the

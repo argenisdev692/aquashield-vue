@@ -17,7 +17,7 @@ export interface FixedLead {
  */
 import { computed, shallowRef } from 'vue';
 import CheckboxField from '@/Components/Forms/CheckboxField.vue';
-import DateField from '@/Components/Forms/DateField.vue';
+import DatePickerField from '@/Components/Forms/DatePickerField.vue';
 import NumberField from '@/Components/Forms/NumberField.vue';
 import SelectField from '@/Components/Forms/SelectField.vue';
 import TextField from '@/Components/Forms/TextField.vue';
@@ -40,6 +40,7 @@ const {
     fixedLead = null,
 } = defineProps<{
     values: AppointmentFormValues;
+    /** Field-keyed; a server `starts_at` is already moved onto `time` (`slotErrorOnTime`). */
     errors: FormErrorMap;
     options: AppointmentOptions;
     disabled?: boolean;
@@ -149,12 +150,13 @@ const updateRegion = (value: string | number | null): void => {
             />
 
             <div class="flex flex-col gap-2">
-                <DateField
+                <DatePickerField
                     label="Date"
                     name="date"
                     :model-value="values.date || null"
-                    :error="errors.date ?? errors.starts_at"
+                    :error="errors.date"
                     required
+                    :clearable="false"
                     :min="minDate"
                     :disabled="disabled"
                     @update:model-value="update({ date: $event ?? '' })"
@@ -171,7 +173,7 @@ const updateRegion = (value: string | number | null): void => {
                 label="Start time"
                 name="time"
                 :model-value="values.time"
-                :error="errors.time ?? errors.starts_at"
+                :error="errors.time"
                 :hint="
                     effectiveTimezone === undefined
                         ? 'Read in the appointment region timezone.'

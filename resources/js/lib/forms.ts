@@ -291,8 +291,8 @@ export function useZodForm<T extends FormDataType<T>>(options: UseZodFormOptions
 /**
  * Focus for a form that shows its errors only beside the fields: after a submit,
  * the first invalid control (or the form's `FormAlert`). A server answer that
- * arrives later does not pull the user out of a field they are typing in. Long
- * forms use `FormErrorSummary`, which does its own focusing.
+ * arrives later does not pull the user out of a field they are typing in. Only
+ * multi-section screens use `FormErrorSummary`, which does its own focusing.
  */
 export function useFocusFirstInvalid(
     submitAttempts: Readonly<Ref<number>>,

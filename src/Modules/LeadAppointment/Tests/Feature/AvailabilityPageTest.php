@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
 use Modules\LeadAppointment\Infrastructure\Persistence\Eloquent\Models\AvailabilityException;
@@ -177,6 +178,8 @@ it('renders the edit form for an existing exception', function (): void {
 });
 
 it('stores an exception and redirects to the calendar', function (): void {
+    $this->travelTo(CarbonImmutable::parse('2026-12-01 10:00:00', 'America/Chicago'));
+
     $this->actingAs($this->admin)
         ->post('/availability', [
             'date' => '2026-12-24',
@@ -191,6 +194,8 @@ it('stores an exception and redirects to the calendar', function (): void {
 });
 
 it('rejects a duplicate date with a field error instead of a 500', function (): void {
+    $this->travelTo(CarbonImmutable::parse('2026-12-01 10:00:00', 'America/Chicago'));
+
     AvailabilityException::factory()->create(['date' => '2026-12-24']);
 
     $this->actingAs($this->admin)

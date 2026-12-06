@@ -1,6 +1,8 @@
 import { z } from 'zod';
+import { isBeforeToday, TODAY_OR_LATER } from '@/lib/date';
 import { personNameSchema } from '@/lib/names';
 import { phoneField } from '@/lib/phone';
+import { regionTimezone } from '@/lib/regions';
 
 /**
  * Client mirror of StoreLeadRequest / UpdateLeadRequest.
@@ -83,7 +85,63 @@ const contactRefinement = (value: { email: string; phone: string }, ctx: z.Refin
     }
 };
 
-export const leadFormSchema = z.object(leadShape).superRefine(contactRefinement);
+/** An inspection that is over is a record, not a plan: only these statuses may point at the past. */
+const CLOSED_INSPECTION = ['completed', 'declined'] as const;
+
+const PAST_INSPECTION =
+    'A pending or confirmed inspection cannot be in the past. Pick a later day, or mark it completed or declined.';
+
+/** The dates the lead already holds; an unchanged one is never re-judged. */
+export interface SavedLeadDates {
+    follow_up_date: string;
+    inspection_date: string;
+}
+
+/**
+ * Dates must not point at a day that is over, but only when the operator sets
+ * them. A lead saved with a stale follow-up must still save its other edits, so
+ * a value equal to the stored one is skipped. "Today" is the region zone, then
+ * the browser's.
+ */
+const datesRefinement =
+    (saved: SavedLeadDates | undefined) =>
+    (
+        value: {
+            region: string;
+            follow_up_date: string;
+            inspection_date: string;
+            inspection_status: string;
+        },
+        ctx: z.RefinementCtx,
+    ): void => {
+        const timezone = regionTimezone(value.region) ?? undefined;
+
+        if (
+            value.follow_up_date !== saved?.follow_up_date &&
+            isBeforeToday(value.follow_up_date, timezone)
+        ) {
+            ctx.addIssue({ code: 'custom', path: ['follow_up_date'], message: TODAY_OR_LATER });
+        }
+
+        const closed = CLOSED_INSPECTION.some((status) => status === value.inspection_status);
+
+        if (
+            !closed &&
+            value.inspection_date !== saved?.inspection_date &&
+            isBeforeToday(value.inspection_date, timezone)
+        ) {
+            ctx.addIssue({ code: 'custom', path: ['inspection_date'], message: PAST_INSPECTION });
+        }
+    };
+
+export const createLeadFormSchema = (saved?: SavedLeadDates) =>
+    z.object(leadShape).superRefine((value, ctx) => {
+        contactRefinement(value, ctx);
+        datesRefinement(saved)(value, ctx);
+    });
+
+/** The create form: every date is new. */
+export const leadFormSchema = createLeadFormSchema();
 
 export type LeadFormValues = z.infer<typeof leadFormSchema>;
 

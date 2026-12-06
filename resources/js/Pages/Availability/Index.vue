@@ -193,9 +193,17 @@ const refresh = (): void => {
 const month = shallowRef(calendar.from);
 const bounds = computed(() => monthBounds(month.value));
 
-/* A create-only editor must not open a day that already has an exception. */
-const canEditDay = (day: AvailabilityDay): boolean =>
-    canUpdate || (canCreate && day.source !== 'company_exception');
+/*
+ * A create-only editor must not open a day that already has an exception. A day
+ * that is over cannot get a new closure, but its existing exception stays
+ * editable for those who may update it.
+ */
+const canEditDay = (day: AvailabilityDay): boolean => {
+    const hasException = day.source === 'company_exception';
+    const upcoming = day.date >= calendar.today;
+
+    return canUpdate ? upcoming || hasException : canCreate && upcoming && !hasException;
+};
 
 const calendarHint = computed(() => {
     if (canCreate && canUpdate) {
@@ -539,6 +547,7 @@ const actionsOf = useStableRowActions(() => rows, actionsFor);
     <BulkClosureDialog
         v-if="closureOpen"
         :max-days="calendar.maxDays"
+        :timezone="calendar.timezone"
         @close="closureOpen = false"
         @created="refresh"
     />

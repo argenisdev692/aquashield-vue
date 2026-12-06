@@ -2,7 +2,6 @@
 /** Create and edit share one form; the server stays authoritative. */
 import { computed, type HTMLAttributes } from 'vue';
 import { router } from '@inertiajs/vue3';
-import FormErrorSummary from '@/Components/Forms/FormErrorSummary.vue';
 import ImageDropzone from '@/Components/Forms/ImageDropzone.vue';
 import SelectField from '@/Components/Forms/SelectField.vue';
 import StickyFormBar from '@/Components/Forms/StickyFormBar.vue';
@@ -10,7 +9,7 @@ import TextField from '@/Components/Forms/TextField.vue';
 import TextareaField from '@/Components/Forms/TextareaField.vue';
 import UnsavedChangesDialog from '@/Components/Forms/UnsavedChangesDialog.vue';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/Components/ui/card';
-import { useUnsavedChangesWarning, useZodForm } from '@/lib/forms';
+import { useFocusFirstInvalid, useUnsavedChangesWarning, useZodForm } from '@/lib/forms';
 import { useNavigationGuard } from '@/lib/leave-guard';
 import { cn } from '@/lib/utils';
 import {
@@ -36,19 +35,13 @@ const { form, errors, submit, submitAttempts, touch, setField } = useZodForm({
 
 useUnsavedChangesWarning(() => form.isDirty);
 const guard = useNavigationGuard(() => form.isDirty);
+// Each message prints once, under its field; focus lands on the first invalid one.
+useFocusFirstInvalid(submitAttempts, errors);
 
 const imageFiles = computed<File[]>({
     get: () => (form.blog_category_image === null ? [] : [form.blog_category_image]),
     set: (files) => setField('blog_category_image', files[0] ?? null),
 });
-
-const labels = {
-    blog_category_name: 'Category name',
-    blog_category_slug: 'Slug',
-    blog_category_description: 'Description',
-    blog_category_image: 'Category image',
-    status: 'Status',
-};
 
 const statusOptions = [
     { value: 'active', label: 'Active' },
@@ -81,8 +74,6 @@ const onSubmit = (): void => {
         :inert="form.processing"
         @submit.prevent="onSubmit"
     >
-        <FormErrorSummary :errors="errors" :labels="labels" :submit-attempts="submitAttempts" />
-
         <Card>
             <CardHeader>
                 <CardTitle>Category details</CardTitle>

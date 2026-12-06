@@ -3,7 +3,7 @@
  * The day fields shared by Create and Edit: close a day or open an extra one.
  * The window is only required when the day is open.
  */
-import DateField from '@/Components/Forms/DateField.vue';
+import DatePickerField from '@/Components/Forms/DatePickerField.vue';
 import SwitchField from '@/Components/Forms/SwitchField.vue';
 import TextField from '@/Components/Forms/TextField.vue';
 import TimeField from '@/Components/Forms/TimeField.vue';
@@ -15,10 +15,13 @@ const {
     errors,
     disabled = false,
     source = null,
+    minDate = undefined,
 } = defineProps<{
     values: AvailabilityExceptionFormValues;
     errors: FormErrorMap;
     disabled?: boolean;
+    /** ISO `YYYY-MM-DD`: the earliest day a new closure may use. */
+    minDate?: string;
     /** `holiday` came from the federal sync; editing makes it a manual override. */
     source?: string | null;
 }>();
@@ -40,11 +43,13 @@ const emit = defineEmits<{
             override that future syncs will preserve.
         </p>
 
-        <DateField
+        <DatePickerField
             label="Day"
             name="date"
             hint="One row per date. A second active row for the same day is refused by the server."
             required
+            :clearable="false"
+            :min="minDate"
             :disabled="disabled"
             :model-value="values.date || null"
             :error="errors.date"

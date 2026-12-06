@@ -399,6 +399,7 @@ const canScheduleNow = computed(() => props.canScheduleAppointment && !scopePend
                             :is-fetching="calendarFetching"
                             :color-scheme="isDark ? 'dark' : 'light'"
                             :can-schedule="canScheduleNow"
+                            :timezone="defaultTimezone"
                             @select="openAppointment"
                             @date-click="openSchedule($event, null)"
                             @range-change="onRangeChange"

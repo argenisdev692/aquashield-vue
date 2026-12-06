@@ -176,16 +176,75 @@ export function todayLocalIso(): string {
  * behind at the boundary. `formatToParts` keeps the year/month/day assignment
  * explicit instead of relying on a locale that formats with slashes.
  */
-export function todayIso(timeZone?: string): string {
+export function todayIso(timeZone?: string, now: Date = new Date()): string {
+    return wallClockNow(timeZone, now).date;
+}
+
+/**
+ * The wall clock in the given zone as `{ date: YYYY-MM-DD, time: HH:mm }`.
+ *
+ * `hourCycle: 'h23'` matters: `hour12: false` can print midnight as `24`.
+ */
+export function wallClockNow(
+    timeZone?: string,
+    now: Date = new Date(),
+): { date: string; time: string } {
     const parts = new Intl.DateTimeFormat('en-US', {
         timeZone,
         year: 'numeric',
         month: '2-digit',
         day: '2-digit',
-    }).formatToParts(new Date());
+        hour: '2-digit',
+        minute: '2-digit',
+        hourCycle: 'h23',
+    }).formatToParts(now);
 
     const value = (type: Intl.DateTimeFormatPartTypes): string =>
         parts.find((part) => part.type === type)?.value ?? '';
 
-    return `${value('year')}-${value('month')}-${value('day')}`;
+    return {
+        date: `${value('year')}-${value('month')}-${value('day')}`,
+        time: `${value('hour')}:${value('minute')}`,
+    };
+}
+
+/** The one sentence every "not before today" date rule shows. */
+export const TODAY_OR_LATER = 'Choose today or a later date';
+
+/**
+ * True for a valid `YYYY-MM-DD` that lies before today in the given zone.
+ * A malformed value is the format rule's concern, so it is not "before today".
+ */
+export function isBeforeToday(date: string, timeZone?: string, now: Date = new Date()): boolean {
+    return isIsoDate(date) && date < todayIso(timeZone, now);
+}
+
+/**
+ * Which field of a wall-clock slot is already over in the given zone, or `null`.
+ *
+ * A past day blames `date`; today with a start at or before the current minute
+ * blames `time`. The current minute counts as past because the server compares
+ * the exact start with the exact instant, and the seconds are never zero. A
+ * malformed value is not this function's concern: the schema's own format rule
+ * reports it.
+ */
+export function pastSlotField(
+    date: string,
+    time: string,
+    timeZone?: string,
+    now: Date = new Date(),
+): 'date' | 'time' | null {
+    if (!isIsoDate(date)) {
+        return null;
+    }
+
+    const current = wallClockNow(timeZone, now);
+
+    if (date < current.date) {
+        return 'date';
+    }
+
+    return date === current.date && /^\d{2}:\d{2}$/.test(time) && time <= current.time
+        ? 'time'
+        : null;
 }
