@@ -87,9 +87,14 @@ const onDragStart = (event: DragEvent, file: File): void => {
     }
 };
 
+/* Both `dragenter` and `dragover` must be cancelled for the tile to accept a drop. */
 const onDragOver = (event: DragEvent): void => {
     if (!disabled && dragged.value !== null) {
         event.preventDefault();
+
+        if (event.dataTransfer) {
+            event.dataTransfer.dropEffect = 'move';
+        }
     }
 };
 
@@ -153,6 +158,7 @@ const MOVE_CLASS =
                     :draggable="!disabled"
                     class="border-aq-shell-line bg-surface-100 dark:bg-surface-800 relative size-24 cursor-grab overflow-hidden rounded-lg border active:cursor-grabbing"
                     @dragstart="onDragStart($event, preview.file)"
+                    @dragenter="onDragOver"
                     @dragover="onDragOver"
                     @drop="onDrop($event, preview.file)"
                     @dragend="dragged = null"
@@ -160,7 +166,8 @@ const MOVE_CLASS =
                     <img
                         :src="preview.url"
                         :alt="`Preview ${index + 1}`"
-                        class="size-full object-cover"
+                        draggable="false"
+                        class="size-full object-contain select-none"
                     />
                     <GripVertical
                         class="text-aq-ink pointer-events-none absolute top-1 left-1 size-4 drop-shadow-sm"

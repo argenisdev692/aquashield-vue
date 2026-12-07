@@ -99,7 +99,7 @@ const sizeHint = `JPEG, PNG or WebP, up to ${PORTFOLIO_MAX_IMAGE_MB} MB each.`;
                             loading="lazy"
                             decoding="async"
                             draggable="false"
-                            class="size-full object-cover select-none"
+                            class="size-full object-contain select-none"
                         />
                         <Tag v-if="index === 0" class="bg-surface-0 absolute top-1.5 left-1.5">
                             Cover

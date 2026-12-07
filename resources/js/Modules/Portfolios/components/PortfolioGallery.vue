@@ -64,7 +64,7 @@ const onKeydown = (event: KeyboardEvent): void => {
                     height="240"
                     loading="lazy"
                     decoding="async"
-                    class="size-full object-cover transition-transform duration-200 group-hover:scale-[1.03] motion-reduce:transition-none"
+                    class="size-full object-contain transition-transform duration-200 group-hover:scale-[1.03] motion-reduce:transition-none"
                 />
             </button>
         </li>

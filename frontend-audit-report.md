@@ -8,41 +8,41 @@ itself changed nothing but this file. Section 0 records the fixes applied afterw
 
 Nothing was committed. Nothing was checked in a browser.
 
-| Finding | State | What changed |
-| ------- | ----- | ------------ |
-| H1 | Fixed | Tabs share the activity clock (`useIdleSession.ts`); unit tests |
-| M1 | Fixed | A failed sign out re-arms the timer; unit test |
-| M2 | Fixed | Job polls are in `EnforceIdleSession::UNATTENDED_ROUTES`; feature test |
-| M3 | Fixed, Back not verified | `Inertia::clearHistory()` in both middleware; `lib/session-teardown.ts` |
-| M4 | Fixed | `shouldStopPolling`; Studio notice and retry; tests |
-| M5 | Fixed, Linux CI not seen | `js/Pages` |
-| M6 | Fixed | Hidden maps moved to git-ignored `sourcemaps/` |
-| M7 | Fixed | "Part of the app did not load" notice with reload |
-| M8 | Fixed, browser not verified | `aria-disabled` on paging, sorting and page size; test |
-| M9 | Fixed | One live region announces the row summary; test |
-| M10 | Fixed, browser not verified | Pause control (`MotionToggle.vue`) on every layout |
-| M11 | **Partly** | `PHP_CLI_SERVER_WORKERS=4`; compression and cache headers still unchecked |
-| M12 | Fixed | `.opencode/`, `AGENTS.md`, mirrors, READMEs, records |
-| L1 | Fixed | `userMessage()`; a failed bulk write now re-reads the rows |
-| L2 | Fixed | Failure handlers on the Kanban, lead and dialog writes |
-| L3 | Fixed for typing | Search keystroke: 350 → 0 cell calls at 50 rows. Row toggle unchanged |
-| L4 | Applied, waterfall not measured | The page chunk is declared to `@vite` |
-| L5 | Fixed | Address results announced; editor `role="group"` |
-| L6 | **Open** | Needs a browser; TresJS docs do not say whether unmount disposes |
-| L7 | Fixed | All `.ts` type-checked; fixtures in 6 test files corrected |
-| L8 | Fixed | Job polls pause in hidden tabs |
+| Finding | State                           | What changed                                                              |
+| ------- | ------------------------------- | ------------------------------------------------------------------------- |
+| H1      | Fixed                           | Tabs share the activity clock (`useIdleSession.ts`); unit tests           |
+| M1      | Fixed                           | A failed sign out re-arms the timer; unit test                            |
+| M2      | Fixed                           | Job polls are in `EnforceIdleSession::UNATTENDED_ROUTES`; feature test    |
+| M3      | Fixed, Back not verified        | `Inertia::clearHistory()` in both middleware; `lib/session-teardown.ts`   |
+| M4      | Fixed                           | `shouldStopPolling`; Studio notice and retry; tests                       |
+| M5      | Fixed, Linux CI not seen        | `js/Pages`                                                                |
+| M6      | Fixed                           | Hidden maps moved to git-ignored `sourcemaps/`                            |
+| M7      | Fixed                           | "Part of the app did not load" notice with reload                         |
+| M8      | Fixed, browser not verified     | `aria-disabled` on paging, sorting and page size; test                    |
+| M9      | Fixed                           | One live region announces the row summary; test                           |
+| M10     | Fixed, browser not verified     | Pause control (`MotionToggle.vue`) on every layout                        |
+| M11     | **Partly**                      | `PHP_CLI_SERVER_WORKERS=4`; compression and cache headers still unchecked |
+| M12     | Fixed                           | `.opencode/`, `AGENTS.md`, mirrors, READMEs, records                      |
+| L1      | Fixed                           | `userMessage()`; a failed bulk write now re-reads the rows                |
+| L2      | Fixed                           | Failure handlers on the Kanban, lead and dialog writes                    |
+| L3      | Fixed for typing                | Search keystroke: 350 → 0 cell calls at 50 rows. Row toggle unchanged     |
+| L4      | Applied, waterfall not measured | The page chunk is declared to `@vite`                                     |
+| L5      | Fixed                           | Address results announced; editor `role="group"`                          |
+| L6      | **Open**                        | Needs a browser; TresJS docs do not say whether unmount disposes          |
+| L7      | Fixed                           | All `.ts` type-checked; fixtures in 6 test files corrected                |
+| L8      | Fixed                           | Job polls pause in hidden tabs                                            |
 
 ### Bundle, before and after (JS, gzip, production build)
 
-| Page | Before | After | Chunks |
-| ---- | ------ | ----- | ------ |
-| Entry | 113.2 KiB | 111.5 KiB | 3 → 4 |
-| `Welcome` | 172.5 KiB | 122.9 KiB | 10 → 6 |
-| `Auth/Login` | 185.8 KiB | 180.5 KiB | 52 → 43 |
-| `Dashboard` | 265.7 KiB | 254.7 KiB | 86 → 67 |
-| `Users/Index` | 286.3 KiB | 272.5 KiB | 97 → 68 |
+| Page                 | Before    | After     | Chunks   |
+| -------------------- | --------- | --------- | -------- |
+| Entry                | 113.2 KiB | 111.5 KiB | 3 → 4    |
+| `Welcome`            | 172.5 KiB | 122.9 KiB | 10 → 6   |
+| `Auth/Login`         | 185.8 KiB | 180.5 KiB | 52 → 43  |
+| `Dashboard`          | 265.7 KiB | 254.7 KiB | 86 → 67  |
+| `Users/Index`        | 286.3 KiB | 272.5 KiB | 97 → 68  |
 | `Availability/Index` | 298.1 KiB | 284.7 KiB | 109 → 84 |
-| `Settings/Profile` | 319.7 KiB | 306.1 KiB | 108 → 82 |
+| `Settings/Profile`   | 319.7 KiB | 306.1 KiB | 108 → 82 |
 
 CSS went from 25.5 to 25.8 KiB. Measured and rejected: grouping UI libraries into one chunk (entry
 grew to 164 KiB), a lazy command palette (1.3 KiB), and Zod namespace imports (no change).

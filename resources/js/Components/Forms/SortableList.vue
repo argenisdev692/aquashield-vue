@@ -91,9 +91,15 @@ const onDragStart = (event: DragEvent, id: string | number): void => {
     }
 };
 
+/* Both `dragenter` and `dragover` must be cancelled for the item to accept a drop. */
 const onDragOver = (event: DragEvent, id: string | number): void => {
     if (!disabled && dragged.value !== null) {
         event.preventDefault();
+
+        if (event.dataTransfer) {
+            event.dataTransfer.dropEffect = 'move';
+        }
+
         over.value = id;
     }
 };
@@ -143,6 +149,7 @@ const ICON_BUTTON =
                     )
                 "
                 @dragstart="onDragStart($event, item.id)"
+                @dragenter="onDragOver($event, item.id)"
                 @dragover="onDragOver($event, item.id)"
                 @drop="onDrop($event, index)"
                 @dragend="endDrag"

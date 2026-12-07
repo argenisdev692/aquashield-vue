@@ -304,6 +304,39 @@ describe('PortfolioGalleryManager', () => {
         expect(await a11yViolations(wrapper.element.parentElement ?? document.body)).toEqual([]);
     });
 
+    it('saves a pointer drag of one image onto another', async () => {
+        put.mockImplementation((_url, _data, options) => {
+            invoke(options, 'onFinish');
+        });
+        const wrapper = await render(PortfolioGalleryManager, { portfolioUuid: UUID, images });
+        const tiles = wrapper.findAll('li[draggable="true"]');
+        const dataTransfer = { effectAllowed: '', dropEffect: '', setData: vi.fn<() => void>() };
+
+        expect(tiles).toHaveLength(3);
+
+        await tiles[0]?.trigger('dragstart', { dataTransfer });
+        // The tile must accept the drag on enter and on over, or the browser refuses the drop.
+        const enter = new Event('dragenter', { cancelable: true });
+        const over = new Event('dragover', { cancelable: true });
+        tiles[2]?.element.dispatchEvent(enter);
+        tiles[2]?.element.dispatchEvent(over);
+        await tiles[2]?.trigger('drop', { dataTransfer });
+        await flushPromises();
+
+        expect(enter.defaultPrevented).toBe(true);
+        expect(over.defaultPrevented).toBe(true);
+        expect(put.mock.calls[0]?.[1]).toEqual({
+            order: [imageUuid(2), imageUuid(3), imageUuid(1)],
+        });
+    });
+
+    it('shows the whole image, never a crop', async () => {
+        const wrapper = await render(PortfolioGalleryManager, { portfolioUuid: UUID, images });
+
+        expect(wrapper.get('img').classes()).toContain('object-contain');
+        expect(wrapper.get('img').classes()).not.toContain('object-cover');
+    });
+
     it('uploads the images the moment they are chosen', async () => {
         const wrapper = await render(PortfolioGalleryManager, { portfolioUuid: UUID, images });
         const input = wrapper.get('input[type="file"]').element;

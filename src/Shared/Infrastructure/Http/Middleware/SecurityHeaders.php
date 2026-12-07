@@ -225,8 +225,11 @@ final class SecurityHeaders
             ...(array) config('security.headers.csp.connect_src', []),
             ...$external['connect-src'],
         ];
+        // `blob:` serves the object URLs of the image pickers' previews (files chosen
+        // but not yet uploaded). It only ever points at memory of the same page.
         $imgSrc = [
             "'self'",
+            'blob:',
             ...(array) config('security.headers.csp.img_src', []),
             ...$external['img-src'],
         ];
@@ -269,7 +272,7 @@ final class SecurityHeaders
             // Signed GET media (scene clips, voiceovers, the final video) lives
             // on the same R2 origins as the images, but `media-src` does not
             // inherit `img-src`; without this the preview elements are blocked.
-            'media-src' => $imgSrc,
+            'media-src' => array_values(array_diff($imgSrc, ['blob:'])),
             'font-src' => $fontSrc,
             'script-src' => $scriptSrc,
             'style-src' => $styleSrcElem,

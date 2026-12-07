@@ -116,6 +116,14 @@ it('keeps the rich-text html sink non-executable under the production csp', func
         ->not->toContain("'unsafe-eval'");
 });
 
+it('lets image previews of chosen files render without opening media-src to blob', function () {
+    $csp = (string) $this->get('/')->headers->get('Content-Security-Policy');
+
+    expect($csp)
+        ->toMatch('/img-src [^;]*\bblob:/')
+        ->not->toMatch('/media-src [^;]*\bblob:/');
+});
+
 it('does not add the upgrade directive to plain http requests', function () {
     $csp = (string) $this->get('/')->headers->get('Content-Security-Policy');
 
