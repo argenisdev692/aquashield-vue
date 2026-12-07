@@ -1,12 +1,13 @@
 <script setup lang="ts">
 /**
- * Multi-image input with previews, reorder and removal. Reorder is native drag
- * plus left and right buttons, so touch and keyboard users get the same move.
+ * Multi-image input with previews, reorder and removal. Reorder is a SortableJS
+ * drag (mouse and touch) plus left and right buttons for everyone else.
  */
-import { computed, shallowRef, useId } from 'vue';
+import { computed, shallowRef, useId, useTemplateRef } from 'vue';
 import { ArrowLeft, ArrowRight, GripVertical, Image as ImageIcon, X } from '@lucide/vue';
 import FieldShell from './FieldShell.vue';
 import { isImageFile, useFilePreviews } from './useFilePreviews';
+import { useSortableReorder } from './useSortableReorder';
 
 const {
     label,
@@ -31,7 +32,7 @@ const emit = defineEmits<{ blur: [] }>();
 
 const id = `${name.replace(/[^a-zA-Z0-9_-]/g, '-')}-${useId()}`;
 const previews = useFilePreviews(files);
-const dragged = shallowRef<File | null>(null);
+const previewList = useTemplateRef<HTMLElement>('previewList');
 const announcement = shallowRef('');
 const full = computed(() => maxFiles !== undefined && files.value.length >= maxFiles);
 
@@ -78,35 +79,17 @@ const remove = (file: File): void => {
     files.value = files.value.filter((entry) => entry !== file);
 };
 
-const onDragStart = (event: DragEvent, file: File): void => {
-    dragged.value = file;
+useSortableReorder(previewList, files, {
+    onMove: (from, to) => {
+        const file = previews.value[from]?.file;
+        const target = previews.value[to]?.file;
 
-    if (event.dataTransfer) {
-        event.dataTransfer.effectAllowed = 'move';
-        event.dataTransfer.setData('text/plain', file.name);
-    }
-};
-
-/* Both `dragenter` and `dragover` must be cancelled for the tile to accept a drop. */
-const onDragOver = (event: DragEvent): void => {
-    if (!disabled && dragged.value !== null) {
-        event.preventDefault();
-
-        if (event.dataTransfer) {
-            event.dataTransfer.dropEffect = 'move';
+        if (file !== undefined && target !== undefined) {
+            moveTo(file, files.value.indexOf(target));
         }
-    }
-};
-
-const onDrop = (event: DragEvent, target: File): void => {
-    event.preventDefault();
-
-    if (dragged.value !== null) {
-        moveTo(dragged.value, files.value.indexOf(target));
-    }
-
-    dragged.value = null;
-};
+    },
+    disabled: () => disabled,
+});
 
 const MOVE_CLASS =
     'text-aq-ink hover:bg-aq-void/40 focus-visible:outline-aq-accent flex size-6 items-center justify-center rounded-sm transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:pointer-events-none disabled:opacity-30';
@@ -149,19 +132,15 @@ const MOVE_CLASS =
 
             <ul
                 v-if="previews.length > 0"
+                ref="previewList"
                 class="flex flex-wrap gap-2"
                 :aria-label="`${label} images`"
             >
                 <li
                     v-for="(preview, index) in previews"
                     :key="preview.url"
-                    :draggable="!disabled"
+                    data-sortable-item
                     class="border-aq-shell-line bg-surface-100 dark:bg-surface-800 relative size-24 cursor-grab overflow-hidden rounded-lg border active:cursor-grabbing"
-                    @dragstart="onDragStart($event, preview.file)"
-                    @dragenter="onDragOver"
-                    @dragover="onDragOver"
-                    @drop="onDrop($event, preview.file)"
-                    @dragend="dragged = null"
                 >
                     <img
                         :src="preview.url"
@@ -175,6 +154,7 @@ const MOVE_CLASS =
                     />
                     <button
                         type="button"
+                        data-sortable-controls
                         :disabled="disabled"
                         :aria-label="`Remove ${preview.file.name}`"
                         class="bg-aq-danger text-aq-void hover:bg-aq-danger/80 focus-visible:outline-aq-accent absolute top-1 right-1 flex size-6 items-center justify-center rounded-full transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:pointer-events-none disabled:opacity-50"
@@ -183,6 +163,7 @@ const MOVE_CLASS =
                         <X class="size-3" aria-hidden="true" />
                     </button>
                     <div
+                        data-sortable-controls
                         class="bg-aq-void/55 absolute inset-x-0 bottom-0 flex items-center justify-between px-1 py-0.5"
                     >
                         <button

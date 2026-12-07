@@ -11,12 +11,30 @@ import { renderComposable } from '@/test/composable';
 
 type Visit = (url: string, data?: unknown, options?: Record<string, unknown>) => void;
 
-const { post, put, remove, upload, transforms } = vi.hoisted(() => ({
+const { post, put, remove, upload, transforms, sortable } = vi.hoisted(() => ({
+    /**
+     * The options each list handed to SortableJS, in mount order (the gallery, then its
+     * dropzone). jsdom cannot drag, so tests call them.
+     */
+    sortable: { lists: [] as Record<string, unknown>[] },
     post: vi.fn<(url: string, options: unknown) => void>(),
     put: vi.fn<Visit>(),
     upload: vi.fn<Visit>(),
     remove: vi.fn<(url: string, options?: Record<string, unknown>) => void>(),
     transforms: [] as ((data: Record<string, unknown>) => unknown)[],
+}));
+
+vi.mock('@vueuse/integrations/useSortable', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('@vueuse/integrations/useSortable')>()),
+    useSortable: (_el: unknown, _list: unknown, options: Record<string, unknown>) => {
+        sortable.lists.push(options);
+
+        return {
+            start: vi.fn<() => void>(),
+            stop: vi.fn<() => void>(),
+            option: vi.fn<() => void>(),
+        };
+    },
 }));
 
 vi.mock('@inertiajs/vue3', async (importOriginal) => {
@@ -67,6 +85,7 @@ enableAutoUnmount(afterEach);
 beforeEach(() => {
     vi.clearAllMocks();
     transforms.length = 0;
+    sortable.lists.length = 0;
     document.body.innerHTML = '';
 });
 
@@ -304,27 +323,31 @@ describe('PortfolioGalleryManager', () => {
         expect(await a11yViolations(wrapper.element.parentElement ?? document.body)).toEqual([]);
     });
 
-    it('saves a pointer drag of one image onto another', async () => {
+    it('saves a drag of the first image to the last place', async () => {
         put.mockImplementation((_url, _data, options) => {
             invoke(options, 'onFinish');
         });
         const wrapper = await render(PortfolioGalleryManager, { portfolioUuid: UUID, images });
-        const tiles = wrapper.findAll('li[draggable="true"]');
-        const dataTransfer = { effectAllowed: '', dropEffect: '', setData: vi.fn<() => void>() };
+        const tiles = wrapper.findAll('li[data-sortable-item]');
+        const gallery = sortable.lists[0];
+        const onUpdate = gallery?.onUpdate;
 
         expect(tiles).toHaveLength(3);
+        expect(gallery).toMatchObject({
+            draggable: '[data-sortable-item]',
+            filter: '[data-sortable-controls]',
+        });
+        expect(typeof onUpdate).toBe('function');
 
-        await tiles[0]?.trigger('dragstart', { dataTransfer });
-        // The tile must accept the drag on enter and on over, or the browser refuses the drop.
-        const enter = new Event('dragenter', { cancelable: true });
-        const over = new Event('dragover', { cancelable: true });
-        tiles[2]?.element.dispatchEvent(enter);
-        tiles[2]?.element.dispatchEvent(over);
-        await tiles[2]?.trigger('drop', { dataTransfer });
+        // SortableJS has already moved the node when it reports the drag.
+        const item = tiles[0]?.element as HTMLElement;
+        const from = item.parentElement as HTMLElement;
+        from.append(item);
+        (onUpdate as (event: unknown) => void)({ item, from, oldIndex: 0, newIndex: 2 });
         await flushPromises();
 
-        expect(enter.defaultPrevented).toBe(true);
-        expect(over.defaultPrevented).toBe(true);
+        // Vue stays the owner of the DOM: the node went back where it was.
+        expect(from.firstElementChild).toBe(item);
         expect(put.mock.calls[0]?.[1]).toEqual({
             order: [imageUuid(2), imageUuid(3), imageUuid(1)],
         });

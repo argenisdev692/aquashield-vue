@@ -1,14 +1,15 @@
 <script setup lang="ts" generic="T extends { id: string | number }">
 /**
  * Reorderable list for a client-owned draft (line items, stages) or a small,
- * fully loaded set (a gallery). Never use it on a paginated server list. Native
- * drag for the pointer; the grip also takes Arrow keys, Home and End, and two
- * buttons serve touch. `layout="grid"` lays the items out as cards, with the
+ * fully loaded set (a gallery). Never use it on a paginated server list. SortableJS
+ * drags with a mouse or a finger; the grip also takes Arrow keys, Home and End, and
+ * two buttons serve anyone who cannot drag. `layout="grid"` lays the items out as cards, with the
  * controls under the content and the `actions` slot after the move buttons.
  */
-import { computed, nextTick, shallowRef, useId, type HTMLAttributes } from 'vue';
+import { computed, nextTick, shallowRef, useId, useTemplateRef, type HTMLAttributes } from 'vue';
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, GripVertical } from '@lucide/vue';
 import { cn } from '@/lib/utils';
+import { useSortableReorder } from './useSortableReorder';
 
 const {
     itemLabel = undefined,
@@ -37,8 +38,7 @@ defineSlots<{
 }>();
 
 const grid = computed(() => layout === 'grid');
-const dragged = shallowRef<string | number | null>(null);
-const over = shallowRef<string | number | null>(null);
+const listElement = useTemplateRef<HTMLElement>('list');
 const announcement = shallowRef('');
 const instructionsId = useId();
 
@@ -82,44 +82,11 @@ const onKeydown = (event: KeyboardEvent, index: number): void => {
     }
 };
 
-const onDragStart = (event: DragEvent, id: string | number): void => {
-    dragged.value = id;
-
-    if (event.dataTransfer) {
-        event.dataTransfer.effectAllowed = 'move';
-        event.dataTransfer.setData('text/plain', String(id));
-    }
-};
-
-/* Both `dragenter` and `dragover` must be cancelled for the item to accept a drop. */
-const onDragOver = (event: DragEvent, id: string | number): void => {
-    if (!disabled && dragged.value !== null) {
-        event.preventDefault();
-
-        if (event.dataTransfer) {
-            event.dataTransfer.dropEffect = 'move';
-        }
-
-        over.value = id;
-    }
-};
-
-const endDrag = (): void => {
-    dragged.value = null;
-    over.value = null;
-};
-
-const onDrop = (event: DragEvent, index: number): void => {
-    if (dragged.value !== null) {
-        event.preventDefault();
-        void move(
-            items.value.findIndex((item) => item.id === dragged.value),
-            index,
-        );
-    }
-
-    endDrag();
-};
+useSortableReorder(listElement, items, {
+    onMove: (from, to) => void move(from, to),
+    disabled: () => disabled,
+    handle,
+});
 
 const ICON_BUTTON =
     'text-surface-500 hover:text-surface-700 focus-visible:outline-aq-accent dark:text-surface-300 dark:hover:text-surface-0 flex size-7 items-center justify-center rounded-sm transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:pointer-events-none disabled:opacity-30';
@@ -128,6 +95,7 @@ const ICON_BUTTON =
 <template>
     <div :class="cn('w-full', className)">
         <ul
+            ref="list"
             :aria-label="label"
             :class="
                 grid
@@ -138,25 +106,18 @@ const ICON_BUTTON =
             <li
                 v-for="(item, index) in items"
                 :key="item.id"
-                :draggable="!disabled && !handle"
+                data-sortable-item
                 :class="
                     cn(
                         'border-surface-300 bg-surface-0 dark:border-surface-700 dark:bg-surface-900 flex items-center rounded-md border transition-colors duration-150',
                         grid ? 'flex-wrap gap-2 p-2' : 'gap-3 px-3 py-2',
-                        dragged === item.id && 'opacity-50',
-                        over === item.id && 'border-aq-accent',
                         disabled && 'opacity-50',
                     )
                 "
-                @dragstart="onDragStart($event, item.id)"
-                @dragenter="onDragOver($event, item.id)"
-                @dragover="onDragOver($event, item.id)"
-                @drop="onDrop($event, index)"
-                @dragend="endDrag"
             >
                 <button
                     type="button"
-                    :draggable="!disabled && handle"
+                    data-sortable-handle
                     :disabled="disabled"
                     :class="cn(ICON_BUTTON, 'cursor-grab active:cursor-grabbing')"
                     :aria-label="`Reorder ${nameOf(item)}`"
@@ -171,7 +132,10 @@ const ICON_BUTTON =
                     <slot :item="item" :index="index" />
                 </div>
 
-                <div :class="cn('flex shrink-0 items-center gap-0.5', grid && 'ml-auto')">
+                <div
+                    data-sortable-controls
+                    :class="cn('flex shrink-0 items-center gap-0.5', grid && 'ml-auto')"
+                >
                     <button
                         type="button"
                         :class="ICON_BUTTON"
