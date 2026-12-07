@@ -1,17 +1,20 @@
 <script setup lang="ts" generic="T extends { id: string | number }">
 /**
- * Reorderable list for a client-owned draft (line items, stages). Never use it
- * on a paginated server list. Native drag for the pointer; the grip also takes
- * Arrow Up/Down, Home and End, and two buttons serve touch.
+ * Reorderable list for a client-owned draft (line items, stages) or a small,
+ * fully loaded set (a gallery). Never use it on a paginated server list. Native
+ * drag for the pointer; the grip also takes Arrow keys, Home and End, and two
+ * buttons serve touch. `layout="grid"` lays the items out as cards, with the
+ * controls under the content and the `actions` slot after the move buttons.
  */
-import { nextTick, shallowRef, useId, type HTMLAttributes } from 'vue';
-import { ArrowDown, ArrowUp, GripVertical } from '@lucide/vue';
+import { computed, nextTick, shallowRef, useId, type HTMLAttributes } from 'vue';
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, GripVertical } from '@lucide/vue';
 import { cn } from '@/lib/utils';
 
 const {
     itemLabel = undefined,
     disabled = false,
     handle = true,
+    layout = 'list',
     emptyText = 'Nothing to sort yet.',
     label = 'Sortable list',
     class: className = undefined,
@@ -20,14 +23,20 @@ const {
     disabled?: boolean;
     /** Drag from the grip only; `false` makes the whole row draggable. */
     handle?: boolean;
+    layout?: 'list' | 'grid';
     emptyText?: string;
     label?: string;
     class?: HTMLAttributes['class'];
 }>();
 
 const items = defineModel<T[]>('items', { required: true });
-defineSlots<{ default(props: { item: T; index: number }): unknown }>();
+defineSlots<{
+    default(props: { item: T; index: number }): unknown;
+    /** Extra controls after the move buttons, such as a remove button. */
+    actions?(props: { item: T; index: number }): unknown;
+}>();
 
+const grid = computed(() => layout === 'grid');
 const dragged = shallowRef<string | number | null>(null);
 const over = shallowRef<string | number | null>(null);
 const announcement = shallowRef('');
@@ -61,6 +70,7 @@ const onKeydown = (event: KeyboardEvent, index: number): void => {
     const targets: Record<string, number> = {
         ArrowUp: index - 1,
         ArrowDown: index + 1,
+        ...(grid.value ? { ArrowLeft: index - 1, ArrowRight: index + 1 } : {}),
         Home: 0,
         End: items.value.length - 1,
     };
@@ -111,14 +121,22 @@ const ICON_BUTTON =
 
 <template>
     <div :class="cn('w-full', className)">
-        <ul :aria-label="label" class="flex flex-col gap-2">
+        <ul
+            :aria-label="label"
+            :class="
+                grid
+                    ? 'grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5'
+                    : 'flex flex-col gap-2'
+            "
+        >
             <li
                 v-for="(item, index) in items"
                 :key="item.id"
                 :draggable="!disabled && !handle"
                 :class="
                     cn(
-                        'border-surface-300 bg-surface-0 dark:border-surface-700 dark:bg-surface-900 flex items-center gap-3 rounded-md border px-3 py-2 transition-colors duration-150',
+                        'border-surface-300 bg-surface-0 dark:border-surface-700 dark:bg-surface-900 flex items-center rounded-md border transition-colors duration-150',
+                        grid ? 'flex-wrap gap-2 p-2' : 'gap-3 px-3 py-2',
                         dragged === item.id && 'opacity-50',
                         over === item.id && 'border-aq-accent',
                         disabled && 'opacity-50',
@@ -136,33 +154,44 @@ const ICON_BUTTON =
                     :class="cn(ICON_BUTTON, 'cursor-grab active:cursor-grabbing')"
                     :aria-label="`Reorder ${nameOf(item)}`"
                     :aria-describedby="instructionsId"
-                    title="Drag, or press Arrow Up / Arrow Down"
+                    title="Drag, or use the arrow keys"
                     @keydown="onKeydown($event, index)"
                 >
                     <GripVertical class="size-4" aria-hidden="true" />
                 </button>
 
-                <div class="min-w-0 flex-1"><slot :item="item" :index="index" /></div>
+                <div :class="grid ? 'order-first min-w-0 basis-full' : 'min-w-0 flex-1'">
+                    <slot :item="item" :index="index" />
+                </div>
 
-                <div class="flex shrink-0 items-center gap-0.5">
+                <div :class="cn('flex shrink-0 items-center gap-0.5', grid && 'ml-auto')">
                     <button
                         type="button"
                         :class="ICON_BUTTON"
                         :disabled="disabled || index === 0"
-                        :aria-label="`Move ${nameOf(item)} up`"
+                        :aria-label="`Move ${nameOf(item)} ${grid ? 'earlier' : 'up'}`"
                         @click="move(index, index - 1)"
                     >
-                        <ArrowUp class="size-3.5" aria-hidden="true" />
+                        <component
+                            :is="grid ? ArrowLeft : ArrowUp"
+                            class="size-3.5"
+                            aria-hidden="true"
+                        />
                     </button>
                     <button
                         type="button"
                         :class="ICON_BUTTON"
                         :disabled="disabled || index === items.length - 1"
-                        :aria-label="`Move ${nameOf(item)} down`"
+                        :aria-label="`Move ${nameOf(item)} ${grid ? 'later' : 'down'}`"
                         @click="move(index, index + 1)"
                     >
-                        <ArrowDown class="size-3.5" aria-hidden="true" />
+                        <component
+                            :is="grid ? ArrowRight : ArrowDown"
+                            class="size-3.5"
+                            aria-hidden="true"
+                        />
                     </button>
+                    <slot name="actions" :item="item" :index="index" />
                 </div>
             </li>
         </ul>
@@ -174,8 +203,8 @@ const ICON_BUTTON =
             {{ emptyText }}
         </p>
         <p :id="instructionsId" class="sr-only">
-            Press Arrow Up or Arrow Down to move an item. Home and End move it to the start or end
-            of the list.
+            Press {{ grid ? 'an arrow key' : 'Arrow Up or Arrow Down' }} to move an item. Home and
+            End move it to the start or end of the list.
         </p>
         <p class="sr-only" aria-live="polite">{{ announcement }}</p>
     </div>

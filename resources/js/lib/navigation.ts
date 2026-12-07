@@ -23,7 +23,9 @@ import {
     Droplets,
     FileText,
     Film,
+    FolderKanban,
     Flag,
+    GalleryVertical,
     Handshake,
     History,
     Inbox,
@@ -158,6 +160,22 @@ export const PRIMARY_NAV: readonly NavItem[] = [
         keywords: 'campaigns ai studio video storyboard reels tiktok youtube meta ads marketing',
         section: 'content',
         permission: 'VIEW_ANY_CAMPAIGNS',
+    },
+    {
+        label: 'Portfolios',
+        href: '/portfolios',
+        icon: GalleryVertical,
+        keywords: 'portfolios gallery projects photos images before after work showcase',
+        section: 'content',
+        permission: 'VIEW_ANY_PORTFOLIO',
+    },
+    {
+        label: 'Project types',
+        href: '/project-types',
+        icon: FolderKanban,
+        keywords: 'project types portfolio categories kinds of job service category',
+        section: 'content',
+        permission: 'VIEW_ANY_PROJECT_TYPE',
     },
     {
         // The CompanyData module's one screen. Adding the module to the shell is

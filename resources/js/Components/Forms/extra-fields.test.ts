@@ -168,4 +168,29 @@ describe('SortableList', () => {
         expect(wrapper.props('items')).toEqual([{ id: 2 }, { id: 3 }, { id: 1 }]);
         expect(document.activeElement).toBe(grip);
     });
+
+    it('moves a grid item with the arrow keys and renders the actions slot', async () => {
+        const items = [{ id: 1 }, { id: 2 }, { id: 3 }];
+        const wrapper = mount(SortableList, {
+            attachTo: document.body,
+            props: {
+                items,
+                layout: 'grid',
+                'onUpdate:items': (next: unknown) =>
+                    void wrapper.setProps({ items: next as typeof items }),
+            },
+            slots: { actions: '<button type="button">Extra</button>' },
+        });
+
+        await wrapper
+            .get('button[aria-label="Reorder Item 1"]')
+            .trigger('keydown', { key: 'ArrowRight' });
+        await flushPromises();
+
+        expect(wrapper.props('items')).toEqual([{ id: 2 }, { id: 1 }, { id: 3 }]);
+        expect(
+            wrapper.findAll('button').filter((button) => button.text() === 'Extra'),
+        ).toHaveLength(3);
+        expect(wrapper.find('button[aria-label="Move Item 2 earlier"]').exists()).toBe(true);
+    });
 });
