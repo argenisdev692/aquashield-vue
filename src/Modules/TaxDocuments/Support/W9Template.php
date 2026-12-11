@@ -9,7 +9,6 @@ use Illuminate\Support\Facades\File;
 use Modules\TaxDocuments\Enums\TaxClassification;
 use Modules\TaxDocuments\Enums\TinType;
 use Modules\TaxDocuments\Models\W9Form;
-use RuntimeException;
 use Shared\Domain\Ports\HtmlPdfPort;
 use Shared\Domain\Ports\PrivateStoragePort;
 
@@ -52,12 +51,12 @@ final readonly class W9Template
      * The form that is printed: the copy in the private bucket, and only while it
      * is the approved one.
      *
-     * @throws RuntimeException when it is missing or is not the approved one
+     * @throws W9TemplateUnavailable when it is missing or is not the approved one
      */
     public function html(): string
     {
         $form = $this->stored()
-            ?? throw new RuntimeException('The W-9 form is not in the private bucket: '.self::STORAGE_KEY.'.');
+            ?? throw new W9TemplateUnavailable('The W-9 form is not in the private bucket: '.self::STORAGE_KEY.'.');
 
         return $this->approved($form, 'in the private bucket');
     }
@@ -74,7 +73,7 @@ final readonly class W9Template
      * The reviewed form in the repository: what the bucket must hold, and what
      * W9TemplateSeeder puts there.
      *
-     * @throws RuntimeException when the file is not the approved one
+     * @throws W9TemplateUnavailable when the file is not the approved one
      */
     public function bundled(): string
     {
@@ -149,7 +148,7 @@ final readonly class W9Template
     private function approved(string $form, string $where): string
     {
         if (! $this->matches($form)) {
-            throw new RuntimeException("The W-9 form {$where} is not the approved one.");
+            throw new W9TemplateUnavailable("The W-9 form {$where} is not the approved one.");
         }
 
         return str_replace("\r\n", "\n", $form);

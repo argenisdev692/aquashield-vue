@@ -12,6 +12,7 @@ use Modules\CompanyData\Models\CompanyData;
 use Modules\TaxDocuments\Models\TaxPayee;
 use Modules\TaxDocuments\Models\W9Form;
 use Modules\TaxDocuments\Support\W9CertificationWording;
+use Modules\TaxDocuments\Support\W9Template;
 use Modules\TaxDocuments\Tests\Support\TaxDocumentFixtures;
 
 uses(RefreshDatabase::class);
@@ -45,6 +46,24 @@ function webW9(): array
         'zip_code' => '77000',
         'tin_type' => 'ein',
         'tin' => '00-0004321',
+    ];
+}
+
+/**
+ * What the sign panel sends: the draft it showed and the signer's password.
+ *
+ * @param array<string, mixed> $overrides
+ * @return array<string, mixed>
+ */
+function webSigning(string $uuid, array $overrides = []): array
+{
+    return [
+        'signature_image' => WEB_SIGNATURE,
+        'certification' => true,
+        'certification_sha256' => W9CertificationWording::sha256(),
+        'draft_fingerprint' => W9Form::query()->where('uuid', $uuid)->firstOrFail()->fingerprint(),
+        'current_password' => 'password',
+        ...$overrides,
     ];
 }
 
@@ -158,16 +177,22 @@ it('gives the wording to the one who may sign, signs, and then freezes the form'
     $this->get("/w9-forms/{$uuid}")->assertInertia(fn (Assert $page) => $page
         ->where('abilities.can_sign_on_screen', true)
         ->where('certification.sha256', $wording)
-        ->where('signerName', $this->signer->name));
+        ->where('signerName', $this->signer->name)
+        ->where('form.fingerprint', fn (string $fingerprint): bool => strlen($fingerprint) === 64));
 
-    $this->post("/w9-forms/{$uuid}/sign", ['signature_image' => WEB_SIGNATURE, 'certification' => true, 'certification_sha256' => 'stale'])
+    $this->post("/w9-forms/{$uuid}/sign", webSigning($uuid, ['certification_sha256' => 'stale']))
         ->assertSessionHasErrors('certification_sha256');
-    $this->post("/w9-forms/{$uuid}/sign", ['signature_image' => WEB_SIGNATURE, 'certification_sha256' => $wording])
+    $this->post("/w9-forms/{$uuid}/sign", webSigning($uuid, ['certification' => false]))
         ->assertSessionHasErrors('certification');
-    $this->post("/w9-forms/{$uuid}/sign", ['signature_image' => WEB_SIGNATURE, 'certification' => true, 'certification_sha256' => $wording, 'signed_by_name' => 'Someone Else'])
+    $this->post("/w9-forms/{$uuid}/sign", webSigning($uuid, ['signed_by_name' => 'Someone Else']))
         ->assertSessionHasErrors('signed_by_name');
+    $this->post("/w9-forms/{$uuid}/sign", webSigning($uuid, ['current_password' => 'not-the-password']))
+        ->assertSessionHasErrors('current_password');
+    $this->post("/w9-forms/{$uuid}/sign", webSigning($uuid, ['current_password' => '']))
+        ->assertSessionHasErrors('current_password');
+    expect(W9Form::query()->firstOrFail()->status->value)->toBe('draft');
 
-    $this->post("/w9-forms/{$uuid}/sign", ['signature_image' => WEB_SIGNATURE, 'certification' => true, 'certification_sha256' => $wording])
+    $this->post("/w9-forms/{$uuid}/sign", webSigning($uuid))
         ->assertRedirect("/w9-forms/{$uuid}")
         ->assertSessionHas('status');
 
@@ -180,7 +205,7 @@ it('gives the wording to the one who may sign, signs, and then freezes the form'
 it('does not let an administrator sign for the company', function (): void {
     $uuid = webDraft($this->admin);
 
-    $this->post("/w9-forms/{$uuid}/sign", ['signature_image' => WEB_SIGNATURE, 'certification' => true, 'certification_sha256' => W9CertificationWording::sha256()])
+    $this->post("/w9-forms/{$uuid}/sign", webSigning($uuid))
         ->assertForbidden();
     expect(W9Form::query()->firstOrFail()->status->value)->toBe('draft');
 });
@@ -208,4 +233,70 @@ it('sends the form as an uncached attachment', function (): void {
         ->assertHeader('Content-Type', 'application/pdf')
         ->assertHeader('Content-Disposition', 'attachment; filename="w-9-v1-draft.pdf"')
         ->assertHeader('Cache-Control', 'no-store, private');
+});
+
+it('keeps the number and the signature out of the input flashed back after a refusal', function (): void {
+    $uuid = webDraft($this->signer);
+
+    $this->put("/w9-forms/{$uuid}", ['city' => 'Houston', 'state' => 'TEXAS', 'tin_type' => 'ein', 'tin' => '00-0004321'])
+        ->assertSessionHasErrors('state');
+
+    expect(session()->getOldInput())->toHaveKey('city')
+        ->not->toHaveKey('tin');
+
+    $this->post("/w9-forms/{$uuid}/sign", ['signature_image' => WEB_SIGNATURE, 'certification' => true, 'certification_sha256' => 'stale'])
+        ->assertSessionHasErrors('certification_sha256');
+
+    expect(session()->getOldInput())->toHaveKey('certification')
+        ->not->toHaveKey('signature_image');
+});
+
+it('tells the signer the form is not available, without signing or leaking where it lives', function (): void {
+    $uuid = webDraft($this->signer);
+    Storage::disk('r2_private')->delete(W9Template::STORAGE_KEY);
+
+    $this->post("/w9-forms/{$uuid}/sign", webSigning($uuid))
+        ->assertSessionHasErrors(['status' => 'The official W-9 form is not available right now. Ask an administrator to restore it.']);
+    $this->get("/w9-forms/{$uuid}/pdf")->assertStatus(503);
+
+    expect(W9Form::query()->firstOrFail()->status->value)->toBe('draft')
+        ->and(TaxDocumentFixtures::signedFiles())->toBe([]);
+});
+
+it('hands each screen only what it shows of the other forms and of the payee', function (): void {
+    $uuid = webDraft($this->signer);
+    $payee = TaxPayee::query()->firstOrFail();
+    // The form in force holds an address that only its own screen may carry.
+    $signed = W9Form::factory()->for($payee, 'payee')->signed()->create([
+        'version' => 2,
+        'name' => 'Hidden Named Person',
+        'address' => '9 Hidden Avenue',
+        'signed_by_name' => 'Ada Lovelace',
+    ]);
+
+    $form = $this->get("/w9-forms/{$uuid}")->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->where('payee.uuid', $payee->uuid)
+        ->where('payee.display_name', $payee->display_name)
+        ->missing('payee.current_form')
+        ->missing('payee.forms')
+        ->where('today', fn (string $day): bool => preg_match('/^\d{4}-\d{2}-\d{2}$/', $day) === 1));
+    $edit = $this->get("/w9-forms/{$uuid}/edit")->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->missing('payee.current_form')
+        ->missing('payee.forms'));
+    $history = $this->get("/tax-payees/{$payee->uuid}")->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->has('payee.forms', 2)
+        ->where('payee.forms.0.uuid', $signed->uuid)
+        ->where('payee.forms.0.signed_by_name', 'Ada Lovelace')
+        ->missing('payee.current_form')
+        ->missing('payee.forms.0.address')
+        ->missing('payee.forms.0.name')
+        ->missing('payee.forms.0.masked_tin')
+        ->missing('payee.forms.0.fingerprint'));
+
+    // Another form's address is on that form's screen alone.
+    foreach ([$form, $edit, $history] as $response) {
+        expect($response->getContent())->not->toContain('9 Hidden Avenue')->not->toContain('Hidden Named Person');
+    }
+
+    expect($history->getContent())->not->toContain('100 Sample Street');
 });

@@ -32,7 +32,7 @@ final readonly class SaveW9DraftAction
     public function create(TaxPayee $payee, array $attributes, User $actor): W9Form
     {
         return $this->transaction->run(function () use ($payee, $attributes, $actor): W9Form {
-            TaxPayee::query()->whereKey($payee->id)->lockForUpdate()->firstOrFail(['id']);
+            $lastVersion = (int) TaxPayee::query()->whereKey($payee->id)->lockForUpdate()->firstOrFail(['id', 'last_w9_version'])->last_w9_version;
 
             if ($payee->forms()->where('status', W9Status::Draft->value)->exists()) {
                 throw ValidationException::withMessages(['payee' => 'This payee already has a draft.']);
@@ -48,11 +48,16 @@ final readonly class SaveW9DraftAction
             $form->fill($attributes);
             $form->forceFill([
                 'tax_payee_id' => $payee->id,
-                'version' => ((int) $payee->forms()->max('version')) + 1,
+                // The larger of the two: a form written some other way is still counted.
+                'version' => max($lastVersion, (int) $payee->forms()->max('version')) + 1,
                 'created_by' => $actor->id,
             ]);
 
-            return $this->save($form);
+            $saved = $this->save($form);
+            // A number is given once: deleting this draft later must not free it.
+            TaxPayee::query()->whereKey($payee->id)->update(['last_w9_version' => $saved->version]);
+
+            return $saved;
         });
     }
 

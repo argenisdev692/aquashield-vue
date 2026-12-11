@@ -16,7 +16,7 @@ use Modules\TaxDocuments\Actions\DeleteW9DraftAction;
 use Modules\TaxDocuments\Actions\DownloadW9Action;
 use Modules\TaxDocuments\Actions\SaveW9DraftAction;
 use Modules\TaxDocuments\Actions\SignW9Action;
-use Modules\TaxDocuments\Data\TaxPayeeData;
+use Modules\TaxDocuments\Data\TaxPayeeRefData;
 use Modules\TaxDocuments\Data\W9CertificationData;
 use Modules\TaxDocuments\Data\W9FormAbilitiesData;
 use Modules\TaxDocuments\Data\W9FormData;
@@ -44,6 +44,8 @@ final readonly class W9FormController
             // What the signer reads, only for the one who may sign.
             'certification' => $abilities->canSignOnScreen ? W9CertificationData::forForm($form) : null,
             'signerName' => $actor->name,
+            // The day a paper signature is dated against: the company's, as the server checks it.
+            'today' => CarbonImmutable::now(W9Form::timezone())->toDateString(),
         ]);
     }
 
@@ -83,6 +85,7 @@ final readonly class W9FormController
             $this->actor($request),
             $request->ip(),
             $request->userAgent(),
+            $request->string('draft_fingerprint')->value(),
         );
 
         return to_route('w9-forms.show', ['uuid' => $uuid])->with('status', 'Form signed.');
@@ -100,7 +103,7 @@ final readonly class W9FormController
             $form,
             $scan,
             $request->string('signed_by_name')->value(),
-            CarbonImmutable::parse($request->string('signed_on')->value(), W9Form::timezone())->startOfDay()->utc(),
+            $request->signedOn(),
             $this->actor($request),
         );
 
@@ -121,19 +124,19 @@ final readonly class W9FormController
         ]);
     }
 
-    /** @return array{form: W9FormData, payee: TaxPayeeData} */
+    /** @return array{form: W9FormData, payee: TaxPayeeRefData} */
     private function props(W9Form $form): array
     {
         return [
             'form' => W9FormData::fromModel($form),
-            'payee' => TaxPayeeData::fromModel($form->payee),
+            'payee' => TaxPayeeRefData::fromModel($form->payee),
         ];
     }
 
     private function find(string $uuid): W9Form
     {
         return W9Form::query()
-            ->with('payee.currentForm:'.W9Form::DATA_COLUMNS)
+            ->with('payee:id,uuid,kind,display_name')
             ->where('uuid', $uuid)
             ->firstOrFail();
     }

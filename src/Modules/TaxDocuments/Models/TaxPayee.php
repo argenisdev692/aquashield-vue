@@ -32,6 +32,7 @@ use Spatie\Activitylog\Support\LogOptions;
  * @property int|null $company_data_id
  * @property int|null $user_id
  * @property string $display_name
+ * @property int $last_w9_version the highest version number ever given to one of its forms
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
@@ -42,7 +43,7 @@ final class TaxPayee extends Model
     use HasFactory, HasUuids, LogsActivity;
 
     /** @var list<string> */
-    protected $hidden = ['id', 'company_data_id', 'user_id'];
+    protected $hidden = ['id', 'company_data_id', 'user_id', 'last_w9_version'];
 
     /** @return array<int, string> */
     public function uniqueIds(): array

@@ -3,13 +3,13 @@ import { computed } from 'vue';
 import { Head } from '@inertiajs/vue3';
 import AppLayout from '@/layouts/AppLayout.vue';
 import PageHeader from '@/Components/PageHeader.vue';
-import W9DraftForm from '@/Modules/TaxDocuments/components/W9DraftForm.vue';
+import W9DraftForm from './components/W9DraftForm.vue';
 
 defineOptions({ layout: AppLayout, inheritAttrs: false });
 
 const { form, payee } = defineProps<{
     form: Modules.TaxDocuments.Data.W9FormData;
-    payee: Modules.TaxDocuments.Data.TaxPayeeData;
+    payee: Modules.TaxDocuments.Data.TaxPayeeRefData;
 }>();
 
 const title = computed(() => `Edit W-9, version ${form.version}`);

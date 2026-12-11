@@ -9,10 +9,12 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Laravel\Sanctum\Sanctum;
 use Modules\CompanyData\Models\CompanyData;
 use Modules\TaxDocuments\Enums\TaxClassification;
 use Modules\TaxDocuments\Enums\TinType;
 use Modules\TaxDocuments\Models\TaxPayee;
+use Modules\TaxDocuments\Models\W9Certification;
 use Modules\TaxDocuments\Models\W9Form;
 use Modules\TaxDocuments\Support\W9CertificationWording;
 use Modules\TaxDocuments\Support\W9Template;
@@ -66,19 +68,21 @@ function draftFor(User $actor, string $kind, array $fields = []): string
         ->json('data.uuid');
 }
 
-/** @return array<string, mixed> what the screen sends to sign */
-function signingPayload(string $signatureImage = W9_SIGNATURE): array
+/** @return array<string, mixed> what the screen sends to sign: the draft it showed and the signer's password */
+function signingPayload(string $uuid, string $signatureImage = W9_SIGNATURE): array
 {
     return [
         'signature_image' => $signatureImage,
         'certification' => true,
         'certification_sha256' => W9CertificationWording::sha256(),
+        'draft_fingerprint' => W9Form::query()->where('uuid', $uuid)->firstOrFail()->fingerprint(),
+        'current_password' => 'password',
     ];
 }
 
 function signW9(User $actor, string $uuid)
 {
-    return switchTo($actor)->postJson("/api/w9-forms/{$uuid}/sign", signingPayload());
+    return switchTo($actor)->postJson("/api/w9-forms/{$uuid}/sign", signingPayload($uuid));
 }
 
 /** Sanctum remembers the first user of a test, so the guards are dropped first. */
@@ -98,7 +102,7 @@ it('creates the company once, named from its own record', function (): void {
     $this->postJson('/api/tax-payees', ['kind' => 'vendor'])->assertUnprocessable()->assertJsonValidationErrors('display_name');
     $this->postJson('/api/tax-payees', ['kind' => 'vendor', 'display_name' => 'V', 'user_uuid' => $this->admin->uuid])
         ->assertJsonValidationErrors('user_uuid');
-    $this->getJson('/api/tax-payees?search=exam&kind=company')->assertOk()->assertJsonPath('meta.total', 1);
+    $this->getJson('/api/tax-payees?search=exam&kind=company')->assertOk()->assertJsonPath('total', 1);
 });
 
 it('returns a draft with the number masked and keeps it when left out', function (): void {
@@ -131,7 +135,7 @@ it('filters the payees by kind and treats the search term literally', function (
 
     $this->actingAs($this->admin, 'web')->getJson('/api/tax-payees?search=north_&kind=vendor')
         ->assertOk()
-        ->assertJsonPath('meta.total', 1)
+        ->assertJsonPath('total', 1)
         ->assertJsonPath('data.0.display_name', 'North_Roof');
     $this->getJson('/api/tax-payees?kind=other')->assertJsonValidationErrors('kind');
     $this->getJson('/api/tax-payees?per_page=101')->assertJsonValidationErrors('per_page');
@@ -208,9 +212,63 @@ it('refuses to sign an incomplete draft or without the certification', function 
 
     signW9($this->signer, $uuid)->assertUnprocessable()->assertJsonValidationErrors(['name', 'llc_classification']);
     switchTo($this->signer)->postJson("/api/w9-forms/{$uuid}/sign", ['signature_image' => 'data:text/html;base64,AA==', 'signed_by_name' => 'S'])
-        ->assertJsonValidationErrors(['signature_image', 'certification', 'certification_sha256', 'signed_by_name']);
+        ->assertJsonValidationErrors(['signature_image', 'certification', 'certification_sha256', 'draft_fingerprint', 'current_password', 'signed_by_name']);
 
     expect(TaxDocumentFixtures::signedFiles())->toBe([]);
+});
+
+it('refuses to sign a draft that was edited after the signer opened it', function (): void {
+    $uuid = draftFor($this->admin, 'company');
+    $shown = switchTo($this->signer)->getJson("/api/w9-forms/{$uuid}")->assertOk()->json('data.fingerprint');
+
+    expect($shown)->toBeString()->toHaveLength(64);
+
+    // An administrator, who cannot see the number, replaces it while the signer reads.
+    switchTo($this->admin)->putJson("/api/w9-forms/{$uuid}", ['tin_type' => 'ein', 'tin' => '00-0009999'])->assertOk();
+
+    switchTo($this->signer)->postJson("/api/w9-forms/{$uuid}/sign", [...signingPayload($uuid), 'draft_fingerprint' => $shown])
+        ->assertUnprocessable()->assertJsonValidationErrors('draft_fingerprint');
+
+    expect(W9Form::query()->value('status')->value)->toBe('draft')
+        ->and(W9Certification::query()->count())->toBe(0)
+        ->and(TaxDocumentFixtures::signedFiles())->toBe([]);
+
+    // Once the signer has read the new draft, it can be signed.
+    switchTo($this->signer)->postJson("/api/w9-forms/{$uuid}/sign", signingPayload($uuid))->assertOk();
+});
+
+it('hands out the fingerprint of a draft only', function (): void {
+    $uuid = draftFor($this->admin, 'company');
+
+    $this->getJson("/api/w9-forms/{$uuid}")->assertJsonPath('data.fingerprint', fn (mixed $value): bool => is_string($value));
+
+    signW9($this->signer, $uuid)->assertOk()->assertJsonPath('data.fingerprint', null);
+});
+
+it('asks the signer for the account password again', function (?string $password): void {
+    $uuid = draftFor($this->admin, 'company');
+
+    switchTo($this->signer)->postJson("/api/w9-forms/{$uuid}/sign", [...signingPayload($uuid), 'current_password' => $password])
+        ->assertUnprocessable()->assertJsonValidationErrors('current_password');
+
+    expect(W9Form::query()->value('status')->value)->toBe('draft')
+        ->and(W9Certification::query()->count())->toBe(0)
+        ->and(TaxDocumentFixtures::signedFiles())->toBe([]);
+})->with([
+    'wrong' => ['not-the-password'],
+    'empty' => [''],
+    'missing' => [null],
+]);
+
+it('checks the password of whoever holds the token, not only of a session', function (): void {
+    $uuid = draftFor($this->admin, 'company');
+
+    app('auth')->forgetGuards();
+    Sanctum::actingAs($this->signer, ['*']);
+
+    $this->postJson("/api/w9-forms/{$uuid}/sign", [...signingPayload($uuid), 'current_password' => 'not-the-password'])
+        ->assertJsonValidationErrors('current_password');
+    $this->postJson("/api/w9-forms/{$uuid}/sign", signingPayload($uuid))->assertOk();
 });
 
 /** A PNG data URI of one flat colour; `$transparency` runs from 0 (solid) to 127 (clear). */
@@ -230,7 +288,7 @@ function flatPng(int $width, int $height, int $shade, int $transparency): string
 it('refuses a signature that would print as nothing or is too large to decode', function (Closure $signature): void {
     $uuid = draftFor($this->admin, 'company');
 
-    switchTo($this->signer)->postJson("/api/w9-forms/{$uuid}/sign", signingPayload($signature()))
+    switchTo($this->signer)->postJson("/api/w9-forms/{$uuid}/sign", signingPayload($uuid, $signature()))
         ->assertUnprocessable()->assertJsonValidationErrors('signature_image');
 
     expect(W9Form::query()->value('status')->value)->toBe('draft')
@@ -367,7 +425,15 @@ it('keeps the date of a scan and refuses one that has not arrived there yet', fu
 it('lists a payee with its signed form', function (): void {
     signW9($this->signer, draftFor($this->admin, 'company'))->assertOk();
 
-    $this->getJson('/api/tax-payees')->assertOk()->assertJsonPath('data.0.current_form.status', 'signed');
+    $list = $this->getJson('/api/tax-payees')->assertOk()
+        ->assertJsonPath('data.0.current_form.status', 'signed')
+        ->assertJsonPath('current_page', 1)
+        ->assertJsonPath('per_page', 15)
+        ->getContent();
+
+    // A list says which form is in force, not what is written on it.
+    expect($list)->not->toContain('masked_tin')->not->toContain('address')->not->toContain('business_name')
+        ->and($list)->not->toContain('fingerprint');
 });
 
 it('does not clear the number type while a number is stored', function (): void {
@@ -414,4 +480,14 @@ it('is closed to guests and to other roles', function (): void {
     auth()->guard('web')->logout();
     $this->app['auth']->forgetGuards();
     $this->getJson("/api/w9-forms/{$uuid}")->assertUnauthorized();
+});
+
+it('does not give a deleted draft its version number to the next one', function (): void {
+    $uuid = draftFor($this->admin, 'company');
+    $payee = (string) TaxPayee::query()->value('uuid');
+
+    $this->deleteJson("/api/w9-forms/{$uuid}")->assertNoContent();
+    expect(W9Form::query()->count())->toBe(0);
+
+    $this->postJson("/api/tax-payees/{$payee}/w9-forms", completeW9())->assertCreated()->assertJsonPath('data.version', 2);
 });

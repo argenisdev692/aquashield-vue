@@ -73,6 +73,12 @@ final class W9Form extends Model
     /** The only columns that move once a form has left draft. */
     private const array CLOSED_MUTABLE = ['status', 'superseded_at', 'verified_at', 'verified_by', 'updated_at'];
 
+    /** What a list reads of a form, for eager loads: no name, address or number. */
+    public const string SUMMARY_COLUMNS = 'id,uuid,tax_payee_id,version,status,signed_at';
+
+    /** What a payee's version history reads of a form, for selects: no name, address or number. */
+    public const string VERSION_COLUMNS = 'id,uuid,tax_payee_id,version,status,signed_by_name,signed_at,created_at';
+
     /** What a screen reads, for eager loads. */
     public const string DATA_COLUMNS = 'id,uuid,tax_payee_id,version,status,form_revision,name,business_name,'
         .'tax_classification,llc_classification,other_classification,has_foreign_partners,exempt_payee_code,'
@@ -125,6 +131,28 @@ final class W9Form extends Model
     public function maskedTin(): ?string
     {
         return $this->tin === null || $this->tin_type === null ? null : $this->tin_type->mask($this->tin);
+    }
+
+    /**
+     * What a signer certifies, as one value. A signature carries the fingerprint of
+     * the draft that was on screen, so a draft edited meanwhile is refused instead
+     * of being signed unseen. It reads the stored columns only, so a row loaded with
+     * `DATA_COLUMNS` and a full row agree. Call it on a row read from the database
+     * (after `refresh()` for a new one): column defaults are not in a model just built.
+     */
+    public function fingerprint(): string
+    {
+        $content = [];
+
+        foreach ([...$this->getFillable(), 'version'] as $column) {
+            $value = $this->getAttributes()[$column] ?? null;
+            // A boolean is `true` in memory and `1` from the database.
+            $content[$column] = is_bool($value) ? (int) $value : $value;
+        }
+
+        ksort($content);
+
+        return hash('sha256', json_encode($content, JSON_THROW_ON_ERROR));
     }
 
     /** @return HasOne<W9Certification, $this> only a form signed on screen has one */

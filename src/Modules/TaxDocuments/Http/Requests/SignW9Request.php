@@ -43,6 +43,11 @@ final class SignW9Request extends FormRequest
             'signed_by_name' => ['prohibited'],
             'certification' => ['required', 'accepted'],
             'certification_sha256' => ['required', 'string', Rule::in([W9CertificationWording::sha256()])],
+            // Which draft was on screen: a draft edited since is refused by the action.
+            'draft_fingerprint' => ['required', 'string', 'size:64'],
+            // Signing is made under penalties of perjury: the account proves itself again.
+            // No guard is named, so it is the one that authenticated this request, session or token.
+            'current_password' => ['required', 'string', 'current_password'],
         ];
     }
 
@@ -52,6 +57,7 @@ final class SignW9Request extends FormRequest
         return [
             'signed_by_name.prohibited' => 'The signer is the account that signs.',
             'certification_sha256.in' => 'This is not the current certification wording. Read it again and accept it.',
+            'current_password.current_password' => 'The password is not correct.',
         ];
     }
 

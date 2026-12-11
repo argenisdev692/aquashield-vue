@@ -25262,42 +25262,11 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "",
+                        "description": "`TaxPayeeCollectionData`",
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "type": "array",
-                                            "items": {
-                                                "$ref": "#/components/schemas/TaxPayeeData"
-                                            }
-                                        },
-                                        "meta": {
-                                            "type": "object",
-                                            "properties": {
-                                                "current_page": {
-                                                    "type": "integer"
-                                                },
-                                                "last_page": {
-                                                    "type": "integer"
-                                                },
-                                                "total": {
-                                                    "type": "integer"
-                                                }
-                                            },
-                                            "required": [
-                                                "current_page",
-                                                "last_page",
-                                                "total"
-                                            ]
-                                        }
-                                    },
-                                    "required": [
-                                        "data",
-                                        "meta"
-                                    ]
+                                    "$ref": "#/components/schemas/TaxPayeeCollectionData"
                                 }
                             }
                         }
@@ -33713,6 +33682,12 @@
                             "string",
                             "null"
                         ]
+                    },
+                    "fingerprint": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
                     }
                 },
                 "required": [
@@ -35304,12 +35279,24 @@
                         "enum": [
                             "25be3b74be6aec3756b2c302780b46645499d7aa4c4759ebbe779bfac8892e78"
                         ]
+                    },
+                    "draft_fingerprint": {
+                        "type": "string",
+                        "description": "Which draft was on screen: a draft edited since is refused by the action.",
+                        "minLength": 64,
+                        "maxLength": 64
+                    },
+                    "current_password": {
+                        "type": "string",
+                        "description": "Signing is made under penalties of perjury: the account proves itself again.\nNo guard is named, so it is the one that authenticated this request, session or token."
                     }
                 },
                 "required": [
                     "signature_image",
                     "certification",
-                    "certification_sha256"
+                    "certification_sha256",
+                    "draft_fingerprint",
+                    "current_password"
                 ],
                 "title": "SignW9Request"
             },
@@ -37099,6 +37086,33 @@
                 ],
                 "title": "TaxClassification"
             },
+            "TaxPayeeCollectionData": {
+                "type": "object",
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/TaxPayeeSummaryData"
+                        }
+                    },
+                    "current_page": {
+                        "type": "integer"
+                    },
+                    "per_page": {
+                        "type": "integer"
+                    },
+                    "total": {
+                        "type": "integer"
+                    }
+                },
+                "required": [
+                    "data",
+                    "current_page",
+                    "per_page",
+                    "total"
+                ],
+                "title": "TaxPayeeCollectionData"
+            },
             "TaxPayeeData": {
                 "type": "object",
                 "properties": {
@@ -37128,6 +37142,29 @@
                     "forms"
                 ],
                 "title": "TaxPayeeData"
+            },
+            "TaxPayeeSummaryData": {
+                "type": "object",
+                "properties": {
+                    "uuid": {
+                        "type": "string"
+                    },
+                    "kind": {
+                        "type": "string"
+                    },
+                    "display_name": {
+                        "type": "string"
+                    },
+                    "current_form": {
+                        "$ref": "#/components/schemas/W9FormSummaryData"
+                    }
+                },
+                "required": [
+                    "uuid",
+                    "kind",
+                    "display_name"
+                ],
+                "title": "TaxPayeeSummaryData"
             },
             "TinType": {
                 "type": "string",
@@ -38854,6 +38891,12 @@
                             "string",
                             "null"
                         ]
+                    },
+                    "fingerprint": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
                     }
                 },
                 "required": [
@@ -38866,6 +38909,32 @@
                     "has_signed_copy"
                 ],
                 "title": "W9FormData"
+            },
+            "W9FormSummaryData": {
+                "type": "object",
+                "properties": {
+                    "uuid": {
+                        "type": "string"
+                    },
+                    "version": {
+                        "type": "integer"
+                    },
+                    "status": {
+                        "type": "string"
+                    },
+                    "signed_on": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    }
+                },
+                "required": [
+                    "uuid",
+                    "version",
+                    "status"
+                ],
+                "title": "W9FormSummaryData"
             },
             "ZoneCollectionData": {
                 "type": "object",

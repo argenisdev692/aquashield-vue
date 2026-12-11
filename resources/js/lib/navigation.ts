@@ -21,6 +21,7 @@ import {
     CloudLightning,
     Database,
     Droplets,
+    FileArchive,
     FileSignature,
     FileText,
     Film,
@@ -360,6 +361,14 @@ export const PRIMARY_NAV: readonly NavItem[] = [
         keywords: 'tax documents w-9 w9 taxpayer tin ein ssn vendor payee irs form sign',
         section: 'documents',
         permission: 'VIEW_ANY_TAX_DOCUMENT',
+    },
+    {
+        label: 'ESX files',
+        href: '/esx-files',
+        icon: FileArchive,
+        keywords: 'esx files xactimate estimate public adjuster share upload download',
+        section: 'documents',
+        permission: 'VIEW_ANY_ESX_FILE',
     },
 ];
 

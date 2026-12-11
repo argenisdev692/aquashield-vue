@@ -14,7 +14,7 @@ use Spatie\LaravelData\Mappers\SnakeCaseMapper;
 #[MapOutputName(SnakeCaseMapper::class)]
 final class TaxPayeeData extends Data
 {
-    /** @param list<W9FormData> $forms newest first; empty on lists */
+    /** @param list<W9FormData> $forms newest first; empty unless the history was asked for */
     public function __construct(
         public string $uuid,
         public PayeeKind $kind,

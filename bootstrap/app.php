@@ -35,6 +35,7 @@ use Modules\LeadAppointment\Domain\Exceptions\SlotUnavailableException;
 use Modules\SocialMedia\Domain\Exceptions\InvalidSocialMediaStatusTransitionException;
 use Modules\SocialMedia\Domain\Exceptions\SocialMediaContentNotFoundException;
 use Modules\SocialMedia\Domain\Exceptions\SocialMediaPlatformNotFoundException;
+use Modules\TaxDocuments\Support\W9TemplateUnavailable;
 use Shared\Infrastructure\Http\Middleware\AssignRequestId;
 use Shared\Infrastructure\Http\Middleware\SecurityHeaders;
 use Spatie\Permission\Middleware\PermissionMiddleware;
@@ -87,6 +88,10 @@ $app = Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        // A refused form is flashed back as old input. A taxpayer number and a
+        // drawn signature must never be written to the session that way.
+        $exceptions->dontFlash(['tin', 'signature_image']);
+
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
@@ -116,6 +121,18 @@ $app = Application::configure(basePath: dirname(__DIR__))
             }
 
             abort(404, $exception->getMessage());
+        });
+
+        // The official W-9 is missing or altered: nothing is printed or signed. The
+        // exception is still reported; the user is told it is not theirs to fix.
+        $exceptions->render(function (W9TemplateUnavailable $exception, Request $request) {
+            $message = 'The official W-9 form is not available right now. Ask an administrator to restore it.';
+
+            if ($request->is('api/*') || $request->expectsJson()) {
+                return response()->json(['message' => $message], 503);
+            }
+
+            return $request->isMethod('GET') ? abort(503, $message) : back()->withErrors(['status' => $message]);
         });
 
         $exceptions->render(function (InvalidSocialMediaStatusTransitionException $exception, Request $request) {

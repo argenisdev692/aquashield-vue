@@ -2290,7 +2290,7 @@ declare namespace Modules {
     namespace TaxDocuments {
         namespace Data {
             export type TaxPayeeCollectionData = {
-                data: Modules.TaxDocuments.Data.TaxPayeeData[];
+                data: Modules.TaxDocuments.Data.TaxPayeeSummaryData[];
                 current_page: number;
                 per_page: number;
                 total: number;
@@ -2307,6 +2307,23 @@ declare namespace Modules {
                 kind: Modules.TaxDocuments.Enums.PayeeKind | null;
                 page: number;
                 per_page: number;
+            };
+            export type TaxPayeeHistoryData = {
+                uuid: string;
+                kind: Modules.TaxDocuments.Enums.PayeeKind;
+                display_name: string;
+                forms: Modules.TaxDocuments.Data.W9FormVersionData[];
+            };
+            export type TaxPayeeRefData = {
+                uuid: string;
+                kind: Modules.TaxDocuments.Enums.PayeeKind;
+                display_name: string;
+            };
+            export type TaxPayeeSummaryData = {
+                uuid: string;
+                kind: Modules.TaxDocuments.Enums.PayeeKind;
+                display_name: string;
+                current_form: Modules.TaxDocuments.Data.W9FormSummaryData | null;
             };
             export type W9CertificationData = {
                 revision: string;
@@ -2349,6 +2366,21 @@ declare namespace Modules {
                 signed_at: string | null;
                 signed_on: string | null;
                 has_signed_copy: boolean;
+                created_at: string | null;
+                fingerprint: string | null;
+            };
+            export type W9FormSummaryData = {
+                uuid: string;
+                version: number;
+                status: Modules.TaxDocuments.Enums.W9Status;
+                signed_on: string | null;
+            };
+            export type W9FormVersionData = {
+                uuid: string;
+                version: number;
+                status: Modules.TaxDocuments.Enums.W9Status;
+                signed_by_name: string | null;
+                signed_on: string | null;
                 created_at: string | null;
             };
         }

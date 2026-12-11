@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-/** Mirrors `SignW9Request`: the drawn signature and the accepted wording. */
+/** Mirrors `SignW9Request`: the drawn signature, the accepted wording, the draft shown and the password. */
 export const signW9Schema = z.object({
     signature_image: z.string().min(1, 'Draw your signature'),
     certification: z.boolean().refine((accepted) => accepted, {
@@ -8,6 +8,10 @@ export const signW9Schema = z.object({
     }),
     /** Which wording was read; echoed back from the server. */
     certification_sha256: z.string(),
+    /** Which draft was on screen; echoed back so a draft edited since is refused. */
+    draft_fingerprint: z.string(),
+    /** Signing is made under penalties of perjury: the account proves itself again. */
+    current_password: z.string().min(1, 'Enter your password to sign'),
 });
 
 export type SignW9Form = z.infer<typeof signW9Schema>;

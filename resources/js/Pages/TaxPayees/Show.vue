@@ -13,21 +13,23 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/Com
 import {
     Table,
     TableBody,
+    TableCaption,
     TableCell,
     TableHead,
     TableHeader,
     TableRow,
 } from '@/Components/ui/table';
 import { Tag } from '@/Components/ui/tag';
-import { formatDateTime } from '@/lib/date';
+import { formatDateTime, formatIsoDate } from '@/lib/date';
 import { interruptibleWriteHandlers } from '@/lib/inertia-errors';
 import PayeeDialog from '@/Modules/TaxDocuments/components/PayeeDialog.vue';
+import { useW9Download } from '@/Modules/TaxDocuments/composables/useW9Download';
 import { PAYEE_KIND_LABELS, STATUS_LABELS, STATUS_VARIANTS } from '@/Modules/TaxDocuments/labels';
 
 defineOptions({ layout: AppLayout, inheritAttrs: false });
 
 const { payee, formAbilities, canCreate, canUpdate } = defineProps<{
-    payee: Modules.TaxDocuments.Data.TaxPayeeData;
+    payee: Modules.TaxDocuments.Data.TaxPayeeHistoryData;
     /** One entry per version, in the same order. */
     formAbilities: Modules.TaxDocuments.Data.W9FormAbilitiesData[];
     canCreate: boolean;
@@ -64,10 +66,8 @@ const startVersion = (): void => {
     );
 };
 
-/* A redirect to a file the server builds: the browser saves it, no Inertia visit. */
-const download = (uuid: string): void => {
-    window.location.assign(`/w9-forms/${uuid}/pdf`);
-};
+/* Fetched, so a refusal is a message here and not an error page in place of the app. */
+const { pending: downloading, error: downloadError, download } = useW9Download();
 </script>
 
 <template>
@@ -91,7 +91,7 @@ const download = (uuid: string): void => {
         </template>
     </PageHeader>
 
-    <FormAlert class="mt-4" :message="actionError" />
+    <FormAlert class="mt-4" :message="actionError ?? downloadError" />
 
     <Card class="mt-6">
         <CardHeader>
@@ -112,6 +112,9 @@ const download = (uuid: string): void => {
                 This payee has no W-9 yet.
             </p>
             <Table v-else>
+                <TableCaption class="sr-only">
+                    Versions of the W-9 of {{ payee.display_name }}, newest first
+                </TableCaption>
                 <TableHeader>
                     <TableRow>
                         <TableHead scope="col">Version</TableHead>
@@ -137,7 +140,9 @@ const download = (uuid: string): void => {
                             <NotSet v-else />
                         </TableCell>
                         <TableCell class="hidden md:table-cell">
-                            <template v-if="form.signed_on">{{ form.signed_on }}</template>
+                            <template v-if="form.signed_on">{{
+                                formatIsoDate(form.signed_on)
+                            }}</template>
                             <NotSet v-else />
                         </TableCell>
                         <TableCell class="hidden whitespace-nowrap tabular-nums lg:table-cell">
@@ -156,6 +161,8 @@ const download = (uuid: string): void => {
                                     v-if="abilitiesOf.get(form.uuid)?.can_download"
                                     size="sm"
                                     variant="outline"
+                                    :disabled="downloading !== null"
+                                    :aria-busy="downloading === form.uuid || undefined"
                                     @click="download(form.uuid)"
                                 >
                                     <Download class="size-4" aria-hidden="true" />

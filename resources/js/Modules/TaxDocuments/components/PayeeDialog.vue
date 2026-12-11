@@ -15,7 +15,7 @@ import { payeeSchema, type PayeeForm } from '../schemas/taxPayee';
 
 const { payee = undefined } = defineProps<{
     /** Present when renaming. */
-    payee?: Modules.TaxDocuments.Data.TaxPayeeData;
+    payee?: Modules.TaxDocuments.Data.TaxPayeeRefData;
 }>();
 
 const emit = defineEmits<{ close: [] }>();

@@ -44,6 +44,22 @@ it('stores the number as ciphertext and never serialises or audits it', function
         ->and(Activity::query()->get()->toJson())->not->toContain(FAKE_TIN)->not->toContain($stored);
 });
 
+it('fingerprints a draft the same whether it was loaded whole or by the columns a screen reads', function (): void {
+    $form = W9Form::factory()->create(['tin_type' => TinType::Ssn, 'tin' => FAKE_TIN, 'backup_withholding' => true]);
+    $partial = W9Form::query()->select(explode(',', W9Form::DATA_COLUMNS))->findOrFail($form->id);
+    $before = $form->fresh()->fingerprint();
+
+    expect($partial->fingerprint())->toBe($before);
+
+    $form->refresh()->update(['city' => 'Austin']);
+    $afterCity = $form->fresh()->fingerprint();
+
+    $form->refresh()->update(['tin' => '000009999']);
+
+    expect($afterCity)->not->toBe($before)
+        ->and($form->fresh()->fingerprint())->not->toBe($afterCity);
+});
+
 it('masks both kinds of number', function (TinType $type, string $masked): void {
     expect(W9Form::factory()->create(['tin_type' => $type, 'tin' => FAKE_TIN])->maskedTin())->toBe($masked);
 })->with([

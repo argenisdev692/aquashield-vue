@@ -8,6 +8,7 @@ import { computed, shallowRef, useTemplateRef } from 'vue';
 import { router } from '@inertiajs/vue3';
 import CheckboxField from '@/Components/Forms/CheckboxField.vue';
 import FormAlert from '@/Components/Forms/FormAlert.vue';
+import PasswordField from '@/Components/Forms/PasswordField.vue';
 import RadioGroupField from '@/Components/Forms/RadioGroupField.vue';
 import SelectField from '@/Components/Forms/SelectField.vue';
 import StickyFormBar from '@/Components/Forms/StickyFormBar.vue';
@@ -28,14 +29,14 @@ import {
     LLC_CLASSIFICATIONS,
     TAX_CLASSIFICATION_LABELS,
     TIN_TYPE_LABELS,
-} from '../labels';
+} from '@/Modules/TaxDocuments/labels';
 import {
     NO_CLASSIFICATION,
     w9DraftForm,
     w9DraftPayload,
     w9DraftSchema,
     type W9DraftForm,
-} from '../schemas/w9Draft';
+} from '@/Modules/TaxDocuments/schemas/w9Draft';
 
 /* Two roots (form and dialog). */
 defineOptions({ inheritAttrs: false });
@@ -356,8 +357,11 @@ const onSubmit = (): void => {
                     @update:model-value="setField('tin_type', $event === 'ssn' ? 'ssn' : 'ein')"
                     @blur="touch('tin_type')"
                 />
-                <!-- Never prefilled, autofilled or remembered: it is the most sensitive field here. -->
-                <TextField
+                <!--
+                    Never prefilled, autofilled or remembered, and hidden while typed (with the
+                    kit's show toggle): it is the most sensitive field here.
+                -->
+                <PasswordField
                     label="Taxpayer number"
                     name="tin"
                     inputmode="numeric"

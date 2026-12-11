@@ -14,6 +14,7 @@ use Illuminate\Validation\ValidationException;
 use Modules\TaxDocuments\Actions\CreateTaxPayeeAction;
 use Modules\TaxDocuments\Actions\RenameTaxPayeeAction;
 use Modules\TaxDocuments\Actions\SaveW9DraftAction;
+use Modules\TaxDocuments\Data\TaxPayeeCollectionData;
 use Modules\TaxDocuments\Data\TaxPayeeData;
 use Modules\TaxDocuments\Data\TaxPayeeFilterData;
 use Modules\TaxDocuments\Data\W9FormData;
@@ -38,16 +39,13 @@ final readonly class TaxPayeeController
     public function index(TaxPayeeFilterData $filters): JsonResponse
     {
         $page = TaxPayee::query()
-            ->with('currentForm:'.W9Form::DATA_COLUMNS)
+            ->with('currentForm:'.W9Form::SUMMARY_COLUMNS)
             ->matching($filters)
             ->orderBy('display_name')
             ->orderBy('id')
             ->paginate($filters->perPage, page: $filters->page);
 
-        return response()->json([
-            'data' => $page->getCollection()->map(static fn (TaxPayee $payee): TaxPayeeData => TaxPayeeData::fromModel($payee))->values(),
-            'meta' => ['current_page' => $page->currentPage(), 'last_page' => $page->lastPage(), 'total' => $page->total()],
-        ]);
+        return response()->json(TaxPayeeCollectionData::fromPaginator($page));
     }
 
     public function store(StoreTaxPayeeRequest $request, CreateTaxPayeeAction $create): JsonResponse

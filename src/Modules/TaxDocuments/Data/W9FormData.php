@@ -46,6 +46,8 @@ final class W9FormData extends Data
         public ?string $signedOn,
         public bool $hasSignedCopy,
         public ?string $createdAt,
+        // Only a draft can be signed: the signer sends this back with the signature.
+        public ?string $fingerprint,
     ) {}
 
     public static function fromModel(W9Form $form): self
@@ -79,6 +81,7 @@ final class W9FormData extends Data
             signedOn: $form->signed_at?->toImmutable()->setTimezone(W9Form::timezone())->toDateString(),
             hasSignedCopy: $form->signed_copy_path !== null,
             createdAt: $form->created_at?->toIso8601String(),
+            fingerprint: $form->status === W9Status::Draft ? $form->fingerprint() : null,
         );
     }
 }

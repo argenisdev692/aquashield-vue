@@ -10,11 +10,11 @@ use Spatie\LaravelData\Attributes\MapOutputName;
 use Spatie\LaravelData\Data;
 use Spatie\LaravelData\Mappers\SnakeCaseMapper;
 
-/** One page of the payee list screen. Needs `currentForm` loaded on every row. */
+/** One page of the payee list, for the screen and the API. Needs `currentForm` loaded on every row. */
 #[MapOutputName(SnakeCaseMapper::class)]
 final class TaxPayeeCollectionData extends Data
 {
-    /** @param list<TaxPayeeData> $data */
+    /** @param list<TaxPayeeSummaryData> $data */
     public function __construct(
         public array $data,
         public int $currentPage,
@@ -26,7 +26,7 @@ final class TaxPayeeCollectionData extends Data
     public static function fromPaginator(LengthAwarePaginator $paginator): self
     {
         return new self(
-            data: array_values(array_map(TaxPayeeData::fromModel(...), $paginator->items())),
+            data: array_values(array_map(TaxPayeeSummaryData::fromModel(...), $paginator->items())),
             currentPage: $paginator->currentPage(),
             perPage: $paginator->perPage(),
             total: $paginator->total(),

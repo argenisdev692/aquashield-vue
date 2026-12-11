@@ -16,6 +16,7 @@ use Modules\TaxDocuments\Models\W9Certification;
 use Modules\TaxDocuments\Models\W9Form;
 use Modules\TaxDocuments\Support\W9CertificationWording;
 use Modules\TaxDocuments\Support\W9Template;
+use Modules\TaxDocuments\Support\W9TemplateUnavailable;
 use Modules\TaxDocuments\Tests\Support\TaxDocumentFixtures;
 use Shared\Domain\Enums\Permission;
 use Spatie\Activitylog\Models\Activity;
@@ -45,10 +46,16 @@ function completeDraft(TaxPayee $payee, array $fields = []): W9Form
     ])->refresh();
 }
 
-/** @return array<string, mixed> */
-function acceptance(): array
+/** @return array<string, mixed> what the screen sends: the draft it showed, the wording and the signer's password */
+function acceptance(W9Form $form): array
 {
-    return ['signature_image' => SIGNING_IMAGE, 'certification' => true, 'certification_sha256' => W9CertificationWording::sha256()];
+    return [
+        'signature_image' => SIGNING_IMAGE,
+        'certification' => true,
+        'certification_sha256' => W9CertificationWording::sha256(),
+        'draft_fingerprint' => $form->fingerprint(),
+        'current_password' => 'password',
+    ];
 }
 
 it('lets no role sign or read the certification for a vendor or an individual', function (PayeeKind $kind): void {
@@ -56,10 +63,10 @@ it('lets no role sign or read the certification for a vendor or an individual', 
     $superAdmin = TaxDocumentFixtures::user('SUPER_ADMIN');
 
     $this->actingAs($superAdmin, 'web')->getJson("/api/w9-forms/{$form->uuid}/certification")->assertForbidden();
-    $this->postJson("/api/w9-forms/{$form->uuid}/sign", acceptance())->assertForbidden();
+    $this->postJson("/api/w9-forms/{$form->uuid}/sign", acceptance($form))->assertForbidden();
 
     // Not only the route: the action refuses whoever calls it.
-    expect(fn () => app(SignW9Action::class)->electronically($form, SIGNING_IMAGE, $superAdmin, null, null))
+    expect(fn () => app(SignW9Action::class)->electronically($form, SIGNING_IMAGE, $superAdmin, null, null, $form->fingerprint()))
         ->toThrow(AuthorizationException::class)
         ->and(W9Certification::query()->count())->toBe(0)
         ->and(TaxDocumentFixtures::signedFiles())->toBe([]);
@@ -72,11 +79,11 @@ it('takes its own permission to sign for the company', function (): void {
     $form = completeDraft(TaxDocumentFixtures::companyPayee());
     $admin = TaxDocumentFixtures::user('ADMIN');
 
-    $this->actingAs($admin, 'web')->postJson("/api/w9-forms/{$form->uuid}/sign", acceptance())->assertForbidden();
+    $this->actingAs($admin, 'web')->postJson("/api/w9-forms/{$form->uuid}/sign", acceptance($form))->assertForbidden();
 
     $admin->givePermissionTo(Permission::SignTaxDocument->value);
 
-    $this->actingAs($admin->fresh(), 'web')->postJson("/api/w9-forms/{$form->uuid}/sign", acceptance())->assertOk();
+    $this->actingAs($admin->fresh(), 'web')->postJson("/api/w9-forms/{$form->uuid}/sign", acceptance($form))->assertOk();
 });
 
 it('shows the wording to accept and refuses any other', function (): void {
@@ -89,11 +96,11 @@ it('shows the wording to accept and refuses any other', function (): void {
         ->assertJsonPath('data.sha256', W9CertificationWording::sha256())
         ->assertJsonPath('data.item2_struck', true);
 
-    $this->postJson("/api/w9-forms/{$form->uuid}/sign", [...acceptance(), 'certification_sha256' => hash('sha256', 'other words')])
+    $this->postJson("/api/w9-forms/{$form->uuid}/sign", [...acceptance($form), 'certification_sha256' => hash('sha256', 'other words')])
         ->assertJsonValidationErrors('certification_sha256');
-    $this->postJson("/api/w9-forms/{$form->uuid}/sign", [...acceptance(), 'certification' => false])
+    $this->postJson("/api/w9-forms/{$form->uuid}/sign", [...acceptance($form), 'certification' => false])
         ->assertJsonValidationErrors('certification');
-    $this->postJson("/api/w9-forms/{$form->uuid}/sign", [...acceptance(), 'signed_by_name' => 'Somebody Else'])
+    $this->postJson("/api/w9-forms/{$form->uuid}/sign", [...acceptance($form), 'signed_by_name' => 'Somebody Else'])
         ->assertJsonValidationErrors('signed_by_name');
 
     expect(W9Certification::query()->count())->toBe(0);
@@ -106,7 +113,7 @@ it('records who accepted what, from where, and keeps the record as written', fun
     $this->actingAs($signer, 'web')
         ->withServerVariables(['REMOTE_ADDR' => '203.0.113.7'])
         ->withHeader('User-Agent', 'ExampleBrowser/1.0')
-        ->postJson("/api/w9-forms/{$form->uuid}/sign", acceptance())
+        ->postJson("/api/w9-forms/{$form->uuid}/sign", acceptance($form))
         ->assertOk()
         ->assertJsonPath('data.signed_by_name', $signer->name);
 
@@ -158,7 +165,7 @@ it('prints nothing from a copy in the bucket that was edited', function (): void
     $altered = str_replace('penalties of perjury', 'no penalty at all', app(W9Template::class)->bundled());
     Storage::disk('r2_private')->put(W9Template::STORAGE_KEY, $altered);
 
-    expect(fn () => app(W9Template::class)->html())->toThrow(RuntimeException::class, 'not the approved one');
+    expect(fn () => app(W9Template::class)->html())->toThrow(W9TemplateUnavailable::class, 'not the approved one');
 });
 
 it('prints nothing, and signs nothing, while the bucket has no form', function (): void {
@@ -166,8 +173,9 @@ it('prints nothing, and signs nothing, while the bucket has no form', function (
     Storage::disk('r2_private')->delete(W9Template::STORAGE_KEY);
 
     $this->actingAs(TaxDocumentFixtures::user('SUPER_ADMIN'), 'web')
-        ->postJson("/api/w9-forms/{$form->uuid}/sign", acceptance())
-        ->assertServerError();
+        ->postJson("/api/w9-forms/{$form->uuid}/sign", acceptance($form))
+        ->assertStatus(503)
+        ->assertJsonPath('message', 'The official W-9 form is not available right now. Ask an administrator to restore it.');
 
     expect($form->refresh()->status->value)->toBe('draft')
         ->and(W9Certification::query()->count())->toBe(0)
@@ -184,5 +192,5 @@ it('accepts the approved form in the bucket whatever its line endings', function
 it('does not print an altered form from the repository into the bucket either', function (): void {
     File::shouldReceive('get')->andReturn('<html>altered</html>');
 
-    expect(fn () => app(W9Template::class)->bundled())->toThrow(RuntimeException::class, 'not the approved one');
+    expect(fn () => app(W9Template::class)->bundled())->toThrow(W9TemplateUnavailable::class, 'not the approved one');
 });

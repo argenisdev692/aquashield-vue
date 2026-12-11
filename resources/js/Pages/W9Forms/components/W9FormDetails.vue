@@ -4,13 +4,13 @@ import { computed } from 'vue';
 import NotSet from '@/Components/NotSet.vue';
 import { Card, CardContent, CardHeader, CardTitle } from '@/Components/ui/card';
 import { Tag } from '@/Components/ui/tag';
-import { formatDateTime } from '@/lib/date';
+import { formatDateTime, formatIsoDate } from '@/lib/date';
 import {
     STATUS_LABELS,
     STATUS_VARIANTS,
     TAX_CLASSIFICATION_LABELS,
     TIN_TYPE_LABELS,
-} from '../labels';
+} from '@/Modules/TaxDocuments/labels';
 
 const { form } = defineProps<{ form: Modules.TaxDocuments.Data.W9FormData }>();
 
@@ -88,7 +88,7 @@ const sections = computed(() => [
         title: 'Signature',
         rows: [
             { label: 'Signed by', value: form.signed_by_name },
-            { label: 'Signed on', value: form.signed_on },
+            { label: 'Signed on', value: formatIsoDate(form.signed_on) },
             { label: 'Recorded', value: formatDateTime(form.signed_at) },
             { label: 'Signed copy', value: form.has_signed_copy ? 'Stored privately' : null },
         ],

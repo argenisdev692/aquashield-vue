@@ -11,7 +11,8 @@ import { a11yViolations } from '@/test/a11y';
 type Values = Record<string, unknown>;
 type SubmittedForm = { data: () => Values };
 
-const { post, put, remove, routerPost, transforms, forms } = vi.hoisted(() => ({
+const { post, put, remove, routerPost, transforms, forms, downloadFile } = vi.hoisted(() => ({
+    downloadFile: vi.fn<(path: string, signal?: AbortSignal) => Promise<unknown>>(),
     post: vi.fn<(url: string, options: unknown) => void>(),
     put: vi.fn<(url: string, options: unknown) => void>(),
     remove: vi.fn<(url: string, options?: Record<string, unknown>) => void>(),
@@ -51,6 +52,14 @@ vi.mock('@inertiajs/vue3', async (importOriginal) => {
     };
 });
 
+vi.mock('@/lib/http', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('@/lib/http')>()),
+    downloadFile,
+}));
+vi.mock('@/lib/download', () => ({
+    saveDownloadedFile: vi.fn<(blob: Blob, filename: string | null, fallback: string) => void>(),
+}));
+
 /* jsdom has no canvas: the pad is replaced by a button that "draws". */
 const SIGNATURE = 'data:image/png;base64,AAAA';
 const SignatureStub = defineComponent({
@@ -75,15 +84,19 @@ const SignatureStub = defineComponent({
         ],
 });
 
+import DateField from '@/Components/Forms/DateField.vue';
+import FileDropzone from '@/Components/Forms/FileDropzone.vue';
+import { HttpRequestError } from '@/lib/http';
 import PayeeDialog from './components/PayeeDialog.vue';
-import W9DraftForm from './components/W9DraftForm.vue';
-import W9ScanPanel from './components/W9ScanPanel.vue';
-import W9SignPanel from './components/W9SignPanel.vue';
+import W9DraftForm from '@/Pages/W9Forms/components/W9DraftForm.vue';
+import W9ScanPanel from '@/Pages/W9Forms/components/W9ScanPanel.vue';
+import W9SignPanel from '@/Pages/W9Forms/components/W9SignPanel.vue';
 import { NO_CLASSIFICATION, w9DraftForm, w9DraftPayload, w9DraftSchema } from './schemas/w9Draft';
 import { payeeSchema } from './schemas/taxPayee';
 import { scanW9Schema, signW9Schema } from './schemas/w9Signing';
 import PayeeIndex from '@/Pages/TaxPayees/Index.vue';
 import PayeeShow from '@/Pages/TaxPayees/Show.vue';
+import FormEdit from '@/Pages/W9Forms/Edit.vue';
 import FormShow from '@/Pages/W9Forms/Show.vue';
 
 enableAutoUnmount(afterEach);
@@ -125,6 +138,7 @@ const draft: Modules.TaxDocuments.Data.W9FormData = {
     signed_on: null,
     has_signed_copy: false,
     created_at: '2026-12-04T10:00:00+00:00',
+    fingerprint: 'f'.repeat(64),
 };
 
 const signed: Modules.TaxDocuments.Data.W9FormData = {
@@ -136,14 +150,44 @@ const signed: Modules.TaxDocuments.Data.W9FormData = {
     signed_on: '2026-11-01',
     signed_at: '2026-11-01T15:00:00+00:00',
     has_signed_copy: true,
+    fingerprint: null,
 };
 
-const payee: Modules.TaxDocuments.Data.TaxPayeeData = {
+/* Which payee a form screen is about: no form written on it. */
+const payee: Modules.TaxDocuments.Data.TaxPayeeRefData = {
     uuid: PAYEE_UUID,
     kind: 'company',
     display_name: 'Example Co',
-    current_form: signed,
-    forms: [draft, signed],
+};
+
+/* A row of a version history: which version and who signed it, not what it says. */
+const versionOf = (
+    form: Modules.TaxDocuments.Data.W9FormData,
+): Modules.TaxDocuments.Data.W9FormVersionData => ({
+    uuid: form.uuid,
+    version: form.version,
+    status: form.status,
+    signed_by_name: form.signed_by_name,
+    signed_on: form.signed_on,
+    created_at: form.created_at,
+});
+
+const history: Modules.TaxDocuments.Data.TaxPayeeHistoryData = {
+    ...payee,
+    forms: [versionOf(draft), versionOf(signed)],
+};
+
+/* A row of the list: which form is in force, not what is written on it. */
+const summary: Modules.TaxDocuments.Data.TaxPayeeSummaryData = {
+    uuid: PAYEE_UUID,
+    kind: 'company',
+    display_name: 'Example Co',
+    current_form: {
+        uuid: signed.uuid,
+        version: signed.version,
+        status: signed.status,
+        signed_on: signed.signed_on,
+    },
 };
 
 const abilities = (
@@ -265,14 +309,17 @@ describe('payee, signing and scan schemas', () => {
         ).toBe(false);
     });
 
-    it('needs a drawn signature and an accepted certification', () => {
+    it('needs a drawn signature, an accepted certification and the account password', () => {
         const ready = {
             signature_image: SIGNATURE,
             certification: true,
             certification_sha256: 'x',
+            draft_fingerprint: 'f'.repeat(64),
+            current_password: 'the-account-password',
         };
 
         expect(signW9Schema.safeParse(ready).success).toBe(true);
+        expect(signW9Schema.safeParse({ ...ready, current_password: '' }).success).toBe(false);
         expect(signW9Schema.safeParse({ ...ready, certification: false }).success).toBe(false);
         expect(signW9Schema.safeParse({ ...ready, signature_image: '' }).success).toBe(false);
     });
@@ -299,6 +346,21 @@ describe('W9DraftForm', () => {
         expect(tin.attributes('autocomplete')).toBe('off');
         expect(wrapper.text()).toContain('On file: **-***4321');
         expect(wrapper.text()).toContain('LLC tax classification');
+    });
+
+    it('hides the number while it is typed, and only shows it when asked', async () => {
+        const wrapper = await render(W9DraftForm, { form: draft });
+        const tin = wrapper.get<HTMLInputElement>('input[name="tin"]');
+
+        expect(tin.attributes('type')).toBe('password');
+        expect(tin.attributes('inputmode')).toBe('numeric');
+        expect(tin.attributes('spellcheck')).toBe('false');
+
+        const toggle = tin.element.parentElement?.querySelector('button');
+        toggle?.click();
+        await flushPromises();
+
+        expect(wrapper.get('input[name="tin"]').attributes('type')).toBe('text');
     });
 
     it('saves through the draft’s route, without a number when none was typed', async () => {
@@ -328,7 +390,12 @@ describe('W9DraftForm', () => {
 });
 
 describe('W9SignPanel', () => {
-    const props = { formUuid: FORM_UUID, certification, signerName: 'Grace Hopper' };
+    const props = {
+        formUuid: FORM_UUID,
+        certification,
+        signerName: 'Grace Hopper',
+        fingerprint: draft.fingerprint,
+    };
 
     it('shows the wording and who signs, as plain text', async () => {
         const wrapper = await render(W9SignPanel, props);
@@ -350,6 +417,7 @@ describe('W9SignPanel', () => {
         expect(wrapper.text()).toContain('Accept the certification to sign');
 
         await wrapper.get('button[role="checkbox"]').trigger('click');
+        await wrapper.get('input[name="current_password"]').setValue('the-account-password');
         await wrapper.get('form').trigger('submit');
         await flushPromises();
 
@@ -358,7 +426,82 @@ describe('W9SignPanel', () => {
             certification: true,
             signature_image: SIGNATURE,
             certification_sha256: certification.sha256,
+            draft_fingerprint: draft.fingerprint,
+            current_password: 'the-account-password',
         });
+    });
+
+    it('does not sign without the account password', async () => {
+        const wrapper = await render(W9SignPanel, props);
+
+        await wrapper.get('[data-testid="draw"]').trigger('click');
+        await wrapper.get('button[role="checkbox"]').trigger('click');
+        await wrapper.get('form').trigger('submit');
+        await flushPromises();
+
+        expect(post).not.toHaveBeenCalled();
+        expect(wrapper.text()).toContain('Enter your password to sign');
+    });
+
+    it.each([
+        ['the draft changes', { fingerprint: 'e'.repeat(64) }, 'draft_fingerprint', 'e'.repeat(64)],
+        [
+            'the wording changes',
+            { certification: { ...certification, sha256: 'b'.repeat(64) } },
+            'certification_sha256',
+            'b'.repeat(64),
+        ],
+    ])(
+        'takes what is on screen and asks for the acceptance again when %s',
+        async (_name, change, field, value) => {
+            const wrapper = await render(W9SignPanel, props);
+            const box = (): HTMLElement =>
+                wrapper.get<HTMLElement>('button[role="checkbox"]').element;
+
+            await wrapper.get('[data-testid="draw"]').trigger('click');
+            await box().click();
+            await wrapper.get('input[name="current_password"]').setValue('the-account-password');
+            expect(box().getAttribute('aria-checked')).toBe('true');
+
+            // A refusal reloads the page; the panel keeps what was typed.
+            await wrapper.setProps(change);
+            await flushPromises();
+
+            expect(box().getAttribute('aria-checked')).toBe('false');
+
+            await wrapper.get('form').trigger('submit');
+            await flushPromises();
+
+            expect(post).not.toHaveBeenCalled();
+            expect(wrapper.text()).toContain('Accept the certification to sign');
+
+            // Having read it, the signer accepts, and what is sent is what is on screen.
+            await box().click();
+            await wrapper.get('form').trigger('submit');
+            await flushPromises();
+
+            expect(lastForm()).toMatchObject({
+                [field]: value,
+                certification: true,
+                current_password: 'the-account-password',
+            });
+        },
+    );
+
+    it('does not keep a refused password for the next attempt', async () => {
+        const wrapper = await render(W9SignPanel, props);
+
+        await wrapper.get('[data-testid="draw"]').trigger('click');
+        await wrapper.get('button[role="checkbox"]').trigger('click');
+        await wrapper.get('input[name="current_password"]').setValue('not-the-password');
+        await wrapper.get('form').trigger('submit');
+        await flushPromises();
+
+        const options = post.mock.calls[0]?.[1] as { onError?: () => void } | undefined;
+        options?.onError?.();
+        await flushPromises();
+
+        expect(lastForm().current_password).toBe('');
     });
 
     it('does not sign without a drawn signature', async () => {
@@ -374,8 +517,24 @@ describe('W9SignPanel', () => {
 });
 
 describe('W9ScanPanel', () => {
+    const props = { formUuid: FORM_UUID, version: 2, today: '2026-12-11' };
+
+    const fill = async (wrapper: Awaited<ReturnType<typeof render>>): Promise<void> => {
+        wrapper
+            .getComponent(FileDropzone)
+            .vm.$emit('update:files', [new File(['%PDF-'], 'signed.pdf')]);
+        await wrapper.get('input[name="signed_by_name"]').setValue('A Vendor');
+        wrapper.getComponent(DateField).vm.$emit('update:modelValue', '2026-12-01');
+        await flushPromises();
+    };
+
+    const dialogButton = (label: string): HTMLButtonElement | undefined =>
+        [...document.body.querySelectorAll('button')].find(
+            (button) => button.textContent?.trim() === label && button.closest('[role="dialog"]'),
+        );
+
     it('needs the file, who signed and when', async () => {
-        const wrapper = await render(W9ScanPanel, { formUuid: FORM_UUID });
+        const wrapper = await render(W9ScanPanel, props);
 
         await wrapper.get('form').trigger('submit');
         await flushPromises();
@@ -384,6 +543,47 @@ describe('W9ScanPanel', () => {
         expect(wrapper.text()).toContain('Choose the scanned PDF');
         expect(wrapper.text()).toContain('Enter who signed');
         expect(await a11yViolations(wrapper.element.parentElement ?? document.body)).toEqual([]);
+    });
+
+    it('dates a paper signature no later than the company’s today', async () => {
+        const wrapper = await render(W9ScanPanel, props);
+
+        expect(wrapper.get('input[name="signed_on"]').attributes('max')).toBe('2026-12-11');
+    });
+
+    it('sends nothing until the filer has read what filing does', async () => {
+        const wrapper = await render(W9ScanPanel, props);
+        await fill(wrapper);
+
+        await wrapper.get('form').trigger('submit');
+        await flushPromises();
+
+        expect(post).not.toHaveBeenCalled();
+        expect(document.body.textContent).toContain('File this signed copy?');
+        expect(document.body.textContent).toContain('Version 2 becomes the form in force');
+
+        dialogButton('Cancel')?.click();
+        await flushPromises();
+
+        expect(post).not.toHaveBeenCalled();
+        expect(document.body.textContent).not.toContain('File this signed copy?');
+    });
+
+    it('files the scan once confirmed, and shows a refused field instead of the dialog', async () => {
+        const wrapper = await render(W9ScanPanel, props);
+        await fill(wrapper);
+
+        await wrapper.get('form').trigger('submit');
+        await flushPromises();
+        dialogButton('File signed copy')?.click();
+        await flushPromises();
+
+        expect(post).toHaveBeenCalledWith(`/w9-forms/${FORM_UUID}/signed-copy`, expect.anything());
+        const options = post.mock.calls[0]?.[1] as { onError?: () => void } | undefined;
+        options?.onError?.();
+        await flushPromises();
+
+        expect(document.body.textContent).not.toContain('File this signed copy?');
     });
 });
 
@@ -417,7 +617,7 @@ describe('PayeeDialog', () => {
 describe('Tax document pages', () => {
     it('lists payees with the form in force and a link to each', async () => {
         const wrapper = await render(PayeeIndex, {
-            payees: { data: [payee], current_page: 1, per_page: 15, total: 1 },
+            payees: { data: [summary], current_page: 1, per_page: 15, total: 1 },
             filters: { search: null, kind: null, page: 1, per_page: 15 },
             canCreate: true,
             canView: true,
@@ -432,7 +632,7 @@ describe('Tax document pages', () => {
 
     it('offers a download only for the versions the user may take', async () => {
         const wrapper = await render(PayeeShow, {
-            payee,
+            payee: history,
             formAbilities: [abilities(draft.uuid), abilities(signed.uuid, { can_download: true })],
             canCreate: true,
             canUpdate: true,
@@ -448,8 +648,50 @@ describe('Tax document pages', () => {
         expect(await a11yViolations(wrapper.element.parentElement ?? document.body)).toEqual([]);
     });
 
+    it('fetches a form instead of leaving the page, and says why a download was refused', async () => {
+        downloadFile.mockRejectedValue(new HttpRequestError('This action is unauthorized.', 403));
+        const wrapper = await render(PayeeShow, {
+            payee: history,
+            formAbilities: [abilities(draft.uuid), abilities(signed.uuid, { can_download: true })],
+            canCreate: false,
+            canUpdate: false,
+        });
+
+        await wrapper
+            .findAll('tbody tr')[1]
+            ?.findAll('button')
+            .find((button) => button.text().includes('PDF'))
+            ?.trigger('click');
+        await flushPromises();
+
+        expect(downloadFile.mock.calls[0]?.[0]).toBe(`/w9-forms/${signed.uuid}/pdf`);
+        expect(wrapper.text()).toContain('This action is unauthorized.');
+        expect(wrapper.find('tbody').exists()).toBe(true);
+    });
+
+    it('names the versions table for a screen reader and writes dates for people', async () => {
+        const wrapper = await render(PayeeShow, {
+            payee: history,
+            formAbilities: [abilities(draft.uuid), abilities(signed.uuid)],
+            canCreate: false,
+            canUpdate: false,
+        });
+
+        expect(wrapper.get('caption').text()).toContain('Versions of the W-9 of Example Co');
+        expect(wrapper.text()).toContain('November 1, 2026');
+        expect(wrapper.text()).not.toContain('2026-11-01');
+    });
+
+    it('opens the edit screen for one version, keyed so another never inherits its draft', async () => {
+        const wrapper = await render(FormEdit, { form: draft, payee });
+
+        expect(wrapper.text()).toContain('Edit W-9, version 2');
+        expect(wrapper.text()).toContain('Example Co');
+        expect(wrapper.find('input[name="name"]').exists()).toBe(true);
+    });
+
     it('starts a new version only when none is a draft, and says why a start failed', async () => {
-        const only = { ...payee, forms: [signed] };
+        const only = { ...history, forms: [versionOf(signed)] };
         const wrapper = await render(PayeeShow, {
             payee: only,
             formAbilities: [abilities(signed.uuid)],
@@ -488,6 +730,7 @@ describe('Tax document pages', () => {
             }),
             certification,
             signerName: 'Grace Hopper',
+            today: '2026-12-11',
         });
 
         expect(wrapper.text()).toContain('**-***4321');
@@ -505,6 +748,7 @@ describe('Tax document pages', () => {
             abilities: abilities(signed.uuid, { can_download: true }),
             certification: null,
             signerName: 'Grace Hopper',
+            today: '2026-12-11',
         });
 
         expect(signedView.text()).toContain('Download PDF');
@@ -520,6 +764,7 @@ describe('Tax document pages', () => {
             abilities: abilities(draft.uuid, { can_delete: true }),
             certification: null,
             signerName: 'Grace Hopper',
+            today: '2026-12-11',
         });
 
         await wrapper

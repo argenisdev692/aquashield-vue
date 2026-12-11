@@ -41,10 +41,19 @@ final readonly class SignW9Action
      * acceptance of its certification is recorded with it. The company certifies
      * for itself alone; a vendor or an individual signs their own paper.
      *
+     * `$seenFingerprint` is the fingerprint of the draft the signer had on screen:
+     * a draft edited since is refused, so nobody certifies what they did not read.
+     *
      * @throws AuthorizationException
      */
-    public function electronically(W9Form $form, string $signatureImage, User $actor, ?string $ipAddress, ?string $userAgent): W9Form
-    {
+    public function electronically(
+        W9Form $form,
+        string $signatureImage,
+        User $actor,
+        ?string $ipAddress,
+        ?string $userAgent,
+        string $seenFingerprint,
+    ): W9Form {
         // Held here too, so no caller can certify for somebody else.
         if (TaxPayee::query()->whereKey($form->tax_payee_id)->value('kind') !== PayeeKind::Company) {
             throw new AuthorizationException('Only the AquaShield form can be signed on screen.');
@@ -60,6 +69,7 @@ final readonly class SignW9Action
             $actor,
             'w9_form_signed',
             fn (W9Form $signed) => $this->certify($signed, $actor, $now, $ipAddress, $userAgent),
+            $seenFingerprint,
         );
     }
 
@@ -82,6 +92,7 @@ final readonly class SignW9Action
      *
      * @param Closure(W9Form): string $document the signed PDF of the draft
      * @param (Closure(W9Form): void)|null $record written with the signature, or not at all
+     * @param string|null $seenFingerprint what the signer saw; a paper scan has none to check
      */
     private function close(
         W9Form $form,
@@ -91,9 +102,11 @@ final readonly class SignW9Action
         User $actor,
         string $event,
         ?Closure $record = null,
+        ?string $seenFingerprint = null,
     ): W9Form {
         $source = W9Form::query()->findOrFail($form->id);
         $this->assertReady($source);
+        $this->assertSeen($source, $seenFingerprint);
         $stored = $this->vault->store($document($source));
 
         try {
@@ -161,6 +174,13 @@ final readonly class SignW9Action
             'wording_sha256' => $record->wording_sha256,
             'template_sha256' => $record->template_sha256,
         ], $actor, 'tax-documents');
+    }
+
+    private function assertSeen(W9Form $form, ?string $seenFingerprint): void
+    {
+        if ($seenFingerprint !== null && ! hash_equals($form->fingerprint(), $seenFingerprint)) {
+            throw ValidationException::withMessages(['draft_fingerprint' => 'The draft changed after you opened it. Review it and sign again.']);
+        }
     }
 
     private function assertReady(W9Form $form): void

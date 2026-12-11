@@ -12,10 +12,9 @@ use Modules\TaxDocuments\Actions\CreateTaxPayeeAction;
 use Modules\TaxDocuments\Actions\RenameTaxPayeeAction;
 use Modules\TaxDocuments\Actions\SaveW9DraftAction;
 use Modules\TaxDocuments\Data\TaxPayeeCollectionData;
-use Modules\TaxDocuments\Data\TaxPayeeData;
 use Modules\TaxDocuments\Data\TaxPayeeFilterData;
+use Modules\TaxDocuments\Data\TaxPayeeHistoryData;
 use Modules\TaxDocuments\Data\W9FormAbilitiesData;
-use Modules\TaxDocuments\Data\W9FormData;
 use Modules\TaxDocuments\Enums\PayeeKind;
 use Modules\TaxDocuments\Http\Requests\StoreTaxPayeeRequest;
 use Modules\TaxDocuments\Http\Requests\UpdateTaxPayeeRequest;
@@ -34,7 +33,7 @@ final readonly class TaxPayeeController
         $filters = $this->filters($request);
 
         $page = TaxPayee::query()
-            ->with('currentForm:'.W9Form::DATA_COLUMNS)
+            ->with('currentForm:'.W9Form::SUMMARY_COLUMNS)
             ->matching($filters)
             ->orderBy('display_name')
             ->orderBy('id')
@@ -63,19 +62,13 @@ final readonly class TaxPayeeController
     public function show(Request $request, string $uuid): InertiaResponse
     {
         $actor = $this->actor($request);
-        $payee = TaxPayee::query()->with('currentForm:'.W9Form::DATA_COLUMNS)->where('uuid', $uuid)->firstOrFail();
-        $forms = $payee->forms()->orderByDesc('version')->get();
+        $payee = TaxPayee::query()->where('uuid', $uuid)->firstOrFail();
+        $forms = $payee->forms()->select(explode(',', W9Form::VERSION_COLUMNS))->orderByDesc('version')->get();
         // The policy reads the payee's kind: set it, so no row loads it again.
         $forms->each(static fn (W9Form $form): W9Form => $form->setRelation('payee', $payee));
 
         return inertia('TaxPayees/Show', [
-            'payee' => new TaxPayeeData(
-                uuid: $payee->uuid,
-                kind: $payee->kind,
-                displayName: $payee->display_name,
-                currentForm: $payee->currentForm === null ? null : W9FormData::fromModel($payee->currentForm),
-                forms: array_values($forms->map(static fn (W9Form $form): W9FormData => W9FormData::fromModel($form))->all()),
-            ),
+            'payee' => TaxPayeeHistoryData::fromModel($payee, $forms),
             'formAbilities' => array_values($forms->map(static fn (W9Form $form): W9FormAbilitiesData => W9FormAbilitiesData::forUser($actor, $form))->all()),
             'canCreate' => $actor->can(Permission::CreateTaxDocument->value),
             'canUpdate' => $actor->can(Permission::UpdateTaxDocument->value),

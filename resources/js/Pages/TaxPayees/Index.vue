@@ -13,6 +13,7 @@ import NotSet from '@/Components/NotSet.vue';
 import PageHeader from '@/Components/PageHeader.vue';
 import { Button } from '@/Components/ui/button';
 import { Tag } from '@/Components/ui/tag';
+import { formatIsoDate } from '@/lib/date';
 import { useStableRowActions } from '@/lib/row-actions';
 import type { CrudFilterDef } from '@/lib/crud-filters';
 import { useCrudTable } from '@/lib/crud-table';
@@ -28,7 +29,7 @@ import {
 
 defineOptions({ layout: AppLayout, inheritAttrs: false });
 
-type Payee = Modules.TaxDocuments.Data.TaxPayeeData;
+type Payee = Modules.TaxDocuments.Data.TaxPayeeSummaryData;
 
 const {
     payees,
@@ -154,7 +155,9 @@ const NAME_LINK =
                     {{ STATUS_LABELS[row.current_form.status] }}
                 </Tag>
                 <span>Version {{ row.current_form.version }}</span>
-                <span v-if="row.current_form.signed_on">· {{ row.current_form.signed_on }}</span>
+                <span v-if="row.current_form.signed_on">
+                    · {{ formatIsoDate(row.current_form.signed_on) }}
+                </span>
             </span>
             <NotSet v-else />
         </template>

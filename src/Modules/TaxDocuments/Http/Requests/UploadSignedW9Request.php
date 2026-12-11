@@ -34,4 +34,10 @@ final class UploadSignedW9Request extends FormRequest
             'signed_on' => ['required', 'date_format:Y-m-d', 'before_or_equal:'.CarbonImmutable::now(W9Form::timezone())->toDateString()],
         ];
     }
+
+    /** The day written on the paper, as the instant that day starts in the company's zone. */
+    public function signedOn(): CarbonImmutable
+    {
+        return CarbonImmutable::parse($this->string('signed_on')->value(), W9Form::timezone())->startOfDay()->utc();
+    }
 }
