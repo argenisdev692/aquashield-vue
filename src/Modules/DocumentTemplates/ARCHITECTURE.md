@@ -130,10 +130,8 @@ download. It has no access to company or alliance templates.
 - `download` hands back the uploaded file, so an HTML template downloads as HTML; its PDF is `/pdf`.
 - No cache, queue or domain event: lists are one indexed query plus fixed eager loads, and exports stream
   under a row cap. Promote the PDF export to a queued job if 2 000 rows proves too slow.
-- The Inertia pages (`DocumentTemplates/*`, `DocumentTemplateAlliances/*`, `DocumentTemplateAdjusters/*`) are thin wrappers over
-  `resources/js/Modules/DocumentTemplates` (one list, form and detail for the three kinds, told apart by `kinds.ts`). A download is a
-  plain link, because it redirects to a signed URL. The screens have not been checked in a browser, and the `/pdf` variable
-  form (`POST /{uuid}/pdf`) has no screen: variables cannot be discovered from the template.
+- The Inertia pages (`DocumentTemplates/*`, `DocumentTemplateAlliances/*`, `DocumentTemplateAdjusters/*`) are not built yet, so the web GET
+  screens have no component and there is no navigation link. Build them with `/frontend-new`.
 
 ## Where files live
 
