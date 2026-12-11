@@ -21,6 +21,7 @@ import {
     CloudLightning,
     Database,
     Droplets,
+    FileSignature,
     FileText,
     Film,
     FolderKanban,
@@ -35,6 +36,7 @@ import {
     LockKeyhole,
     MapPin,
     Package,
+    ScrollText,
     Settings,
     ShieldCheck,
     Sparkles,
@@ -58,6 +60,7 @@ export type NavSection =
     | 'companies'
     | 'claims'
     | 'pricing'
+    | 'documents'
     | 'organization'
     | 'system'
     | 'account';
@@ -326,6 +329,38 @@ export const PRIMARY_NAV: readonly NavItem[] = [
         section: 'pricing',
         permission: 'VIEW_ANY_SERVICE_CATEGORY',
     },
+    {
+        label: 'Document templates',
+        href: '/document-templates',
+        icon: FileText,
+        keywords: 'document templates company agreement contract pdf docx html files',
+        section: 'documents',
+        permission: 'VIEW_ANY_DOCUMENT_TEMPLATE',
+    },
+    {
+        label: 'Alliance templates',
+        href: '/document-template-alliances',
+        icon: Handshake,
+        keywords: 'alliance document templates agreement partner contract files',
+        section: 'documents',
+        permission: 'VIEW_ANY_DOCUMENT_TEMPLATE_ALLIANCE',
+    },
+    {
+        label: 'Adjuster templates',
+        href: '/document-template-adjusters',
+        icon: FileSignature,
+        keywords: 'adjuster document templates agreement public adjuster contract files',
+        section: 'documents',
+        permission: 'VIEW_ANY_DOCUMENT_TEMPLATE_ADJUSTER',
+    },
+    {
+        label: 'Tax documents',
+        href: '/tax-payees',
+        icon: ScrollText,
+        keywords: 'tax documents w-9 w9 taxpayer tin ein ssn vendor payee irs form sign',
+        section: 'documents',
+        permission: 'VIEW_ANY_TAX_DOCUMENT',
+    },
 ];
 
 /**
@@ -357,6 +392,7 @@ const NAV_SECTIONS: readonly { key: Exclude<NavSection, 'account'>; label?: stri
     { key: 'companies', label: 'Companies' },
     { key: 'claims', label: 'Claim setup' },
     { key: 'pricing', label: 'Products & services' },
+    { key: 'documents', label: 'Documents' },
     { key: 'organization', label: 'Organization' },
     { key: 'system', label: 'System' },
 ];

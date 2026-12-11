@@ -37,6 +37,16 @@ Extraction, no.
 - The model's log names no personal data, so `w9_draft_updated` and `tax_payee_renamed` record which fields changed,
   never their values.
 
+## Web and API
+
+- The screens are Inertia pages over `Routes/web.php` (`/tax-payees`, `/w9-forms/{uuid}`), served by `Http/Controllers/TaxPayeeController`
+  and `W9FormController`. They hold no rule: each write is the action the API calls, and the policy decides each request. The pages
+  receive `W9FormAbilitiesData` (the policy's answers) to show or hide a control, and the certification wording only when the user
+  may sign. A new draft is created from the payee screen as a copy of the signed form; the number is never sent to the browser, so an
+  edit either leaves it or replaces it. `W9WebTest` covers 401, 403, 422 and the flows; the screens live in
+  `resources/js/Modules/TaxDocuments`.
+- `TaxPayee::matching()` is the one definition of the list filters, for the API and the screen.
+
 ## API and PDF
 
 - `/api/tax-payees` (list, create, show with history, rename, new draft) and `/api/w9-forms/{uuid}` (show, edit and
@@ -63,7 +73,7 @@ it is skipped on SQLite and runs with `composer test:pgsql` and in the PostgreSQ
 
 ## Not built yet
 
-Screens, a link for vendors to fill and sign their own form (until then `ADMIN` can create a vendor draft but cannot
+A link for vendors to fill and sign their own form (until then `ADMIN` can create a vendor draft but cannot
 sign or download it), and review (`rejected`, `verified_at`).
 
 ## Where files live

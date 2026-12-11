@@ -38,7 +38,7 @@ Simple FLAT CRUD is generated: `npm run module:make` (`GUIDE/module-make.md`, `s
   `EmailData`, `InsuranceCompanies`, `MortgageCompanies`, `Portfolios`, `Products`,
   `PublicCompanies`, `ServiceCategories`, `TaxDocuments`, `TypeDamages`, `Users` and `Zones` are
   FLAT. Each has an `ARCHITECTURE.md` and tests.
-- `DocumentTemplates` and `TaxDocuments` (W-9) are backend only: no Vue screens yet.
+- `DocumentTemplates` and `TaxDocuments` (W-9) have Vue screens (`Modules/DocumentTemplates`, `Modules/TaxDocuments`), not yet checked in a browser.
 - `src/Shared/` holds ports, adapters and DTOs. `app/` is the framework shell.
 - `resources/js/` is Vue: shadcn-vue on Reka UI in `Components/ui`, table and form kits, Pinia
   Colada queries in `Modules/*/composables`, generated types in `generated/`. Not yet checked in a
