@@ -16,7 +16,7 @@ use Spatie\Activitylog\Models\Activity;
 uses(RefreshDatabase::class);
 
 beforeEach(function (): void {
-    // The Vue pages are not built yet, so the compiled manifest has no entry for them.
+    // The test environment has no compiled Vite manifest, so no page entry can be resolved.
     $this->withoutVite();
 });
 

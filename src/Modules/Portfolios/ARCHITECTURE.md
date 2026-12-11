@@ -44,21 +44,21 @@ rule, replaceable persistence or second deployable.
 
 ## Rules and where they hold
 
-| Rule                                                          | Enforced in                                                  | Tested in                         |
-| ------------------------------------------------------------- | ------------------------------------------------------------ | --------------------------------- |
-| A project type is saved under an active service category      | `ProjectTypeValidation`, `SaveProjectTypeAction`             | `ProjectTypeCrudTest`             |
-| A title is unique within a service category, deleted rows too | `UniqueProjectTypeTitle`, unique index                       | `ProjectTypeCrudTest`             |
-| A project type with active portfolios stays                   | `DeleteProjectTypesAction`                                   | `ProjectTypeCrudTest`             |
-| No restore into a deleted service category                    | `RestoreProjectTypesAction`                                  | `ProjectTypeCrudTest`             |
-| A service category with active project types stays            | `ServiceCategories\DeleteServiceCategoriesAction`            | `ServiceCategoryDeletionRuleTest` |
-| A portfolio is saved under an active project type, or none    | `PortfolioValidation`, `SavePortfolioAction`                 | `PortfolioCrudTest`               |
-| No restore into a deleted project type                        | `RestorePortfoliosAction`                                    | `PortfolioCrudTest`               |
-| A gallery holds at most 20 images                             | `Portfolio::appendImages` under the row lock                 | `PortfolioImageTest`              |
-| Positions are gapless `0..n-1` after a remove or a reorder    | `RemovePortfolioImageAction`, `ReorderPortfolioImagesAction` | `PortfolioImageTest`              |
-| A reorder names every image exactly once                      | `ReorderPortfolioImagesAction`                               | `PortfolioImageTest`              |
-| A failed write leaves no object behind                        | `PortfolioImageStorage::forget` in the actions               | `PortfolioImageTest`              |
-| A change and its audit entry commit together                  | Transaction; activity log buffer off                         | review                            |
-| The two project type rules hold under concurrent writes       | Row locks (see below)                                        | review                            |
+| Rule                                                          | Enforced in                                                  | Tested in                                          |
+| ------------------------------------------------------------- | ------------------------------------------------------------ | -------------------------------------------------- |
+| A project type is saved under an active service category      | `ProjectTypeValidation`, `SaveProjectTypeAction`             | `ProjectTypeCrudTest`                              |
+| A title is unique within a service category, deleted rows too | `UniqueProjectTypeTitle`, unique index                       | `ProjectTypeCrudTest`, `ProjectTypeTitleIndexTest` |
+| A project type with active portfolios stays                   | `DeleteProjectTypesAction`                                   | `ProjectTypeCrudTest`                              |
+| No restore into a deleted service category                    | `RestoreProjectTypesAction`                                  | `ProjectTypeCrudTest`                              |
+| A service category with active project types stays            | `ServiceCategories\DeleteServiceCategoriesAction`            | `ServiceCategoryDeletionRuleTest`                  |
+| A portfolio is saved under an active project type, or none    | `PortfolioValidation`, `SavePortfolioAction`                 | `PortfolioCrudTest`                                |
+| No restore into a deleted project type                        | `RestorePortfoliosAction`                                    | `PortfolioCrudTest`                                |
+| A gallery holds at most 20 images                             | `Portfolio::appendImages` under the row lock                 | `PortfolioImageTest`                               |
+| Positions are gapless `0..n-1` after a remove or a reorder    | `RemovePortfolioImageAction`, `ReorderPortfolioImagesAction` | `PortfolioImageTest`                               |
+| A reorder names every image exactly once                      | `ReorderPortfolioImagesAction`                               | `PortfolioImageTest`                               |
+| A failed write leaves no object behind                        | `PortfolioImageStorage::forget` in the actions               | `PortfolioImageTest`                               |
+| A change and its audit entry commit together                  | Transaction; activity log buffer off                         | `UploadThrottleAndAuditTest`                       |
+| The two project type rules hold under concurrent writes       | Row locks (see below)                                        | review                                             |
 
 ## Security and consistency
 
@@ -74,7 +74,10 @@ rule, replaceable persistence or second deployable.
   a uuid, the action translates it.
 - Uploads: size 5 MB, 32 to 4096 px, extension and MIME allowlist, then decoded and re-encoded to WebP with
   metadata stripped (a job-site photo carries GPS). Upload routes share a tighter 20/min budget
-  (`portfolio-uploads`) because decoding is the expensive step.
+  (`portfolio-uploads`, pinned by `UploadThrottleAndAuditTest`) because decoding is the expensive step. The
+  optimizer also refuses, before decoding, an image whose pixels would not fit in the PHP memory left (about
+  64 MB for 4096 px with GD): a 422 for the user, not an out-of-memory 500. 4096 px stays the limit because it
+  is the repo-wide upload convention and covers a 12 MP phone photo.
 - **Images are classified public marketing content** (`owasp/STACK.md` §8): public visibility, permanent URL
   through `StoragePort::publicUrl`. Do not put private material (an inspection photo of a client's home) in a
   portfolio.
@@ -84,7 +87,10 @@ rule, replaceable persistence or second deployable.
   types (exclusive), then checks for portfolios. Under PostgreSQL READ COMMITTED the second writer waits and
   re-reads, so neither can slip past the other. SQLite tests cannot prove this part.
 - Two edits of one record serialise and the last one wins; there is no version check.
-- The title is unique case-insensitively in validation; the database index is exact-match.
+- The title is unique case-insensitively in validation and, on PostgreSQL and SQLite, in the database:
+  `project_types_category_lower_title_unique` on `(service_category_id, lower(title))`
+  (`2026_12_07_100000`). That migration refuses to run over existing duplicates and names them. The
+  exact-match index of `2026_12_06_100000` stays; it is redundant but harmless.
 
 ## Database
 
@@ -101,7 +107,11 @@ rule, replaceable persistence or second deployable.
 - No export, cache, queue, public endpoint or API version: not requested.
 - Soft deleting a portfolio keeps its images and objects, so a restore is whole. There is no purge that removes
   the objects of a portfolio deleted for good.
-- The Inertia pages exist (`Pages/ProjectTypes/*`, `Pages/Portfolios/*`, `resources/js/Modules/Portfolios/`) but are not checked in a browser or under the production CSP. The gallery reorder is native drag plus arrow keys and buttons, so touch uses the buttons. Every gallery change is written as it is made: reorders go out one at a time (the latest arrangement wins), uploads start when the files are chosen.
+- The Inertia pages (`resources/js/Pages/ProjectTypes/*`, `Pages/Portfolios/*`, `Modules/Portfolios/`) are built
+  and covered by Vitest and `a11yViolations()`, but they have not been walked in a browser or under the
+  production CSP. The gallery reorder is `@dnd-kit/react` (mouse, a 250 ms press on touch, Space and arrow keys) plus earlier/later buttons as the non-drag
+  path. Chosen files preview as `blob:` URLs, which the CSP `img-src` allows (`config/security.php`). Every gallery change is written as it is made: reorders coalesce (the latest arrangement wins),
+  uploads start when the files are chosen.
 - `coverImage` is eager loaded without a column list: a column list and the one-of-many sub-select collide.
   The rows are small (a key and a position).
 - `RolePermissionSeeder` still lists `PORTFOLIO` and `PROJECT_TYPE` with an `EXPORT` action nothing uses.

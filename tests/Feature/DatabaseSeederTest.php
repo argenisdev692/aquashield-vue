@@ -6,9 +6,17 @@ use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
 use Modules\CompanyData\Models\CompanyData;
+use Modules\TaxDocuments\Support\W9Template;
 
 uses(RefreshDatabase::class);
+
+beforeEach(function (): void {
+    // The catalogue seeder uploads document files.
+    Storage::fake('r2_private');
+    config(['seed.document_templates_path' => storage_path('framework/testing/no-agreements')]);
+});
 
 it('seeds roles, demo users and the company singleton with a demo password', function (): void {
     config([
@@ -25,6 +33,9 @@ it('seeds roles, demo users and the company singleton with a demo password', fun
         ->and($owner?->hasVerifiedEmail())->toBeTrue()
         ->and($company)->not->toBeNull()
         ->and($company?->user_id)->toBe($owner?->id);
+
+    // Uploaded after the seeder's transaction committed.
+    Storage::disk('r2_private')->assertExists(W9Template::STORAGE_KEY);
 
     $userCount = User::query()->count();
     $companyCount = CompanyData::query()->count();

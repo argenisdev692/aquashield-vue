@@ -61,12 +61,12 @@ unavailable, say so and use targeted search.
 
 ## Versions of record
 
-Verify against the lockfiles; skills do not repeat versions. Installed on 2026-12-05:
+Verify against the lockfiles; skills do not repeat versions. Installed on 2026-12-11:
 
 | Backend        |         | Frontend                     |                         |
 | -------------- | ------- | ---------------------------- | ----------------------- |
 | PHP            | 8.6.0   | Vue                          | 3.5.46 (3.6 is RC)      |
-| Laravel        | 13.44.1 | `@inertiajs/vue3`            | 3.11.0                  |
+| Laravel        | 13.46.0 | `@inertiajs/vue3`            | 3.11.0                  |
 | Inertia server | 3.4.0   | Reka UI                      | 2.12.0                  |
 | Tailwind       | 4.3.5   | Pinia / Pinia Colada         | 4.1.0 / 2.0.0           |
 | Vite           | 8.3.8   | `@tanstack/vue-table`        | 9.3.1                   |

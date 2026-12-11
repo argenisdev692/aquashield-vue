@@ -57,3 +57,17 @@ it('refuses bytes that are not an image, and does not echo them', function (stri
     'php' => '<?php system($_GET["c"]);',
     'truncated png' => "\x89PNG\r\n\x1a\n\x00\x00",
 ]);
+
+it('refuses an image whose pixels cannot fit in the memory left, before decoding it', function (): void {
+    $binary = UploadedFile::fake()->image('big.png', 400, 400)->getContent();
+    $optimizer = new InterventionWebpOptimizer(memoryLimit: 1_000_000);
+
+    expect(fn () => $optimizer->toWebp($binary))
+        ->toThrow(ImageDecodingException::class, 'The image is too large to process on this server.');
+});
+
+it('lets an image through when it fits, or when memory is unlimited', function (int $limit): void {
+    $binary = UploadedFile::fake()->image('photo.png', 120, 80)->getContent();
+
+    expect(substr((new InterventionWebpOptimizer(memoryLimit: $limit))->toWebp($binary), 0, 4))->toBe('RIFF');
+})->with(['plenty' => 1_073_741_824, 'unlimited' => -1]);

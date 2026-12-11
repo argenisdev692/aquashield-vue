@@ -32,9 +32,13 @@ Simple FLAT CRUD is generated: `npm run module:make` (`GUIDE/module-make.md`, `s
 
 ## Current state
 
-- `src/Modules/` has eleven modules: `AccessControl`, `ActivityLog`, `Blog`, `CompanyData`,
-  `ContactSupport`, `Users` (FLAT) and `Backups`, `Campaigns`, `LeadAppointment`, `Post`,
-  `SocialMedia` (PROGRESSIVE). Each has an `ARCHITECTURE.md` and tests.
+- `src/Modules/` has 25 modules (checked 2026-12-11): `Backups`, `Campaigns`, `LeadAppointment`,
+  `Post` and `SocialMedia` are PROGRESSIVE; `AccessControl`, `ActivityLog`, `AllianceCompanies`,
+  `Blog`, `CauseOfLosses`, `ClaimStatuses`, `CompanyData`, `ContactSupport`, `DocumentTemplates`,
+  `EmailData`, `InsuranceCompanies`, `MortgageCompanies`, `Portfolios`, `Products`,
+  `PublicCompanies`, `ServiceCategories`, `TaxDocuments`, `TypeDamages`, `Users` and `Zones` are
+  FLAT. Each has an `ARCHITECTURE.md` and tests.
+- `DocumentTemplates` and `TaxDocuments` (W-9) are backend only: no Vue screens yet.
 - `src/Shared/` holds ports, adapters and DTOs. `app/` is the framework shell.
 - `resources/js/` is Vue: shadcn-vue on Reka UI in `Components/ui`, table and form kits, Pinia
   Colada queries in `Modules/*/composables`, generated types in `generated/`. Not yet checked in a

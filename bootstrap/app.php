@@ -137,7 +137,8 @@ $app = Application::configure(basePath: dirname(__DIR__))
             return response()->json(['message' => $exception->getMessage()], 422);
         });
 
-        // A date that is over names its field, so the form shows the sentence under it.
+        // A date moved to a day that is over is a validation error under its own
+        // field. The web controllers catch it first and redirect back.
         $exceptions->render(function (PastDateException $exception, Request $request) {
             if (! $request->is('api/*') && ! $request->expectsJson()) {
                 return null;

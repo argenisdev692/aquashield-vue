@@ -19,4 +19,10 @@ final class ImageDecodingException extends RuntimeException
     {
         return new self('The image could not be decoded safely.', previous: $previous);
     }
+
+    /** Its pixels would not fit in the memory the process has left: refuse it before decoding. */
+    public static function tooLarge(): self
+    {
+        return new self('The image is too large to process on this server.');
+    }
 }
