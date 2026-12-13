@@ -253,7 +253,7 @@ const totp = computed(() => {
     <Head title="Settings" />
     <PageHeader title="Settings" />
 
-    <div class="mx-auto mt-6 w-full max-w-5xl space-y-6">
+    <div class="mt-6 w-full space-y-6">
         <section
             class="border-aq-shell-line from-surface-0 via-surface-0 to-aq-accent/5 dark:from-surface-900 dark:via-surface-900 dark:to-aq-accent/10 overflow-hidden rounded-2xl border bg-linear-to-br p-5 shadow-sm sm:p-6"
         >

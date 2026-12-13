@@ -69,7 +69,7 @@ const onSubmit = (): void => {
 
 <template>
     <form
-        :class="cn('mx-auto flex max-w-5xl flex-col gap-6', className)"
+        :class="cn('flex flex-col gap-6', className)"
         novalidate
         :inert="form.processing"
         @submit.prevent="onSubmit"

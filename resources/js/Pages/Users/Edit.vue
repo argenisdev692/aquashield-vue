@@ -61,7 +61,7 @@ const onSubmit = (): void => {
     <Head :title="`Edit ${user.name}`" />
     <PageHeader title="Edit user" :subtitle="`${user.name} · ${user.email}`" />
 
-    <form class="mt-6 flex max-w-4xl flex-col gap-6" novalidate @submit.prevent="onSubmit">
+    <form class="mt-6 flex flex-col gap-6" novalidate @submit.prevent="onSubmit">
         <UserStatusBadge class="self-start" :status="user.status" :label="user.status_label" />
 
         <Card>

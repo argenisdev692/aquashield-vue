@@ -84,7 +84,7 @@ const onSubmit = (): void => {
     <Head title="Create user" />
     <PageHeader title="Create user" />
 
-    <form class="mt-6 flex max-w-4xl flex-col gap-6" novalidate @submit.prevent="onSubmit">
+    <form class="mt-6 flex flex-col gap-6" novalidate @submit.prevent="onSubmit">
         <Card>
             <CardHeader>
                 <CardTitle>Identity and contact</CardTitle>

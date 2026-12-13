@@ -88,7 +88,7 @@ const onSubmit = (): void => {
         </template>
     </PageHeader>
 
-    <div class="mx-auto mt-6 flex w-full max-w-3xl flex-col gap-6">
+    <div class="mt-6 flex w-full flex-col gap-6">
         <form
             class="border-surface-200 bg-surface-0 dark:border-surface-800 dark:bg-surface-900 rounded-xl border p-4 sm:p-6"
             novalidate

@@ -88,7 +88,7 @@ const onSubmit = (): void => {
 
 <template>
     <form
-        class="mx-auto mt-6 flex max-w-3xl flex-col gap-6"
+        class="mt-6 flex flex-col gap-6"
         novalidate
         :inert="form.processing"
         @submit.prevent="onSubmit"

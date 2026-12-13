@@ -70,7 +70,7 @@ const onSubmit = (): void => {
 </script>
 
 <template>
-    <div :class="cn('mx-auto flex w-full max-w-3xl flex-col gap-6', className)">
+    <div :class="cn('flex w-full flex-col gap-6', className)">
         <form
             class="border-surface-200 bg-surface-0 dark:border-surface-800 dark:bg-surface-900 rounded-xl border p-4 sm:p-6"
             novalidate

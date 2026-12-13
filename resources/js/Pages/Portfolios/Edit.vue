@@ -27,7 +27,7 @@ const title = computed(() => `Edit ${portfolio.data.title}`);
         :statuses="statuses"
         :portfolio="portfolio.data"
     />
-    <div class="mx-auto mt-6 max-w-5xl pb-6">
+    <div class="mt-6 pb-6">
         <PortfolioGalleryManager
             :key="portfolio.data.uuid"
             :portfolio-uuid="portfolio.data.uuid"

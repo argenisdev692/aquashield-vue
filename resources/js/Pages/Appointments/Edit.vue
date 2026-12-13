@@ -85,7 +85,7 @@ const onSubmit = (): void => {
         </template>
     </PageHeader>
 
-    <div class="mx-auto mt-6 flex w-full max-w-2xl flex-col gap-6">
+    <div class="mt-6 flex w-full flex-col gap-6">
         <section
             class="border-surface-200 bg-surface-50 dark:border-surface-800 dark:bg-surface-800/40 rounded-xl border p-4"
         >

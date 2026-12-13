@@ -158,7 +158,7 @@ const PANEL_CLASS =
 <template>
     <Head title="Company profile" />
 
-    <div class="mx-auto w-full max-w-6xl space-y-6">
+    <div class="w-full space-y-6">
         <PageHeader title="Company profile" />
 
         <CompanyHeader :company="company" :assets="assets" :can-update="canUpdate" />
