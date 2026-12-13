@@ -23,6 +23,7 @@ import SelectField from '@/Components/Forms/SelectField.vue';
 import PersonNameField from '@/Components/Forms/PersonNameField.vue';
 import TextField from '@/Components/Forms/TextField.vue';
 import TextareaField from '@/Components/Forms/TextareaField.vue';
+import { createUnitTracker } from '@/lib/address-unit';
 import type { FormErrorMap } from '@/lib/forms';
 import type { AddressSelection } from '@/lib/google-maps';
 import { todayIso } from '@/lib/date';
@@ -79,13 +80,16 @@ const ownerOptions = computed(() =>
     options.owners.map((owner) => ({ value: owner.uuid, label: owner.name })),
 );
 
+const picksAnotherPlace = createUnitTracker(values.address, values.zip_code);
+
 /*
- * Google returns the street line only. Address 2 is deliberately absent:
- * apartment, suite and unit numbers stay manual.
+ * Google returns the street line only: apartment, suite and unit numbers stay
+ * manual, and the old one is cleared when another address is picked.
  */
 const onAddressSelect = (selection: AddressSelection): void => {
     update({
         address: selection.address,
+        ...(picksAnotherPlace(selection) ? { address_2: '' } : {}),
         city: selection.city === '' ? values.city : selection.city,
         state:
             selection.state === 'TX' || selection.state === 'FL' ? selection.state : values.state,

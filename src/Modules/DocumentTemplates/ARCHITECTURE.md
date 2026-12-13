@@ -102,7 +102,7 @@ download. It has no access to company or alliance templates.
 - Files are private. A download is a signed link valid for 15 minutes, audited per request without the URL.
 - Upload: `pdf`/`docx`/`html` by extension and by content, at most 10 MB. Nothing is extracted from a zip.
 - Exports apply the list filters, sanitise every cell, are capped by `ExportLimit` (CSV/XLSX 10 000 rows,
-  PDF 2 000) and are audited once the rows were produced. They never contain the object key.
+  PDF 500) and are audited once the rows were produced. They never contain the object key.
 - Two edits of one record serialise and the last one wins; there is no version check.
 
 ## Database
@@ -129,7 +129,7 @@ download. It has no access to company or alliance templates.
 - PDF rendering runs in the request. Queue it if documents grow or the final merge needs many at once.
 - `download` hands back the uploaded file, so an HTML template downloads as HTML; its PDF is `/pdf`.
 - No cache, queue or domain event: lists are one indexed query plus fixed eager loads, and exports stream
-  under a row cap. Promote the PDF export to a queued job if 2 000 rows proves too slow.
+  under a row cap. Promote the PDF export to a queued job if more than 500 rows are needed.
 - The Inertia pages (`DocumentTemplates/*`, `DocumentTemplateAlliances/*`, `DocumentTemplateAdjusters/*`) are not built yet, so the web GET
   screens have no component and there is no navigation link. Build them with `/frontend-new`.
 

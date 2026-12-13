@@ -25,6 +25,22 @@ use Illuminate\Database\Eloquent\Builder;
  */
 final class SearchPattern
 {
+    /**
+     * Each word adds a group of `ILIKE` predicates to the query, and the search field allows 150 characters, so the
+     * number of words that count is bounded: the rest are ignored.
+     */
+    public const int MAX_WORDS = 6;
+
+    /**
+     * The words of a search term, at most `$max`, in the order typed.
+     *
+     * @return list<string>
+     */
+    public static function words(?string $term, int $max = self::MAX_WORDS): array
+    {
+        return array_slice(preg_split('/\s+/u', trim((string) $term), -1, PREG_SPLIT_NO_EMPTY) ?: [], 0, $max);
+    }
+
     public static function escape(string $term): string
     {
         return str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $term);

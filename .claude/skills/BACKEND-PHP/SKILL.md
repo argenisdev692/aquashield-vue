@@ -127,8 +127,9 @@ use Spatie\Activitylog\Support\LogOptions;
 
 `spatie/simple-excel` (streaming) and `barryvdh/laravel-dompdf`, behind
 `Shared\Domain\Ports\ExportPort`. A module ships a `{Entity}ExportTransformer` (`Application/Exports/`
-in PROGRESSIVE, `Exports/` in FLAT) and a thin controller. The export uses the **same filters and
-permission check** as the list; anything else leaks data.
+in PROGRESSIVE, `Exports/` in FLAT) and a thin controller. The export uses the **same filters** as the
+list and its own `EXPORT_*` permission. Grant that permission only to a role that already holds the
+list's `VIEW_ANY_*`: an export reads every row the list does, so anything else leaks data.
 
 ## 8. OpenAPI
 

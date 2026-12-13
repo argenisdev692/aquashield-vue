@@ -6,8 +6,15 @@ Federal tax forms of AquaShield, individuals and vendors. Separate from `Documen
 with its own number, history and access rules, not a contract template.
 
 Triggers (2 are needed for PROGRESSIVE): invariants, yes (closed forms are immutable, one draft and one signed form
-per payee). Models with rules, 2 of 3. Substituted persistence or service, no (tests fake the disk, not a port).
+per payee). Models with rules, yes: `TaxPayee` (linked to what its kind says), `W9Form` (status moves, frozen once closed)
+and `W9Certification` (append-only), so 3 of 3. Substituted persistence or service, no (tests fake the disk, not a port).
 Extraction, no.
+
+That is two triggers, which the rule counts as PROGRESSIVE. It stays FLAT on purpose (decided 2026-12-12, review
+2027-05-19): the invariants are held by the database (partial unique indexes and triggers) and proved against the real
+database, so a `Domain/` of plain classes would carry no rule that a test could fail on if it moved (the no-lock rule), and
+every change would touch more files. Promote it if a second implementation of the PDF or storage port appears, or the module is
+to be extracted.
 
 ## Model
 
@@ -32,6 +39,8 @@ Extraction, no.
   certify. And the `fingerprint` of the draft that was on screen (`W9Form::fingerprint()`, in `W9FormData` for a draft only):
   a draft edited since, for example by an `ADMIN` who cannot see the number, is refused with a 422 instead of being signed
   unseen. A paper scan has neither: its filer certifies nothing.
+  The password is tried at most five times a minute for each user (`w9-sign`, `TaxDocumentsServiceProvider`), the same as a
+  password confirmation; the scan upload keeps its own 10 a minute.
 - The signer reads `GET /api/w9-forms/{uuid}/certification` and sends its `sha256` back. `w9_certifications` keeps
   who, when, IP address, user agent, the exact wording and the hashes of the blank and signed forms. Rows are never
   updated or deleted. The address and browser stay out of the activity log.
@@ -39,8 +48,11 @@ Extraction, no.
 - The guards are model events, partial unique indexes and, because a query-builder write skips events, database triggers
   (`2026_12_11_120000_make_w9_records_immutable`): a certification is append-only, a form that has left draft keeps every
   column but `status`, `superseded_at`, `verified_*` and `updated_at`, only a draft is deleted, and status moves only
-  `draft → signed | rejected` and `signed → superseded`. Writes still go through the models. The SQLite triggers run in every
+  `draft → signed | rejected` and `signed → superseded`. The one exception is `created_by`, which may become `NULL` when its
+  user is deleted (`2026_12_12_110000_let_closed_w9_forms_forget_their_creator`) and never anything else. Writes still go through the models. The SQLite triggers run in every
   test run; the PostgreSQL ones (production) only in the PostgreSQL job.
+- Personal data at rest is plaintext except `tin`: names, address, account numbers, and a certification's signer name, IP
+  address and browser. A recorded deviation (`docs/agent/security-status.md`, no. 7).
 - A refused form is flashed back to the screen as old input, so `bootstrap/app.php` keeps `tin` and `signature_image` out of it.
 - The events only see the instance in memory. Every write to a draft therefore reads it again with
   `W9Form::lockDraft()` inside a transaction.
@@ -86,6 +98,12 @@ Extraction, no.
   `W9TemplateUnavailable`: reported as usual, shown to the user as a 503 (or an error on the form) that says to ask an
   administrator to restore it.
 - `pdf` returns the stored signed copy, or a preview of the draft. It is audited and sent with `no-store`.
+- **Cost, measured 2026-12-12 on the dev machine.** Rendering the form takes about 0.9 s as a preview and 1.4 to 2 s with a
+  signature; the check of a signature image takes 4 ms for a normal pad and 0.3 s for the largest one accepted. Memory is the
+  constraint, not time: one signed render peaks at 92 MB, of which 47 MB is the framework, and fails under a 96 MB limit.
+  A scan is read whole to be encrypted and again to be handed back, about 7.6 MB for each MB of file, so it is capped at 5 MB
+  (`UploadSignedW9Request::MAX_SCAN_KILOBYTES`); at the former 10 MB it peaked at 117 MB of a 128 MB limit before the request's own
+  overhead. Keep `memory_limit` at 128 MB or more wherever this module runs.
 - Signing is either on screen (`signature_image` and the certification) or a scan of a paper-signed form. The image
   must be a real PNG or JPEG with visible ink. The document is rendered and stored before any row is locked; the
   transaction then refuses it if the draft changed, supersedes the previous signed version and freezes.

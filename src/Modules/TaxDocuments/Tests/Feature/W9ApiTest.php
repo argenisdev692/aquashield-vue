@@ -339,7 +339,7 @@ it('accepts a paper-signed scan and only a PDF', function (): void {
     $uuid = draftFor($this->admin, 'company');
     $send = fn (UploadedFile $file) => $this->post(
         "/api/w9-forms/{$uuid}/signed-copy",
-        ['file' => $file, 'signed_by_name' => 'Sample Signer', 'signed_on' => now()->toDateString()],
+        ['file' => $file, 'signed_by_name' => 'Sample Signer', 'signed_on' => now(W9Form::timezone())->toDateString()],
         ['Accept' => 'application/json'],
     );
 
@@ -490,4 +490,55 @@ it('does not give a deleted draft its version number to the next one', function 
     expect(W9Form::query()->count())->toBe(0);
 
     $this->postJson("/api/tax-payees/{$payee}/w9-forms", completeW9())->assertCreated()->assertJsonPath('data.version', 2);
+});
+
+it('lets the password of the signer be tried five times a minute, not more', function (): void {
+    $uuid = draftFor($this->admin, 'company');
+
+    foreach (range(1, 5) as $attempt) {
+        switchTo($this->signer)->postJson("/api/w9-forms/{$uuid}/sign", [...signingPayload($uuid), 'current_password' => 'not-the-password'])
+            ->assertUnprocessable();
+    }
+
+    switchTo($this->signer)->postJson("/api/w9-forms/{$uuid}/sign", signingPayload($uuid))->assertTooManyRequests();
+
+    expect(W9Form::query()->value('status')->value)->toBe('draft')
+        ->and(W9Certification::query()->count())->toBe(0);
+});
+
+it('does not rename the company payee, which is named by its company data', function (): void {
+    draftFor($this->admin, 'company');
+    $payee = TaxPayee::query()->value('uuid');
+
+    $this->putJson("/api/tax-payees/{$payee}", ['display_name' => 'Another Name'])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('display_name');
+
+    expect(TaxPayee::query()->value('display_name'))->toBe('Example Co');
+});
+
+it('refuses a text that would be drawn as a picture on the form', function (): void {
+    $payee = test()->actingAs($this->admin, 'web')
+        ->postJson('/api/tax-payees', ['kind' => 'vendor', 'display_name' => 'Sample Vendor'])
+        ->json('data.uuid');
+
+    $this->postJson("/api/tax-payees/{$payee}/w9-forms", [...completeW9(), 'name' => W9_SIGNATURE, 'address' => ' DATA:text/plain,x'])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['name', 'address']);
+    $this->postJson("/api/tax-payees/{$payee}/w9-forms", [...completeW9(), 'name' => 'Data Systems Inc.'])->assertCreated();
+});
+
+it('takes a scan of at most five megabytes, because it is read whole to be encrypted', function (): void {
+    $uuid = draftFor($this->admin, 'company');
+    $scan = static fn (int $kilobytes): UploadedFile => UploadedFile::fake()->createWithContent('scan.pdf', '%PDF-1.7'.str_repeat('0', $kilobytes * 1024 - 8))->mimeType('application/pdf');
+    $send = fn (UploadedFile $file) => $this->post(
+        "/api/w9-forms/{$uuid}/signed-copy",
+        ['file' => $file, 'signed_by_name' => 'Sample Signer', 'signed_on' => now(W9Form::timezone())->toDateString()],
+        ['Accept' => 'application/json'],
+    );
+
+    $send($scan(5121))->assertJsonValidationErrors('file');
+    expect(W9Form::query()->value('status')->value)->toBe('draft');
+
+    $send($scan(5120))->assertOk()->assertJsonPath('data.status', 'signed');
 });

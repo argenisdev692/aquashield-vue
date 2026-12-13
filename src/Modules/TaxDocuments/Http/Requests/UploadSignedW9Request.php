@@ -19,6 +19,12 @@ final class UploadSignedW9Request extends FormRequest
         return $this->user()?->can(Permission::UpdateTaxDocument->value) ?? false;
     }
 
+    /**
+     * A scan is read whole to be encrypted, and again to be handed back: about 7.6 MB of memory for each MB
+     * (measured, 2026-12-12), on top of the framework's 47 MB. 5 MB keeps a request well inside a 128 MB limit.
+     */
+    public const int MAX_SCAN_KILOBYTES = 5120;
+
     /** @return array<string, array<int, mixed>> */
     public function rules(): array
     {
@@ -29,7 +35,7 @@ final class UploadSignedW9Request extends FormRequest
         };
 
         return [
-            'file' => ['required', 'file', 'extensions:pdf', 'mimetypes:application/pdf', 'max:10240', $isPdf],
+            'file' => ['required', 'file', 'extensions:pdf', 'mimetypes:application/pdf', 'max:'.self::MAX_SCAN_KILOBYTES, $isPdf],
             'signed_by_name' => ['required', 'string', 'max:255'],
             'signed_on' => ['required', 'date_format:Y-m-d', 'before_or_equal:'.CarbonImmutable::now(W9Form::timezone())->toDateString()],
         ];

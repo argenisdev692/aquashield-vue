@@ -643,9 +643,21 @@ describe('Tax document pages', () => {
         expect(rows).toHaveLength(2);
         expect(rows[0]?.text()).not.toContain('PDF');
         expect(rows[1]?.text()).toContain('PDF');
-        expect(wrapper.text()).toContain('Rename');
+        // The company is named by its company data: the server refuses to rename it.
+        expect(wrapper.text()).not.toContain('Rename');
         expect(wrapper.text()).not.toContain('New version');
         expect(await a11yViolations(wrapper.element.parentElement ?? document.body)).toEqual([]);
+    });
+
+    it('offers to rename a vendor, but not the company', async () => {
+        const vendor = await render(PayeeShow, {
+            payee: { ...history, kind: 'vendor' },
+            formAbilities: [abilities(draft.uuid), abilities(signed.uuid)],
+            canCreate: true,
+            canUpdate: true,
+        });
+
+        expect(vendor.text()).toContain('Rename');
     });
 
     it('fetches a form instead of leaving the page, and says why a download was refused', async () => {

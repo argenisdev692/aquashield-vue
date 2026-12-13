@@ -308,6 +308,27 @@ enum Permission: string
     case AssignEsxFile = 'ASSIGN_ESX_FILE';
     case ManageAllEsxFile = 'MANAGE_ALL_ESX_FILE';
 
+    case ViewAnyCustomer = 'VIEW_ANY_CUSTOMER';
+    case ViewCustomer = 'VIEW_CUSTOMER';
+    case CreateCustomer = 'CREATE_CUSTOMER';
+    case UpdateCustomer = 'UPDATE_CUSTOMER';
+    case DeleteCustomer = 'DELETE_CUSTOMER';
+    case RestoreCustomer = 'RESTORE_CUSTOMER';
+    case BulkDeleteCustomer = 'BULK_DELETE_CUSTOMER';
+    case BulkRestoreCustomer = 'BULK_RESTORE_CUSTOMER';
+    case ExportCustomer = 'EXPORT_CUSTOMER';
+
+    // The seeder has always named this module PROPERTIES (plural); the names exist in every install.
+    case ViewAnyProperty = 'VIEW_ANY_PROPERTIES';
+    case ViewProperty = 'VIEW_PROPERTIES';
+    case CreateProperty = 'CREATE_PROPERTIES';
+    case UpdateProperty = 'UPDATE_PROPERTIES';
+    case DeleteProperty = 'DELETE_PROPERTIES';
+    case RestoreProperty = 'RESTORE_PROPERTIES';
+    case BulkDeleteProperty = 'BULK_DELETE_PROPERTIES';
+    case BulkRestoreProperty = 'BULK_RESTORE_PROPERTIES';
+    case ExportProperty = 'EXPORT_PROPERTIES';
+
     case ViewAnyTaxDocument = 'VIEW_ANY_TAX_DOCUMENT';
     case ViewTaxDocument = 'VIEW_TAX_DOCUMENT';
     case CreateTaxDocument = 'CREATE_TAX_DOCUMENT';

@@ -15,6 +15,7 @@ use Modules\TaxDocuments\Enums\PayeeKind;
 use Modules\TaxDocuments\Enums\TinType;
 use Modules\TaxDocuments\Enums\W9Status;
 use Modules\TaxDocuments\Models\TaxPayee;
+use Modules\TaxDocuments\Models\W9Certification;
 use Modules\TaxDocuments\Models\W9Form;
 use Modules\TaxDocuments\Tests\Support\TaxDocumentFixtures;
 use Spatie\Activitylog\Models\Activity;
@@ -147,4 +148,26 @@ it('separates seeing a record, taking its file and seeing the number', function 
         ->and($may($superAdmin, 'viewTaxId', $vendorForm))->toBeTrue()
         ->and($may($adjuster, 'view', $companyForm))->toBeFalse()
         ->and($may($adjuster, 'download', $companyForm))->toBeFalse();
+});
+
+it('is reachable from the user who started, verified or certified a form', function (): void {
+    $creator = User::factory()->create();
+    $verifier = User::factory()->create();
+    $form = W9Form::factory()->signed()->create(['created_by' => $creator->id, 'verified_by' => $verifier->id]);
+    $certification = W9Certification::query()->create([
+        'w9_form_id' => $form->id,
+        'user_id' => $creator->id,
+        'signer_name' => 'Ada Lovelace',
+        'wording' => 'Under penalties of perjury, I certify that:',
+        'wording_sha256' => str_repeat('a', 64),
+        'template_sha256' => str_repeat('b', 64),
+        'document_sha256' => str_repeat('c', 64),
+        'item_2_struck' => false,
+        'accepted_at' => now(),
+    ]);
+
+    expect($creator->createdW9Forms->modelKeys())->toBe([$form->id])
+        ->and($verifier->verifiedW9Forms->modelKeys())->toBe([$form->id])
+        ->and($creator->w9Certifications->modelKeys())->toBe([$certification->id])
+        ->and($verifier->createdW9Forms)->toBeEmpty();
 });

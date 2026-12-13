@@ -50,11 +50,21 @@ abstract class CatalogFilterData extends Data
 
         return [
             'search' => $query['search'] ?? null,
-            'trashed' => $nested['trashed'] ?? $query['trashed'] ?? false,
+            'trashed' => self::booleanText($nested['trashed'] ?? $query['trashed'] ?? false),
             'sort' => $query['sort'] ?? static::sortable()[0],
             'page' => $query['page'] ?? 1,
             'per_page' => $query['per_page'] ?? Pagination::DEFAULT_PER_PAGE,
         ];
+    }
+
+    /** A query string only carries text, so the two words of the documented boolean are read as booleans. */
+    private static function booleanText(mixed $value): mixed
+    {
+        return match ($value) {
+            'true' => true,
+            'false' => false,
+            default => $value,
+        };
     }
 
     /** @return array<string, array<int, mixed>> */

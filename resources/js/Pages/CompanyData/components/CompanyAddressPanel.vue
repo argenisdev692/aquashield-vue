@@ -11,6 +11,7 @@ import FormSection from '@/Components/Forms/FormSection.vue';
 import TextField from '@/Components/Forms/TextField.vue';
 import { Button } from '@/Components/ui/button';
 import { Tag } from '@/Components/ui/tag';
+import { createUnitTracker } from '@/lib/address-unit';
 import type { FormErrorMap } from '@/lib/forms';
 import type { AddressSelection } from '@/lib/google-maps';
 import type { CompanyProfileForm } from '@/Modules/CompanyData/schemas/companyProfile';
@@ -89,6 +90,8 @@ const onStreet = (address: string): void => {
 
 const coordinate = (value: number | null): string => (value === null ? '' : String(value));
 
+const picksAnotherPlace = createUnitTracker(values.address, values.zip_code);
+
 const onSelect = (selection: AddressSelection): void => {
     const derived: Record<AddressField, string> = {
         city: selection.city,
@@ -99,6 +102,7 @@ const onSelect = (selection: AddressSelection): void => {
 
     emit('change', {
         address: selection.address,
+        ...(picksAnotherPlace(selection) ? { address_2: '' } : {}),
         ...derived,
         country_code: 'US',
         latitude: coordinate(selection.latitude),
@@ -177,7 +181,7 @@ const onDerived = (field: AddressField, value: string): void => {
         <TextField
             label="Address line 2"
             name="address_2"
-            hint="Apartment, suite, unit or building. This field is never overwritten by autocomplete."
+            hint="Apartment, suite, unit or building. Cleared when you choose another address."
             autocomplete="address-line2"
             placeholder="Apt 4B"
             :disabled="!canUpdate"

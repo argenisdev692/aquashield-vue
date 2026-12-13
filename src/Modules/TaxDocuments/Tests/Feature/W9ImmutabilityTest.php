@@ -78,3 +78,19 @@ it('still lets a signed form become history, and a draft be changed and deleted'
     expect(w9Refused(fn () => DB::table('w9_forms')->where('id', $signed->id)->update(['status' => 'signed'])))->toThrow(QueryException::class)
         ->and(w9Refused(fn () => DB::table('w9_forms')->where('id', $signed->id)->delete()))->toThrow(QueryException::class);
 });
+
+it('lets a closed form forget a creator who is deleted, and nobody else be put in their place', function (): void {
+    $creator = User::factory()->create();
+    $other = User::factory()->create();
+    $form = W9Form::factory()->signed()->create(['created_by' => $creator->id]);
+    $row = static fn () => DB::table('w9_forms')->where('id', $form->id);
+
+    expect(w9Refused(fn () => $row()->update(['created_by' => $other->id])))->toThrow(QueryException::class)
+        ->and($row()->value('created_by'))->toBe($creator->id);
+
+    DB::table('users')->where('id', $creator->id)->delete();
+
+    expect($row()->value('created_by'))->toBeNull()
+        ->and(w9Refused(fn () => $row()->update(['created_by' => $other->id])))->toThrow(QueryException::class)
+        ->and(w9Refused(fn () => $row()->update(['name' => 'Changed'])))->toThrow(QueryException::class);
+});

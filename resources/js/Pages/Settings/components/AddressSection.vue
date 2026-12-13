@@ -10,6 +10,7 @@ import AddressAutocompleteField from '@/Components/Forms/AddressAutocompleteFiel
 import TextField from '@/Components/Forms/TextField.vue';
 import { Button } from '@/Components/ui/button';
 import { Tag } from '@/Components/ui/tag';
+import { createUnitTracker } from '@/lib/address-unit';
 import type { FormErrorMap } from '@/lib/forms';
 import type { AddressSelection } from '@/lib/google-maps';
 import type { AddressField, ProfileAddressForm } from '@/Modules/Users/schemas/profileSettings';
@@ -71,9 +72,12 @@ const onStreet = (address: string): void => {
     autofilled.value = false;
 };
 
+const picksAnotherPlace = createUnitTracker(values.address, values.zip_code);
+
 const onSelect = (selection: AddressSelection): void => {
     emit('change', {
         address: selection.address,
+        ...(picksAnotherPlace(selection) ? { address_2: '' } : {}),
         zip_code: selection.zip_code,
         city: selection.city,
         state: selection.state,
@@ -135,7 +139,7 @@ const onSelect = (selection: AddressSelection): void => {
             name="address_2"
             placeholder="Apt 4B"
             autocomplete="address-line2"
-            hint="Apartment, suite, unit or building. This field is never overwritten by autocomplete."
+            hint="Apartment, suite, unit or building. Cleared when you choose another address."
             :model-value="values.address_2"
             :error="errors.address_2"
             @update:model-value="emit('change', { address_2: $event })"

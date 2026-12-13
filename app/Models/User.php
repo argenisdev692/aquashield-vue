@@ -35,6 +35,8 @@ use Laravel\Sanctum\PersonalAccessToken;
 use Modules\AllianceCompanies\Models\AllianceCompany;
 use Modules\Blog\Models\BlogCategory;
 use Modules\CompanyData\Models\CompanyData;
+use Modules\Customers\Models\Customer;
+use Modules\Customers\Models\Property;
 use Modules\DocumentTemplates\Models\DocumentTemplate;
 use Modules\DocumentTemplates\Models\DocumentTemplateAdjuster;
 use Modules\DocumentTemplates\Models\DocumentTemplateAlliance;
@@ -47,6 +49,8 @@ use Modules\Post\Infrastructure\Persistence\Eloquent\Models\PostEloquentModel;
 use Modules\PublicCompanies\Models\PublicCompany;
 use Modules\ServiceCategories\Models\ServiceCategory;
 use Modules\TaxDocuments\Models\TaxPayee;
+use Modules\TaxDocuments\Models\W9Certification;
+use Modules\TaxDocuments\Models\W9Form;
 use Modules\Users\Enums\UserStatus;
 use Modules\Zones\Models\Zone;
 use Shared\Domain\Enums\Role as RoleName;
@@ -199,6 +203,10 @@ use Spatie\Permission\Traits\HasRoles;
  * @property-read int|null $service_categories_count
  * @property-read Collection<int, Zone> $zones
  * @property-read int|null $zones_count
+ * @property-read Collection<int, Customer> $customers
+ * @property-read int|null $customers_count
+ * @property-read Collection<int, Property> $properties
+ * @property-read int|null $properties_count
  * @property-read Collection<int, EmailData> $emailData
  * @property-read int|null $email_data_count
  * @property-read Collection<int, DocumentTemplateAlliance> $documentTemplateAlliances
@@ -210,6 +218,12 @@ use Spatie\Permission\Traits\HasRoles;
  * @property-read Collection<int, DocumentTemplateAdjuster> $ownDocumentTemplates
  * @property-read int|null $own_document_templates_count
  * @property-read TaxPayee|null $taxPayee
+ * @property-read Collection<int, W9Form> $createdW9Forms
+ * @property-read int|null $created_w9_forms_count
+ * @property-read Collection<int, W9Form> $verifiedW9Forms
+ * @property-read int|null $verified_w9_forms_count
+ * @property-read Collection<int, W9Certification> $w9Certifications
+ * @property-read int|null $w9_certifications_count
  * @property-read Collection<int, EsxFile> $assignedEsxFiles
  * @property-read int|null $assigned_esx_files_count
  * @property-read Collection<int, EsxFile> $uploadedEsxFiles
@@ -458,6 +472,26 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     }
 
     /**
+     * Customers added by this user. Audit metadata, not ownership.
+     *
+     * @return HasMany<Customer, $this>
+     */
+    public function customers(): HasMany
+    {
+        return $this->hasMany(Customer::class);
+    }
+
+    /**
+     * Properties added by this user. Audit metadata, not ownership.
+     *
+     * @return HasMany<Property, $this>
+     */
+    public function properties(): HasMany
+    {
+        return $this->hasMany(Property::class);
+    }
+
+    /**
      * Email records added by this user.
      *
      * @return HasMany<EmailData, $this>
@@ -588,5 +622,33 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     public function taxPayee(): HasOne
     {
         return $this->hasOne(TaxPayee::class);
+    }
+
+    /**
+     * The W-9 versions this person started. The link is cleared if they are ever removed.
+     *
+     * @return HasMany<W9Form, $this>
+     */
+    public function createdW9Forms(): HasMany
+    {
+        return $this->hasMany(W9Form::class, 'created_by');
+    }
+
+    /**
+     * @return HasMany<W9Form, $this>
+     */
+    public function verifiedW9Forms(): HasMany
+    {
+        return $this->hasMany(W9Form::class, 'verified_by');
+    }
+
+    /**
+     * The certifications this person accepted on screen. They are never removed.
+     *
+     * @return HasMany<W9Certification, $this>
+     */
+    public function w9Certifications(): HasMany
+    {
+        return $this->hasMany(W9Certification::class, 'user_id');
     }
 }

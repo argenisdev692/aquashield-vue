@@ -849,6 +849,108 @@ declare namespace Modules {
             };
         }
     }
+    namespace Customers {
+        namespace Data {
+            export type CustomerCollectionData = {
+                readonly data: Modules.Customers.Data.CustomerData[];
+                readonly current_page: number;
+                readonly per_page: number;
+                readonly total: number;
+            };
+            export type CustomerData = {
+                readonly uuid: string;
+                readonly first_name: string;
+                readonly last_name: string | null;
+                readonly full_name: string;
+                readonly email: string | null;
+                readonly cell_phone: string | null;
+                readonly home_phone: string | null;
+                readonly occupation: string | null;
+                readonly properties: Modules.Customers.Data.LinkedPropertyData[];
+                readonly created_by: string | null;
+                readonly created_at: string | null;
+                readonly updated_at: string | null;
+                readonly deleted_at: string | null;
+            };
+            export type CustomerDetailData = {
+                readonly data: Modules.Customers.Data.CustomerData;
+            };
+            export type CustomerFilterData = {
+                readonly property: string | null;
+                readonly date_from: string | null;
+                readonly date_to: string | null;
+                search: string | null;
+                trashed: boolean;
+                sort: string;
+                page: number;
+                perPage: number;
+            };
+            export type LinkOptionData = {
+                readonly uuid: string;
+                readonly label: string;
+                readonly detail: string | null;
+            };
+            export type LinkedCustomerData = {
+                readonly uuid: string;
+                readonly first_name: string;
+                readonly last_name: string | null;
+                readonly full_name: string;
+                readonly role: Modules.Customers.Enums.PropertyRole;
+            };
+            export type LinkedPropertyData = {
+                readonly uuid: string;
+                readonly address: string;
+                readonly address2: string | null;
+                readonly city: string;
+                readonly state: string;
+                readonly zip_code: string;
+                readonly full_address: string;
+                readonly role: Modules.Customers.Enums.PropertyRole;
+            };
+            export type PropertyCollectionData = {
+                readonly data: Modules.Customers.Data.PropertyData[];
+                readonly current_page: number;
+                readonly per_page: number;
+                readonly total: number;
+            };
+            export type PropertyData = {
+                readonly uuid: string;
+                readonly address: string;
+                readonly address2: string | null;
+                readonly city: string;
+                readonly state: string;
+                readonly zip_code: string;
+                readonly country: string;
+                readonly latitude: number | null;
+                readonly longitude: number | null;
+                readonly full_address: string;
+                readonly customers: Modules.Customers.Data.LinkedCustomerData[];
+                readonly created_by: string | null;
+                readonly created_at: string | null;
+                readonly updated_at: string | null;
+                readonly deleted_at: string | null;
+            };
+            export type PropertyDetailData = {
+                readonly data: Modules.Customers.Data.PropertyData;
+            };
+            export type PropertyFilterData = {
+                readonly state: string | null;
+                readonly city: string | null;
+                readonly zip_code: string | null;
+                readonly customer: string | null;
+                readonly date_from: string | null;
+                readonly date_to: string | null;
+                search: string | null;
+                trashed: boolean;
+                sort: string;
+                page: number;
+                perPage: number;
+            };
+        }
+        namespace Enums {
+            export type PropertyRole = 'owner' | 'co_owner' | 'additional_signer';
+        }
+    }
     namespace DocumentTemplates {
         namespace Data {
             export type DocumentTemplateCollectionData = {
@@ -2897,6 +2999,24 @@ declare namespace Shared {
                 | 'EXPORT_ESX_FILE'
                 | 'ASSIGN_ESX_FILE'
                 | 'MANAGE_ALL_ESX_FILE'
+                | 'VIEW_ANY_CUSTOMER'
+                | 'VIEW_CUSTOMER'
+                | 'CREATE_CUSTOMER'
+                | 'UPDATE_CUSTOMER'
+                | 'DELETE_CUSTOMER'
+                | 'RESTORE_CUSTOMER'
+                | 'BULK_DELETE_CUSTOMER'
+                | 'BULK_RESTORE_CUSTOMER'
+                | 'EXPORT_CUSTOMER'
+                | 'VIEW_ANY_PROPERTIES'
+                | 'VIEW_PROPERTIES'
+                | 'CREATE_PROPERTIES'
+                | 'UPDATE_PROPERTIES'
+                | 'DELETE_PROPERTIES'
+                | 'RESTORE_PROPERTIES'
+                | 'BULK_DELETE_PROPERTIES'
+                | 'BULK_RESTORE_PROPERTIES'
+                | 'EXPORT_PROPERTIES'
                 | 'VIEW_ANY_TAX_DOCUMENT'
                 | 'VIEW_TAX_DOCUMENT'
                 | 'CREATE_TAX_DOCUMENT'

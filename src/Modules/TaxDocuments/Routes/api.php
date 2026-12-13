@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Illuminate\Support\Facades\Route;
 use Modules\TaxDocuments\Http\Controllers\Api\TaxPayeeController;
 use Modules\TaxDocuments\Http\Controllers\Api\W9FormController;
+use Modules\TaxDocuments\Providers\TaxDocumentsServiceProvider;
 use Shared\Domain\Enums\Permission;
 
 $can = static fn (Permission $permission): string => 'permission:'.$permission->value;
@@ -30,7 +31,7 @@ Route::middleware(['auth:sanctum', 'account.active', 'throttle:60,1'])->group(fu
             ->name('certification');
         Route::post('/{uuid}/sign', [W9FormController::class, 'sign'])
             ->whereUuid('uuid')
-            ->middleware([$can(Permission::SignTaxDocument), 'throttle:10,1,w9-signing'])
+            ->middleware([$can(Permission::SignTaxDocument), 'throttle:'.TaxDocumentsServiceProvider::SIGN_LIMITER])
             ->name('sign');
         Route::post('/{uuid}/signed-copy', [W9FormController::class, 'uploadSignedCopy'])
             ->whereUuid('uuid')

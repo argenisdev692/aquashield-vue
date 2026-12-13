@@ -16,27 +16,6 @@ use Shared\Domain\Enums\Permission;
  * the route and, for an existing draft, in the policy.
  *
  * An absent key leaves the stored value; a null one clears it.
- *
- * @phpstan-type W9DraftAttributes array{
- *     name?: string|null,
- *     business_name?: string|null,
- *     tax_classification?: string|null,
- *     llc_classification?: 'C'|'S'|'P'|null,
- *     other_classification?: string|null,
- *     has_foreign_partners?: bool|int|string,
- *     exempt_payee_code?: string|null,
- *     fatca_code?: string|null,
- *     address?: string|null,
- *     address_2?: string|null,
- *     city?: string|null,
- *     state?: string|null,
- *     zip_code?: string|null,
- *     requester_name_address?: string|null,
- *     account_numbers?: string|null,
- *     tin_type?: string|null,
- *     tin?: string|null,
- *     backup_withholding?: bool|int|string,
- * }
  */
 final class W9DraftRequest extends FormRequest
 {
@@ -50,7 +29,8 @@ final class W9DraftRequest extends FormRequest
     /** @return array<string, array<int, mixed>> */
     public function rules(): array
     {
-        $text = static fn (int $max): array => ['sometimes', 'nullable', 'string', "max:{$max}"];
+        // A text that reads as a data URI is refused: the form printer draws one as a picture.
+        $text = static fn (int $max): array => ['sometimes', 'nullable', 'string', "max:{$max}", 'not_regex:/^\s*data:/i'];
 
         return [
             'name' => $text(255),

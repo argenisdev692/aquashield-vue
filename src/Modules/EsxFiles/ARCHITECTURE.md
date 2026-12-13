@@ -98,7 +98,7 @@ limit: `UPDATE`, `DELETE`, `EXPORT` and `ASSIGN` all stay inside what the user m
   opened by the server. Add scanning before it is.
 - No purge: a soft-deleted file keeps its object so a restore is whole.
 - No cache, queue or domain event: lists are one indexed query and exports stream under a row cap. Promote the PDF
-  export to a queued job if 2 000 rows proves too slow.
+  export to a queued job if more than 500 rows are needed.
 - Upload goes through the application (up to 100 MB). A direct browser-to-R2 upload would lift that limit but validates
   the file only after it lands.
 - The Inertia pages (`resources/js/Pages/EsxFiles/*`, form in `resources/js/Modules/EsxFiles/`) and the "ESX files"

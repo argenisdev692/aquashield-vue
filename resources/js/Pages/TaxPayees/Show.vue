@@ -80,7 +80,12 @@ const { pending: downloading, error: downloadError, download } = useW9Download()
                     Tax documents
                 </Link>
             </Button>
-            <Button v-if="canUpdate" variant="outline" @click="renaming = true">
+            <!-- The company is named by its company data, so the server refuses to rename it. -->
+            <Button
+                v-if="canUpdate && payee.kind !== 'company'"
+                variant="outline"
+                @click="renaming = true"
+            >
                 <Pencil class="size-4" aria-hidden="true" />
                 Rename
             </Button>

@@ -132,10 +132,16 @@ it('creates payees from the screen and refuses what the rules refuse', function 
     $this->post('/tax-payees', ['kind' => 'company'])->assertSessionHasErrors('kind');
     $this->post('/tax-payees', ['kind' => 'vendor'])->assertSessionHasErrors('display_name');
 
-    $uuid = TaxPayee::query()->firstOrFail()->uuid;
-    $this->put("/tax-payees/{$uuid}", ['display_name' => ''])->assertSessionHasErrors('display_name');
-    $this->put("/tax-payees/{$uuid}", ['display_name' => 'Renamed Co'])->assertSessionHasNoErrors()->assertSessionHas('status');
-    expect(TaxPayee::query()->firstOrFail()->display_name)->toBe('Renamed Co');
+    // The company is named by its company data; a vendor can be renamed.
+    $company = TaxPayee::query()->firstOrFail()->uuid;
+    $this->put("/tax-payees/{$company}", ['display_name' => 'Renamed Co'])->assertSessionHasErrors('display_name');
+    expect(TaxPayee::query()->firstOrFail()->display_name)->toBe('Example Co');
+
+    $this->post('/tax-payees', ['kind' => 'vendor', 'display_name' => 'Sample Vendor'])->assertRedirect();
+    $vendor = TaxPayee::query()->where('kind', 'vendor')->firstOrFail()->uuid;
+    $this->put("/tax-payees/{$vendor}", ['display_name' => ''])->assertSessionHasErrors('display_name');
+    $this->put("/tax-payees/{$vendor}", ['display_name' => 'Renamed Vendor'])->assertSessionHasNoErrors()->assertSessionHas('status');
+    expect(TaxPayee::query()->where('kind', 'vendor')->firstOrFail()->display_name)->toBe('Renamed Vendor');
 });
 
 it('walks a draft through the screens without ever sending the number', function (): void {
@@ -170,7 +176,8 @@ it('walks a draft through the screens without ever sending the number', function
     expect(W9Form::query()->count())->toBe(0);
 });
 
-it('gives the wording to the one who may sign, signs, and then freezes the form', function (): void {
+// Each refused signature spends one of the five tries a minute, so the signature that is accepted is its own test.
+it('gives the wording to the one who may sign, and refuses what is not the wording or the password', function (): void {
     $uuid = webDraft($this->signer);
     $wording = W9CertificationWording::sha256();
 
@@ -191,6 +198,10 @@ it('gives the wording to the one who may sign, signs, and then freezes the form'
     $this->post("/w9-forms/{$uuid}/sign", webSigning($uuid, ['current_password' => '']))
         ->assertSessionHasErrors('current_password');
     expect(W9Form::query()->firstOrFail()->status->value)->toBe('draft');
+});
+
+it('signs on screen, and then freezes the form', function (): void {
+    $uuid = webDraft($this->signer);
 
     $this->post("/w9-forms/{$uuid}/sign", webSigning($uuid))
         ->assertRedirect("/w9-forms/{$uuid}")

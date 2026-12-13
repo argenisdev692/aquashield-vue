@@ -73,3 +73,15 @@ Agent settings deny reading `.env`. Use `php artisan config:show session`, `conf
 5. **Contact message PII at rest is plaintext** (2026-12-03, review 2027-05-19), the same product
    decision as leads. No retention period or deletion path exists yet: both are open until that
    review. Excluded from audit and application logs. See `src/Modules/ContactSupport/ARCHITECTURE.md`.
+6. **Customer and property PII at rest is plaintext** (2026-12-12, review 2027-05-19): the customer's email
+   and phones, and the street address of a property. The partial unique index on the email, the digit
+   search over phones and the substring search over addresses need the clear value. Excluded from the
+   audit trail (name, occupation and area only) and from application logs; contact fields are served only
+   by the customer endpoints, never through a property. No retention period or deletion path exists yet.
+   See `src/Modules/Customers/ARCHITECTURE.md`.
+7. **W-9 payee data at rest is plaintext except the taxpayer number** (2026-12-12, review 2027-05-19): the legal
+   name, business name, address, requester name and address and account numbers on a form, the name written
+   by a paper signer, and the signer's name, IP address and browser on a certification. Only `tin` is
+   encrypted (`W9Form` cast). Excluded from the audit trail and from application logs; the number never
+   leaves the model unmasked. Candidate to encrypt first: `account_numbers`, which no query reads. See
+   `src/Modules/TaxDocuments/ARCHITECTURE.md`.

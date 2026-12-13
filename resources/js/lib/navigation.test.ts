@@ -48,6 +48,21 @@ describe('visiblePrimaryNav access catalogue', () => {
     });
 });
 
+describe('customers and properties', () => {
+    it('are two rows right after Leads, each behind its own list permission', () => {
+        const hrefs = (permissions: string[]) =>
+            visiblePrimaryNav(permissions).map((item) => item.href);
+
+        expect(hrefs(['VIEW_ANY_LEAD', 'VIEW_ANY_CUSTOMER', 'VIEW_ANY_PROPERTIES'])).toEqual([
+            '/dashboard',
+            '/leads',
+            '/customers',
+            '/properties',
+        ]);
+        expect(hrefs(['VIEW_ANY_PROPERTIES'])).toEqual(['/dashboard', '/properties']);
+    });
+});
+
 describe('groupedPrimaryNav', () => {
     it('leads with the unlabelled Dashboard row and folds the work destinations under Workspace', () => {
         const groups = groupedPrimaryNav(allPermissions, manageBoth);

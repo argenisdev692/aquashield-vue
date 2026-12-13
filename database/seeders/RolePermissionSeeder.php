@@ -157,6 +157,14 @@ class RolePermissionSeeder extends Seeder
      */
     private const array ESX_FILE_MANAGER_ACTIONS = ['ASSIGN', 'MANAGE_ALL'];
 
+    /**
+     * A public adjuster registers the customers and properties of its own claims and keeps them current. Delete,
+     * restore, bulk and export stay with ADMIN: those reach every record in a list that is office-wide.
+     *
+     * @var list<string>
+     */
+    private const array CUSTOMER_ADJUSTER_ACTIONS = ['VIEW_ANY', 'VIEW', 'CREATE', 'UPDATE'];
+
     /** @var list<string> */
     private const array ESX_FILE_ADJUSTER_ACTIONS = ['VIEW_ANY', 'VIEW', 'CREATE', 'UPDATE', 'DELETE', 'RESTORE', 'BULK_DELETE', 'BULK_RESTORE', 'EXPORT'];
 
@@ -424,6 +432,7 @@ class RolePermissionSeeder extends Seeder
             RoleName::PublicAdjuster->value => [
                 ...$this->matrix(['DOCUMENT_TEMPLATE_ADJUSTER'], self::CATALOG_READ_ACTIONS),
                 ...$this->matrix(['ESX_FILE'], self::ESX_FILE_ADJUSTER_ACTIONS),
+                ...$this->matrix(['CUSTOMER', 'PROPERTIES'], self::CUSTOMER_ADJUSTER_ACTIONS),
             ],
             self::INSPECTOR_ROLE => [
                 ...$this->matrix(self::CATALOG_MODULES, self::CATALOG_READ_ACTIONS),

@@ -8,7 +8,6 @@ use App\Models\User;
 use Illuminate\Validation\ValidationException;
 use Modules\TaxDocuments\Enums\TaxClassification;
 use Modules\TaxDocuments\Enums\W9Status;
-use Modules\TaxDocuments\Http\Requests\W9DraftRequest;
 use Modules\TaxDocuments\Models\TaxPayee;
 use Modules\TaxDocuments\Models\W9Form;
 use Shared\Domain\Ports\AuditPort;
@@ -17,7 +16,26 @@ use Shared\Domain\Ports\TransactionPort;
 /**
  * Writes the one draft of a payee. Both paths lock first, so versions cannot collide.
  *
- * @phpstan-import-type W9DraftAttributes from W9DraftRequest
+ * @phpstan-type W9DraftAttributes array{
+ *     name?: string|null,
+ *     business_name?: string|null,
+ *     tax_classification?: string|null,
+ *     llc_classification?: 'C'|'S'|'P'|null,
+ *     other_classification?: string|null,
+ *     has_foreign_partners?: bool|int|string,
+ *     exempt_payee_code?: string|null,
+ *     fatca_code?: string|null,
+ *     address?: string|null,
+ *     address_2?: string|null,
+ *     city?: string|null,
+ *     state?: string|null,
+ *     zip_code?: string|null,
+ *     requester_name_address?: string|null,
+ *     account_numbers?: string|null,
+ *     tin_type?: string|null,
+ *     tin?: string|null,
+ *     backup_withholding?: bool|int|string,
+ * }
  */
 final readonly class SaveW9DraftAction
 {

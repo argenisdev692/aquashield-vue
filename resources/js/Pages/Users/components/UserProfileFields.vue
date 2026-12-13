@@ -6,6 +6,7 @@ import PersonNameField from '@/Components/Forms/PersonNameField.vue';
 import PhoneField from '@/Components/Forms/PhoneField.vue';
 import SelectField from '@/Components/Forms/SelectField.vue';
 import TextField from '@/Components/Forms/TextField.vue';
+import { createUnitTracker } from '@/lib/address-unit';
 import { todayLocalIso } from '@/lib/date';
 import type { FormErrorMap } from '@/lib/forms';
 import type { AddressSelection } from '@/lib/google-maps';
@@ -45,9 +46,12 @@ const GENDERS = [
     { value: 'other', label: 'Other' },
 ];
 
+const picksAnotherPlace = createUnitTracker(data.address, data.zip_code);
+
 const onAddressSelect = (selection: AddressSelection): void =>
     emit('change', {
         address: selection.address,
+        ...(picksAnotherPlace(selection) ? { address_2: '' } : {}),
         zip_code: selection.zip_code,
         city: selection.city,
         state: selection.state,
