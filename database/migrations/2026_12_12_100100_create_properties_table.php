@@ -30,14 +30,14 @@ return new class extends Migration
             // sha256 of the normalised address: the server computes it, nothing reads it back.
             $table->char('fingerprint', 64);
             // Who added the record. Audit metadata, not ownership.
-            $table->foreignId('user_id')->nullable()->constrained('users')->cascadeOnUpdate()->nullOnDelete();
+            $table->foreignId('created_by_id')->nullable()->constrained('users')->cascadeOnUpdate()->nullOnDelete();
             $table->timestamps();
             $table->softDeletes();
 
             $table->index(['deleted_at', 'created_at']);
             $table->index(['deleted_at', 'state', 'city']);
             $table->index(['deleted_at', 'zip_code']);
-            $table->index('user_id');
+            $table->index('created_by_id');
         });
 
         // PostgreSQL and SQLite. A deleted property frees its address.

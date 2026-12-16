@@ -470,7 +470,7 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
      */
     public function customers(): HasMany
     {
-        return $this->hasMany(Customer::class);
+        return $this->hasMany(Customer::class, 'created_by_id');
     }
 
     /**
@@ -480,7 +480,7 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
      */
     public function properties(): HasMany
     {
-        return $this->hasMany(Property::class);
+        return $this->hasMany(Property::class, 'created_by_id');
     }
 
     /**

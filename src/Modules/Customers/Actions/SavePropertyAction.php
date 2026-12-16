@@ -47,7 +47,7 @@ final readonly class SavePropertyAction
 
                 if (! $property->exists) {
                     // Server-owned: never mass assignable, never read from the payload.
-                    $property->user_id = (int) $actor->id;
+                    $property->created_by_id = (int) $actor->id;
                 }
 
                 $property->fill($fields);

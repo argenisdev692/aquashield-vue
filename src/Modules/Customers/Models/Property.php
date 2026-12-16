@@ -34,7 +34,7 @@ use Spatie\Activitylog\Support\LogOptions;
  * @property float|null $latitude
  * @property float|null $longitude
  * @property string $fingerprint
- * @property int|null $user_id
+ * @property int|null $created_by_id
  * @property-read User|null $user
  * @property-read PropertyLink $link only on a property loaded through `Customer::properties()`
  *
@@ -54,7 +54,7 @@ final class Property extends Model
     use HasUuids, LogsActivity, SoftDeletes;
 
     /** @var list<string> */
-    protected $hidden = ['id', 'user_id', 'fingerprint'];
+    protected $hidden = ['id', 'created_by_id', 'fingerprint'];
 
     /** One line for a person: "12 Oak St, Apt 3, Miami, FL 33101". */
     public function fullAddress(): string
@@ -85,7 +85,7 @@ final class Property extends Model
      */
     public function user(): BelongsTo
     {
-        return $this->belongsTo(User::class)->withTrashed();
+        return $this->belongsTo(User::class, 'created_by_id')->withTrashed();
     }
 
     /**
@@ -121,7 +121,7 @@ final class Property extends Model
         return [
             'latitude' => 'float',
             'longitude' => 'float',
-            'user_id' => 'integer',
+            'created_by_id' => 'integer',
             'created_at' => 'immutable_datetime',
             'updated_at' => 'immutable_datetime',
             'deleted_at' => 'immutable_datetime',

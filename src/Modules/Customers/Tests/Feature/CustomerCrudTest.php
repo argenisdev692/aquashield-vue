@@ -114,7 +114,7 @@ it('creates a customer with its fields cleaned and the author taken from the ses
         'first_name' => "  Maria \n Elena ",
         'email' => 'Maria.Gonzalez@Example.COM',
         // Not a column anybody may write.
-        'user_id' => $this->admin->id,
+        'created_by_id' => $this->admin->id,
         'id' => 999,
         'uuid' => '00000000-0000-7000-8000-000000000000',
     ]))->assertCreated();
@@ -125,11 +125,11 @@ it('creates a customer with its fields cleaned and the author taken from the ses
         ->assertJsonPath('data.full_name', 'Maria Elena Gonzalez')
         ->assertJsonPath('data.created_by', $this->adjuster->name)
         ->assertJsonMissingPath('data.id')
-        ->assertJsonMissingPath('data.user_id');
+        ->assertJsonMissingPath('data.created_by_id');
 
     $customer = Customer::query()->where('uuid', $response->json('data.uuid'))->firstOrFail();
 
-    expect($customer->user_id)->toBe($this->adjuster->id)
+    expect($customer->created_by_id)->toBe($this->adjuster->id)
         ->and($customer->uuid)->not->toBe('00000000-0000-7000-8000-000000000000')
         ->and($customer->id)->not->toBe(999);
 });

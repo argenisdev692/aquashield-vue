@@ -27,7 +27,7 @@ class PropertyFactory extends Factory
      *     latitude: null,
      *     longitude: null,
      *     fingerprint: string,
-     *     user_id: null
+     *     created_by_id: null
      * }
      */
     public function definition(): array
@@ -46,7 +46,7 @@ class PropertyFactory extends Factory
             'longitude' => null,
             // The factory writes the column directly, so it computes what the action would.
             'fingerprint' => PropertyFingerprint::of($address, null, $zip),
-            'user_id' => null,
+            'created_by_id' => null,
         ];
     }
 }

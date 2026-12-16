@@ -35,7 +35,7 @@ final readonly class SaveCustomerAction
 
                 if (! $customer->exists) {
                     // Server-owned: never mass assignable, never read from the payload.
-                    $customer->user_id = (int) $actor->id;
+                    $customer->created_by_id = (int) $actor->id;
                 }
 
                 $customer->fill($fields)->save();

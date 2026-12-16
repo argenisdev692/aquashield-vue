@@ -23,7 +23,7 @@ class CustomerFactory extends Factory
      *     cell_phone: string,
      *     home_phone: null,
      *     occupation: string,
-     *     user_id: null
+     *     created_by_id: null
      * }
      */
     public function definition(): array
@@ -35,7 +35,7 @@ class CustomerFactory extends Factory
             'cell_phone' => '+1305'.fake()->unique()->numerify('#######'),
             'home_phone' => null,
             'occupation' => fake()->jobTitle(),
-            'user_id' => null,
+            'created_by_id' => null,
         ];
     }
 }

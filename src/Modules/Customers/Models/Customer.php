@@ -31,7 +31,7 @@ use Spatie\Activitylog\Support\LogOptions;
  * @property string|null $cell_phone
  * @property string|null $home_phone
  * @property string|null $occupation
- * @property int|null $user_id
+ * @property int|null $created_by_id
  * @property-read User|null $user
  * @property-read PropertyLink $link only on a customer loaded through `Property::customers()`
  *
@@ -51,7 +51,7 @@ final class Customer extends Model
     use HasUuids, LogsActivity, SoftDeletes;
 
     /** @var list<string> */
-    protected $hidden = ['id', 'user_id'];
+    protected $hidden = ['id', 'created_by_id'];
 
     public function fullName(): string
     {
@@ -76,7 +76,7 @@ final class Customer extends Model
      */
     public function user(): BelongsTo
     {
-        return $this->belongsTo(User::class)->withTrashed();
+        return $this->belongsTo(User::class, 'created_by_id')->withTrashed();
     }
 
     /**
@@ -110,7 +110,7 @@ final class Customer extends Model
     protected function casts(): array
     {
         return [
-            'user_id' => 'integer',
+            'created_by_id' => 'integer',
             'created_at' => 'immutable_datetime',
             'updated_at' => 'immutable_datetime',
             'deleted_at' => 'immutable_datetime',

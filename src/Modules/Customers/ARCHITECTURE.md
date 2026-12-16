@@ -55,7 +55,7 @@ page; `/properties` exists for search, for the picker a claim will need and for 
 ## Who sees and changes what
 
 Customers and properties are **office-wide**: whoever holds `VIEW_ANY_CUSTOMER` reads every customer, and every write is
-behind its own permission. `user_id` records who added a row; it is audit metadata, not ownership, so there is no
+behind its own permission. `created_by_id` records who added a row; it is audit metadata, not ownership, so there is no
 owner check and no 403-for-non-owner. This is the decision recorded 2026-12-12; the alternative (rows limited to their
 author, with a `MANAGE_ALL` override) was weighed and rejected because a property shared by two customers makes every
 query carry a visibility filter, and it hides duplicates from the people who would create them.
@@ -82,7 +82,7 @@ and phones are served only by the customer endpoints, never through a property. 
 | Another unit of the same building is another property                               | `PropertyFingerprint`                                                       | `PropertyCrudTest`                     |
 | A state is a USPS code, stored in upper case; the state filter ignores case         | `PropertyRequest`, `PropertyBuilder::listFor()`                             | `PropertyCrudTest`                     |
 | A property update may omit the country but never blank it                           | `PropertyRequest`                                                           | `PropertyCrudTest`                     |
-| `user_id`, `uuid`, `id` and the fingerprint are never read from the payload         | `$fillable`, the actions                                                    | `CustomerCrudTest`, `PropertyCrudTest` |
+| `created_by_id`, `uuid`, `id` and the fingerprint are never read from the payload   | `$fillable`, the actions                                                    | `CustomerCrudTest`, `PropertyCrudTest` |
 | One row per customer and property                                                   | primary key `(customer_id, property_id)`                                    | `CustomerPropertyLinkTest`             |
 | A property has at most one owner, whatever the co-owners and signers                | `SetCustomerPropertyRoleAction` under a row lock, unique index              | `CustomerPropertyLinkTest`             |
 | A deleted customer does not hold the owner place                                    | `SetCustomerPropertyRoleAction::vacateOwner()`                              | `CustomerPropertyLinkTest`             |
@@ -104,7 +104,7 @@ and phones are served only by the customer endpoints, never through a property. 
 
 - Every route is authenticated, throttled and behind a permission. Web adds `verified`, the API adds `account.active`.
   Lists, reads and writes share 60/min; exports 10/min.
-- Customer data is personal. Nothing but the uuid crosses HTTP; the numeric ids, `user_id` and the address fingerprint
+- Customer data is personal. Nothing but the uuid crosses HTTP; the numeric ids, `created_by_id` and the address fingerprint
   are hidden on the model and absent from every `Data`.
 - Audit: the model log keeps first name, last name and occupation of a customer and city, state, zip and country of a
   property. Email, phones, the street address, the unit and the coordinates are personal contact data and stay out
@@ -121,7 +121,7 @@ and phones are served only by the customer endpoints, never through a property. 
 ## Database
 
 - `customers`: soft deletes, unique `uuid` (UUIDv7), partial unique `email` where active and not null, indexes for the
-  default order and the name order. `user_id` is nullable and `SET NULL`: losing the author's account keeps the record.
+  default order and the name order. `created_by_id` is nullable and `SET NULL`: losing the author's account keeps the record.
 - `properties`: soft deletes, unique `uuid`, partial unique `fingerprint` where active, indexes for the default order,
   state and city, and zip. `country` defaults to `US`; coordinates are `decimal(10,7)`.
 - `customer_property`: composite primary key, index `(property_id, role)`, partial unique `(property_id)` where

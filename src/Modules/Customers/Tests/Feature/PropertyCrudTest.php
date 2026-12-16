@@ -100,7 +100,7 @@ it('creates a property in the US by default, with the author taken from the sess
         'address' => "  12   Oak \n Street ",
         'latitude' => 25.7617,
         'longitude' => -80.1918,
-        'user_id' => $this->admin->id,
+        'created_by_id' => $this->admin->id,
         'fingerprint' => 'forged',
     ]))->assertCreated();
 
@@ -112,11 +112,11 @@ it('creates a property in the US by default, with the author taken from the sess
         ->assertJsonPath('data.created_by', $this->adjuster->name)
         ->assertJsonMissingPath('data.id')
         ->assertJsonMissingPath('data.fingerprint')
-        ->assertJsonMissingPath('data.user_id');
+        ->assertJsonMissingPath('data.created_by_id');
 
     $property = Property::query()->where('uuid', $response->json('data.uuid'))->firstOrFail();
 
-    expect($property->user_id)->toBe($this->adjuster->id)
+    expect($property->created_by_id)->toBe($this->adjuster->id)
         ->and($property->fingerprint)->toBe(PropertyFingerprint::of('12 Oak Street', null, '33101'));
 });
 

@@ -26,13 +26,13 @@ return new class extends Migration
             $table->string('home_phone', 20)->nullable();
             $table->string('occupation', 100)->nullable();
             // Who added the record. Audit metadata, not ownership: losing that account keeps the customer.
-            $table->foreignId('user_id')->nullable()->constrained('users')->cascadeOnUpdate()->nullOnDelete();
+            $table->foreignId('created_by_id')->nullable()->constrained('users')->cascadeOnUpdate()->nullOnDelete();
             $table->timestamps();
             $table->softDeletes();
 
             $table->index(['deleted_at', 'created_at']);
             $table->index(['deleted_at', 'last_name', 'first_name']);
-            $table->index('user_id');
+            $table->index('created_by_id');
         });
 
         // PostgreSQL and SQLite. A nullable email never clashes with another missing one.
