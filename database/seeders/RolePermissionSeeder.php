@@ -108,7 +108,7 @@ class RolePermissionSeeder extends Seeder
         'PRODUCT',
         'MORTGAGE_COMPANY',
         'CUSTOMER',
-        'PROPERTIES',
+        'PROPERTY',
         'SERVICE_CATEGORY',
         'DOCUMENT_TEMPLATE',
         'DOCUMENT_TEMPLATE_ALLIANCE',
@@ -156,14 +156,6 @@ class RolePermissionSeeder extends Seeder
      * @var list<string>
      */
     private const array ESX_FILE_MANAGER_ACTIONS = ['ASSIGN', 'MANAGE_ALL'];
-
-    /**
-     * A public adjuster registers the customers and properties of its own claims and keeps them current. Delete,
-     * restore, bulk and export stay with ADMIN: those reach every record in a list that is office-wide.
-     *
-     * @var list<string>
-     */
-    private const array CUSTOMER_ADJUSTER_ACTIONS = ['VIEW_ANY', 'VIEW', 'CREATE', 'UPDATE'];
 
     /** @var list<string> */
     private const array ESX_FILE_ADJUSTER_ACTIONS = ['VIEW_ANY', 'VIEW', 'CREATE', 'UPDATE', 'DELETE', 'RESTORE', 'BULK_DELETE', 'BULK_RESTORE', 'EXPORT'];
@@ -246,7 +238,7 @@ class RolePermissionSeeder extends Seeder
         'INVOICE',
         'PRODUCT',
         'CUSTOMER',
-        'PROPERTIES',
+        'PROPERTY',
         'CLAIM',
         'SCOPE_SHEET',
         'LEAD',
@@ -425,6 +417,8 @@ class RolePermissionSeeder extends Seeder
                     self::CATALOG_MANAGE_ACTIONS,
                 ),
                 ...$this->matrix(self::DOCUMENT_MODULES, self::MODULES_ACTIONS),
+                // PROPERTY replaces the legacy PROPERTIES name, so an existing install has no grant yet.
+                ...$this->matrix(['PROPERTY'], self::MODULES_ACTIONS),
                 ...$this->matrix(['ESX_FILE'], [...self::MODULES_ACTIONS, ...self::ESX_FILE_MANAGER_ACTIONS]),
                 ...$this->matrix(['TAX_DOCUMENT'], array_values(array_diff(self::TAX_DOCUMENT_ACTIONS, ['VIEW_TAX_ID', 'SIGN']))),
             ],
@@ -432,7 +426,6 @@ class RolePermissionSeeder extends Seeder
             RoleName::PublicAdjuster->value => [
                 ...$this->matrix(['DOCUMENT_TEMPLATE_ADJUSTER'], self::CATALOG_READ_ACTIONS),
                 ...$this->matrix(['ESX_FILE'], self::ESX_FILE_ADJUSTER_ACTIONS),
-                ...$this->matrix(['CUSTOMER', 'PROPERTIES'], self::CUSTOMER_ADJUSTER_ACTIONS),
             ],
             self::INSPECTOR_ROLE => [
                 ...$this->matrix(self::CATALOG_MODULES, self::CATALOG_READ_ACTIONS),

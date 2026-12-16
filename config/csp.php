@@ -9,6 +9,14 @@ use Spatie\Csp\Presets\GoogleMaps;
 // use Spatie\Csp\Directive;
 // use Spatie\Csp\Keyword;
 
+/*
+| The application's CSP is built and sent by
+| Shared\Infrastructure\Http\Middleware\SecurityHeaders. From this file it
+| reads `report_uri`, and spatie/laravel-csp reads the nonce settings. The
+| other keys only drive spatie's own middleware, which is not registered:
+| `enabled` does not switch the application's policy off, on purpose.
+*/
+
 return [
 
     /*

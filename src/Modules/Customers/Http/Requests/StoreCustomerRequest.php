@@ -4,10 +4,25 @@ declare(strict_types=1);
 
 namespace Modules\Customers\Http\Requests;
 
-final class StoreCustomerRequest extends CustomerRequest
+use Illuminate\Foundation\Http\FormRequest;
+use Modules\Customers\Support\CustomerValidation;
+use Shared\Domain\Enums\Permission;
+
+final class StoreCustomerRequest extends FormRequest
 {
-    protected function creating(): bool
+    public function authorize(): bool
     {
-        return true;
+        return $this->user()?->can(Permission::CreateCustomer->value) ?? false;
+    }
+
+    /** @return array<string, array<int, mixed>> */
+    public function rules(): array
+    {
+        return CustomerValidation::rules();
+    }
+
+    protected function prepareForValidation(): void
+    {
+        $this->merge(CustomerValidation::normalize($this->only(CustomerValidation::inputKeys())));
     }
 }

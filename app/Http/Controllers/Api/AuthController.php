@@ -13,6 +13,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\Auth\LoginRequest;
 use App\Models\User;
 use App\Support\AccountAccess;
+use App\Support\AdminSecondFactor;
 use App\Support\AuthRequestContext;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -74,6 +75,12 @@ final class AuthController extends Controller
 
         $this->assertTwoFactor($user, $request);
 
+        if (AdminSecondFactor::isMissing($user)) {
+            $this->auditFailure($email);
+
+            throw ValidationException::withMessages(['email' => AdminSecondFactor::MESSAGE]);
+        }
+
         // The password and the second factor both checked out: restart the
         // five-attempt budget. Web logins do this in AuthEventSubscriber.
         $this->clearLoginFailures->execute($user);
@@ -109,6 +116,7 @@ final class AuthController extends Controller
         }
 
         $user = $this->authenticatedUser($request);
+        abort_if(AdminSecondFactor::isMissing($user), 403, AdminSecondFactor::MESSAGE);
         $current = $user->currentAccessToken();
         $signedInAt = $current->created_at ?? now();
         // Refreshing renews the credential, not the sign-in: the chain ends a

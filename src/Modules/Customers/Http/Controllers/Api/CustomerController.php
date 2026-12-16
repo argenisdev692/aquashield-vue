@@ -8,9 +8,12 @@ use App\Models\User;
 use Dedoc\Scramble\Attributes\Parameter;
 use Dedoc\Scramble\Attributes\PathParameter;
 use Dedoc\Scramble\Attributes\Response as OpenApiResponse;
+use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Modules\Customers\Actions\DeleteCustomersAction;
+use Modules\Customers\Actions\RestoreCustomersAction;
 use Modules\Customers\Actions\SaveCustomerAction;
 use Modules\Customers\Data\CustomerCollectionData;
 use Modules\Customers\Data\CustomerDetailData;
@@ -22,16 +25,18 @@ use Modules\Customers\Http\Requests\UpdateCustomerRequest;
 use Modules\Customers\Models\Customer;
 use Shared\Application\DTOs\BulkUuidsData;
 use Shared\Application\DTOs\CatalogBulkResultData;
+use Shared\Application\DTOs\SelectOptionData;
+use Shared\Domain\Enums\Permission;
 
-/** Sanctum JSON surface of the customers. Same rules, data and permissions as the web. */
+/** Sanctum JSON surface of customers. Same rules, data and permissions as the web. */
 final readonly class CustomerController
 {
-    #[Parameter('query', 'search', type: 'string', description: 'Each of the first 6 words must match the name, email or occupation; a word of digits may match the phones too. A whole phone number is one term, however it is spaced.')]
-    #[Parameter('query', 'property', type: 'string', format: 'uuid', description: 'Only the customers linked to this property.')]
-    #[Parameter('query', 'date_from', type: 'string', format: 'date', description: 'Created on or after this UTC day.')]
-    #[Parameter('query', 'date_to', type: 'string', format: 'date', description: 'Created on or before this UTC day.')]
-    #[Parameter('query', 'trashed', type: 'boolean', default: false, description: 'Only deleted customers, ready to restore.')]
-    #[Parameter('query', 'sort', type: 'string', default: '-created_at', description: 'One of: created_at, updated_at, first_name, last_name, email; prefix - for descending.')]
+    #[Parameter('query', 'search', type: 'string', description: 'Every word must match a name, the e-mail or the occupation; a word made only of digits and phone punctuation also matches a phone number, in any digit run.')]
+    #[Parameter('query', 'created_from', type: 'string', format: 'date', description: 'First day in `timezone`, inclusive.')]
+    #[Parameter('query', 'created_to', type: 'string', format: 'date', description: 'Last day in `timezone`, inclusive; not before created_from.')]
+    #[Parameter('query', 'timezone', type: 'string', description: 'IANA zone of the two dates; UTC when omitted.', example: 'America/Chicago')]
+    #[Parameter('query', 'trashed', type: 'boolean', default: false)]
+    #[Parameter('query', 'sort', type: 'string', default: 'last_name', description: 'One of: last_name, first_name, email, created_at, updated_at; prefix - for descending.')]
     #[Parameter('query', 'page', type: 'integer', default: 1)]
     #[Parameter('query', 'per_page', type: 'integer', default: 15, description: 'Rows per page (1-100).')]
     #[OpenApiResponse(403, 'Forbidden', type: 'array{message: string}')]
@@ -41,46 +46,69 @@ final readonly class CustomerController
         $filters = CustomerFilterData::forTableQuery($request->query());
 
         $page = Customer::query()
-            ->listFor($filters)
-            ->withListRelations()
+            ->matching($filters)
+            ->withPropertiesCount()
             ->paginate($filters->perPage, ['*'], 'page', $filters->page);
 
         return response()->json(CustomerCollectionData::fromPaginator($page));
     }
 
-    /** At least one of `email`, `cell_phone` and `home_phone` is required. The email is unique among active customers. */
+    /**
+     * Up to 20 active customers matching the typed term, for a picker. With
+     * `VIEW_ANY_CUSTOMER` the label carries the e-mail and the search reads
+     * e-mail and phones; with only a property permission the label is the name
+     * and the search reads names.
+     *
+     * @response list<SelectOptionData>
+     */
+    #[Parameter('query', 'search', type: 'string')]
+    #[OpenApiResponse(403, 'Forbidden', type: 'array{message: string}')]
+    public function options(Request $request): JsonResponse
+    {
+        $term = $request->query('search');
+
+        return response()->json(Customer::options(
+            is_string($term) ? mb_substr($term, 0, 150) : null,
+            withContact: $request->user()?->can(Permission::ViewAnyCustomer->value) ?? false,
+        ));
+    }
+
     #[OpenApiResponse(403, 'Forbidden', type: 'array{message: string}')]
     #[OpenApiResponse(422, 'Validation error', type: 'array{message: string, errors: array<string, list<string>>}')]
     public function store(StoreCustomerRequest $request, SaveCustomerAction $save): JsonResponse
     {
-        $customer = $save->execute($this->actor($request), $request->fields());
+        $actor = $request->user();
+        $customer = $save->execute($request->validated(), actorId: $actor instanceof User ? $actor->id : null);
 
-        return response()->json(CustomerDetailData::fromModel($customer), 201);
+        return response()->json($this->detail($request, $customer->uuid), 201);
     }
 
     #[PathParameter('uuid', description: 'Customer UUID.', type: 'string', format: 'uuid')]
     #[OpenApiResponse(403, 'Forbidden', type: 'array{message: string}')]
     #[OpenApiResponse(404, 'Not found', type: 'array{message: string}')]
-    public function show(string $uuid): JsonResponse
+    public function show(Request $request, string $uuid): JsonResponse
     {
-        return response()->json(CustomerDetailData::fromModel(Customer::query()->findByUuid($uuid, withTrashed: true)));
+        return response()->json($this->detail($request, $uuid));
     }
 
     #[PathParameter('uuid', description: 'Customer UUID.', type: 'string', format: 'uuid')]
     #[OpenApiResponse(403, 'Forbidden', type: 'array{message: string}')]
-    #[OpenApiResponse(404, 'Not found, or deleted', type: 'array{message: string}')]
+    #[OpenApiResponse(404, 'Not found', type: 'array{message: string}')]
     #[OpenApiResponse(422, 'Validation error', type: 'array{message: string, errors: array<string, list<string>>}')]
     public function update(UpdateCustomerRequest $request, SaveCustomerAction $save, string $uuid): JsonResponse
     {
-        return response()->json(CustomerDetailData::fromModel($save->execute($this->actor($request), $request->fields(), $uuid)));
+        $save->execute($request->validated(), $uuid);
+
+        return response()->json($this->detail($request, $uuid));
     }
 
     #[PathParameter('uuid', description: 'Customer UUID.', type: 'string', format: 'uuid')]
     #[OpenApiResponse(403, 'Forbidden', type: 'array{message: string}')]
-    #[OpenApiResponse(404, 'Not found, or already deleted', type: 'array{message: string}')]
-    public function destroy(string $uuid): Response
+    #[OpenApiResponse(404, 'Not found', type: 'array{message: string}')]
+    #[OpenApiResponse(422, 'The customer is the last owner of a property', type: 'array{message: string, errors: array<string, list<string>>}')]
+    public function destroy(DeleteCustomersAction $delete, string $uuid): Response
     {
-        if (Customer::query()->deleteEach([$uuid]) === 0) {
+        if ($delete->execute([$uuid]) === 0) {
             abort(404);
         }
 
@@ -89,43 +117,48 @@ final readonly class CustomerController
 
     #[PathParameter('uuid', description: 'Customer UUID.', type: 'string', format: 'uuid')]
     #[OpenApiResponse(403, 'Forbidden', type: 'array{message: string}')]
-    #[OpenApiResponse(404, 'Not found, or not deleted', type: 'array{message: string}')]
-    public function restore(string $uuid): JsonResponse
+    #[OpenApiResponse(404, 'Not found', type: 'array{message: string}')]
+    #[OpenApiResponse(422, 'The e-mail is taken by another customer', type: 'array{message: string, errors: array<string, list<string>>}')]
+    public function restore(Request $request, RestoreCustomersAction $restore, string $uuid): JsonResponse
     {
-        if (Customer::query()->restoreEach([$uuid]) === 0) {
+        if ($restore->execute([$uuid]) === 0) {
             abort(404);
         }
 
-        return response()->json(CustomerDetailData::fromModel(Customer::query()->findByUuid($uuid)));
+        return response()->json($this->detail($request, $uuid));
     }
 
-    /** Unknown and already deleted customers are skipped, not reported. */
     #[OpenApiResponse(403, 'Forbidden', type: 'array{message: string}')]
-    #[OpenApiResponse(422, 'Validation error', type: 'array{message: string, errors: array<string, list<string>>}')]
-    public function bulkDelete(BulkDeleteCustomersRequest $request): JsonResponse
+    #[OpenApiResponse(422, 'Validation error, or a customer is the last owner of a property', type: 'array{message: string, errors: array<string, list<string>>}')]
+    public function bulkDelete(BulkDeleteCustomersRequest $request, DeleteCustomersAction $delete): JsonResponse
     {
-        $affected = Customer::query()->deleteEach(BulkUuidsData::from($request->validated())->uuids);
+        $affected = $delete->execute(BulkUuidsData::from($request->validated())->uuids);
 
         return response()->json(new CatalogBulkResultData($affected));
     }
 
     #[OpenApiResponse(403, 'Forbidden', type: 'array{message: string}')]
-    #[OpenApiResponse(422, 'Validation error', type: 'array{message: string, errors: array<string, list<string>>}')]
-    public function bulkRestore(BulkRestoreCustomersRequest $request): JsonResponse
+    #[OpenApiResponse(422, 'Validation error, or an e-mail is taken by another customer', type: 'array{message: string, errors: array<string, list<string>>}')]
+    public function bulkRestore(BulkRestoreCustomersRequest $request, RestoreCustomersAction $restore): JsonResponse
     {
-        $affected = Customer::query()->restoreEach(BulkUuidsData::from($request->validated())->uuids);
+        $affected = $restore->execute(BulkUuidsData::from($request->validated())->uuids);
 
         return response()->json(new CatalogBulkResultData($affected));
     }
 
-    private function actor(Request $request): User
+    /**
+     * Deleted records are readable, so a client can offer to restore them. The
+     * property addresses need `VIEW_PROPERTY`, as on the web screen.
+     */
+    private function detail(Request $request, string $uuid): CustomerDetailData
     {
-        $actor = $request->user();
+        $viewsProperties = $request->user()?->can(Permission::ViewProperty->value) ?? false;
+        $query = Customer::query()->withoutGlobalScope(SoftDeletingScope::class)->where('uuid', $uuid);
 
-        if (! $actor instanceof User) {
-            abort(401);
+        if ($viewsProperties) {
+            $query->withProperties();
         }
 
-        return $actor;
+        return CustomerDetailData::fromModel($query->firstOrFail(), $viewsProperties);
     }
 }

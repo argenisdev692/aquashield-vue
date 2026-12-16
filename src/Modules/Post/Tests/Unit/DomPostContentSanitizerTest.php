@@ -79,6 +79,44 @@ class DomPostContentSanitizerTest extends TestCase
         $this->assertSame('', $sanitizer->sanitize('<p>&#x034F;</p><p>&#x3164;</p><p>&#xFFA0;</p><p>&#xFE0F;</p>'));
     }
 
+    public function test_emits_only_text_and_allowlisted_elements(): void
+    {
+        // A browser closes `<!-->` at once; a pre-2.14 libxml2 reads on to the next `-->`,
+        // so a kept comment would carry live markup to the page.
+        $payloads = [
+            '<!--> <img src=x onerror=alert(1)> -->',
+            '<!---> <img src=x onerror=alert(1)> -->',
+            '<!-- note --!> <img src=x onerror=alert(1)>',
+            '<!-- plain comment -->',
+            '<?pi <img src=x onerror=alert(1)> ?>',
+            '<![CDATA[><img src=x onerror=alert(1)>]]>',
+        ];
+        $sanitizer = new DomPostContentSanitizer;
+
+        foreach ($payloads as $payload) {
+            $output = $sanitizer->sanitize('<p>Safe</p>'.$payload);
+
+            $this->assertStringStartsWith('<p>Safe</p>', $output, $payload);
+            $this->assertStringNotContainsString('<!', $output, $payload);
+            $this->assertStringNotContainsString('<?', $output, $payload);
+            $this->assertStringNotContainsString('<img', $output, $payload);
+        }
+    }
+
+    public function test_input_cannot_close_its_way_out_of_the_fragment(): void
+    {
+        $output = (new DomPostContentSanitizer)->sanitize('<p>a</p></div></body><p onclick="evil()">b</p>');
+
+        $this->assertSame('<p>a</p><p>b</p>', $output);
+    }
+
+    public function test_keeps_unicode_and_entities_as_written(): void
+    {
+        $output = (new DomPostContentSanitizer)->sanitize('<p>Café &amp; reparación &lt;hoy&gt;</p>');
+
+        $this->assertSame('<p>Café &amp; reparación &lt;hoy&gt;</p>', $output);
+    }
+
     public function test_rejects_protocol_relative_and_backslash_links(): void
     {
         $output = (new DomPostContentSanitizer)->sanitize(

@@ -1877,6 +1877,28 @@
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
                     },
+                    "403": {
+                        "description": "An error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview.",
+                                            "examples": [
+                                                "Administrator accounts need two-factor authentication. Turn it on to continue."
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
                     "429": {
                         "description": "Too many requests",
                         "content": {
@@ -8195,6 +8217,79 @@
                 "security": []
             }
         },
+        "/customers/options": {
+            "get": {
+                "operationId": "customers.options",
+                "summary": "Up to 20 active customers matching the typed term, for a picker. With\n`VIEW_ANY_CUSTOMER` the label carries the e-mail and the search reads\ne-mail and phones; with only a property permission the label is the name\nand the search reads names",
+                "tags": [
+                    "Customer"
+                ],
+                "parameters": [
+                    {
+                        "name": "search",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/SelectOptionData"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/customers": {
             "get": {
                 "operationId": "customers.index",
@@ -8205,42 +8300,41 @@
                     {
                         "name": "search",
                         "in": "query",
-                        "description": "Each of the first 6 words must match the name, email or occupation; a word of digits may match the phones too. A whole phone number is one term, however it is spaced.",
+                        "description": "Every word must match a name, the e-mail or the occupation; a word made only of digits and phone punctuation also matches a phone number, in any digit run.",
                         "schema": {
                             "type": "string"
                         }
                     },
                     {
-                        "name": "property",
+                        "name": "created_from",
                         "in": "query",
-                        "description": "Only the customers linked to this property.",
-                        "schema": {
-                            "type": "string",
-                            "format": "uuid"
-                        }
-                    },
-                    {
-                        "name": "date_from",
-                        "in": "query",
-                        "description": "Created on or after this UTC day.",
+                        "description": "First day in `timezone`, inclusive.",
                         "schema": {
                             "type": "string",
                             "format": "date"
                         }
                     },
                     {
-                        "name": "date_to",
+                        "name": "created_to",
                         "in": "query",
-                        "description": "Created on or before this UTC day.",
+                        "description": "Last day in `timezone`, inclusive; not before created_from.",
                         "schema": {
                             "type": "string",
                             "format": "date"
                         }
+                    },
+                    {
+                        "name": "timezone",
+                        "in": "query",
+                        "description": "IANA zone of the two dates; UTC when omitted.",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "example": "America/Chicago"
                     },
                     {
                         "name": "trashed",
                         "in": "query",
-                        "description": "Only deleted customers, ready to restore.",
                         "schema": {
                             "type": "boolean",
                             "default": false
@@ -8249,10 +8343,10 @@
                     {
                         "name": "sort",
                         "in": "query",
-                        "description": "One of: created_at, updated_at, first_name, last_name, email; prefix - for descending.",
+                        "description": "One of: last_name, first_name, email, created_at, updated_at; prefix - for descending.",
                         "schema": {
                             "type": "string",
-                            "default": "-created_at"
+                            "default": "last_name"
                         }
                     },
                     {
@@ -8356,7 +8450,6 @@
             },
             "post": {
                 "operationId": "customers.store",
-                "summary": "At least one of `email`, `cell_phone` and `home_phone` is required. The email is unique among active customers",
                 "tags": [
                     "Customer"
                 ],
@@ -8455,7 +8548,6 @@
         "/customers/bulk-delete": {
             "post": {
                 "operationId": "customers.bulk-delete",
-                "summary": "Unknown and already deleted customers are skipped, not reported",
                 "tags": [
                     "Customer"
                 ],
@@ -8503,7 +8595,7 @@
                         "$ref": "#/components/responses/AuthenticationException"
                     },
                     "422": {
-                        "description": "Validation error",
+                        "description": "Validation error, or a customer is the last owner of a property",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -8601,7 +8693,7 @@
                         "$ref": "#/components/responses/AuthenticationException"
                     },
                     "422": {
-                        "description": "Validation error",
+                        "description": "Validation error, or an e-mail is taken by another customer",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -8738,7 +8830,7 @@
                     }
                 }
             },
-            "put": {
+            "patch": {
                 "operationId": "customers.update",
                 "tags": [
                     "Customer"
@@ -8756,7 +8848,6 @@
                     }
                 ],
                 "requestBody": {
-                    "required": true,
                     "content": {
                         "application/json": {
                             "schema": {
@@ -8845,7 +8936,7 @@
                         }
                     },
                     "404": {
-                        "description": "Not found, or deleted",
+                        "description": "Not found",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -8905,7 +8996,7 @@
                         }
                     },
                     "404": {
-                        "description": "Not found, or already deleted",
+                        "description": "Not found",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -8938,6 +9029,34 @@
                                     },
                                     "required": [
                                         "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "The customer is the last owner of a property",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "errors": {
+                                            "type": "object",
+                                            "additionalProperties": {
+                                                "type": "array",
+                                                "items": {
+                                                    "type": "string"
+                                                }
+                                            }
+                                        }
+                                    },
+                                    "required": [
+                                        "message",
+                                        "errors"
                                     ]
                                 }
                             }
@@ -8995,7 +9114,7 @@
                         }
                     },
                     "404": {
-                        "description": "Not found, or not deleted",
+                        "description": "Not found",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -9032,6 +9151,34 @@
                                 }
                             }
                         }
+                    },
+                    "422": {
+                        "description": "The e-mail is taken by another customer",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "errors": {
+                                            "type": "object",
+                                            "additionalProperties": {
+                                                "type": "array",
+                                                "items": {
+                                                    "type": "string"
+                                                }
+                                            }
+                                        }
+                                    },
+                                    "required": [
+                                        "message",
+                                        "errors"
+                                    ]
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -9061,15 +9208,7 @@
                         }
                     },
                     {
-                        "name": "property",
-                        "in": "query",
-                        "schema": {
-                            "type": "string",
-                            "format": "uuid"
-                        }
-                    },
-                    {
-                        "name": "date_from",
+                        "name": "created_from",
                         "in": "query",
                         "schema": {
                             "type": "string",
@@ -9077,11 +9216,19 @@
                         }
                     },
                     {
-                        "name": "date_to",
+                        "name": "created_to",
                         "in": "query",
                         "schema": {
                             "type": "string",
                             "format": "date"
+                        }
+                    },
+                    {
+                        "name": "timezone",
+                        "in": "query",
+                        "description": "IANA zone of the two dates; UTC when omitted.",
+                        "schema": {
+                            "type": "string"
                         }
                     },
                     {
@@ -9097,7 +9244,7 @@
                         "in": "query",
                         "schema": {
                             "type": "string",
-                            "default": "-created_at"
+                            "default": "last_name"
                         }
                     }
                 ],
@@ -9191,245 +9338,8 @@
                                         }
                                     },
                                     "required": [
-                                        "message"
-                                    ]
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        "/customers/{uuid}/properties/{property}": {
-            "put": {
-                "operationId": "customers.properties.update",
-                "summary": "Links the customer to the property, or changes the part they play. Repeating it is harmless. A property has one\n`owner`: naming a second answers 422, unless the current owner was deleted",
-                "tags": [
-                    "CustomerProperty"
-                ],
-                "parameters": [
-                    {
-                        "name": "uuid",
-                        "in": "path",
-                        "required": true,
-                        "description": "Customer UUID.",
-                        "schema": {
-                            "type": "string",
-                            "format": "uuid"
-                        }
-                    },
-                    {
-                        "name": "property",
-                        "in": "path",
-                        "required": true,
-                        "description": "Property UUID.",
-                        "schema": {
-                            "type": "string",
-                            "format": "uuid"
-                        }
-                    }
-                ],
-                "requestBody": {
-                    "required": true,
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "$ref": "#/components/schemas/SetPropertyRoleRequest"
-                            }
-                        }
-                    }
-                },
-                "responses": {
-                    "200": {
-                        "description": "`CustomerDetailData`",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/CustomerDetailData"
-                                }
-                            }
-                        }
-                    },
-                    "429": {
-                        "description": "Too many requests",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "message": {
-                                            "type": "string",
-                                            "description": "Error overview."
-                                        }
-                                    },
-                                    "required": [
-                                        "message"
-                                    ]
-                                }
-                            }
-                        }
-                    },
-                    "422": {
-                        "description": "Unknown role, or the property already has an owner",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "message": {
-                                            "type": "string"
-                                        },
-                                        "errors": {
-                                            "type": "object",
-                                            "additionalProperties": {
-                                                "type": "array",
-                                                "items": {
-                                                    "type": "string"
-                                                }
-                                            }
-                                        }
-                                    },
-                                    "required": [
                                         "message",
                                         "errors"
-                                    ]
-                                }
-                            }
-                        }
-                    },
-                    "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
-                    },
-                    "403": {
-                        "description": "Forbidden",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "message": {
-                                            "type": "string"
-                                        }
-                                    },
-                                    "required": [
-                                        "message"
-                                    ]
-                                }
-                            }
-                        }
-                    },
-                    "404": {
-                        "description": "Customer or property not found, or deleted",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "message": {
-                                            "type": "string"
-                                        }
-                                    },
-                                    "required": [
-                                        "message"
-                                    ]
-                                }
-                            }
-                        }
-                    }
-                }
-            },
-            "delete": {
-                "operationId": "customers.properties.destroy",
-                "summary": "Removes the link only. Neither the customer nor the property is deleted",
-                "tags": [
-                    "CustomerProperty"
-                ],
-                "parameters": [
-                    {
-                        "name": "uuid",
-                        "in": "path",
-                        "required": true,
-                        "description": "Customer UUID.",
-                        "schema": {
-                            "type": "string",
-                            "format": "uuid"
-                        }
-                    },
-                    {
-                        "name": "property",
-                        "in": "path",
-                        "required": true,
-                        "description": "Property UUID.",
-                        "schema": {
-                            "type": "string",
-                            "format": "uuid"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "`CustomerDetailData`",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/CustomerDetailData"
-                                }
-                            }
-                        }
-                    },
-                    "429": {
-                        "description": "Too many requests",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "message": {
-                                            "type": "string",
-                                            "description": "Error overview."
-                                        }
-                                    },
-                                    "required": [
-                                        "message"
-                                    ]
-                                }
-                            }
-                        }
-                    },
-                    "404": {
-                        "description": "Customer, property or link not found",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "message": {
-                                            "type": "string"
-                                        }
-                                    },
-                                    "required": [
-                                        "message"
-                                    ]
-                                }
-                            }
-                        }
-                    },
-                    "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
-                    },
-                    "403": {
-                        "description": "Forbidden",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "message": {
-                                            "type": "string"
-                                        }
-                                    },
-                                    "required": [
-                                        "message"
                                     ]
                                 }
                             }
@@ -23240,7 +23150,7 @@
                     {
                         "name": "search",
                         "in": "query",
-                        "description": "Each of the first 6 words must match the address, unit, city or zip code.",
+                        "description": "Every word must match the address, unit, city, state or ZIP code.",
                         "schema": {
                             "type": "string"
                         }
@@ -23248,23 +23158,15 @@
                     {
                         "name": "state",
                         "in": "query",
-                        "description": "Two-letter state code, in any case.",
+                        "description": "Exact state, ignoring case.",
                         "schema": {
                             "type": "string"
                         }
                     },
                     {
-                        "name": "city",
+                        "name": "country",
                         "in": "query",
-                        "description": "Part of the city name.",
-                        "schema": {
-                            "type": "string"
-                        }
-                    },
-                    {
-                        "name": "zip_code",
-                        "in": "query",
-                        "description": "Zip code as stored; five digits also match their ZIP+4 forms.",
+                        "description": "ISO 3166-1 alpha-2 code.",
                         "schema": {
                             "type": "string"
                         }
@@ -23272,34 +23174,42 @@
                     {
                         "name": "customer",
                         "in": "query",
-                        "description": "Only the properties this customer is linked to.",
+                        "description": "Only properties this customer is linked to.",
                         "schema": {
                             "type": "string",
                             "format": "uuid"
                         }
                     },
                     {
-                        "name": "date_from",
+                        "name": "created_from",
                         "in": "query",
-                        "description": "Created on or after this UTC day.",
+                        "description": "First day in `timezone`, inclusive.",
                         "schema": {
                             "type": "string",
                             "format": "date"
                         }
                     },
                     {
-                        "name": "date_to",
+                        "name": "created_to",
                         "in": "query",
-                        "description": "Created on or before this UTC day.",
+                        "description": "Last day in `timezone`, inclusive; not before created_from.",
                         "schema": {
                             "type": "string",
                             "format": "date"
                         }
+                    },
+                    {
+                        "name": "timezone",
+                        "in": "query",
+                        "description": "IANA zone of the two dates; UTC when omitted.",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "example": "America/Chicago"
                     },
                     {
                         "name": "trashed",
                         "in": "query",
-                        "description": "Only deleted properties, ready to restore.",
                         "schema": {
                             "type": "boolean",
                             "default": false
@@ -23308,10 +23218,10 @@
                     {
                         "name": "sort",
                         "in": "query",
-                        "description": "One of: created_at, updated_at, address, city, state, zip_code; prefix - for descending.",
+                        "description": "One of: address, city, state, zip_code, created_at, updated_at; prefix - for descending.",
                         "schema": {
                             "type": "string",
-                            "default": "-created_at"
+                            "default": "address"
                         }
                     },
                     {
@@ -23415,7 +23325,7 @@
             },
             "post": {
                 "operationId": "properties.store",
-                "summary": "A property is registered once: the same street, unit and zip code answer 422. Send `customer_uuid` and `role`\nto link a customer to it in the same request",
+                "summary": "Creates the property together with the people on it. At least one of them\nmust be an `owner`",
                 "tags": [
                     "Property"
                 ],
@@ -23463,7 +23373,7 @@
                         "$ref": "#/components/responses/AuthenticationException"
                     },
                     "422": {
-                        "description": "Validation error, or the address is already registered",
+                        "description": "Validation error, no owner, or the address is already registered",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -23514,7 +23424,6 @@
         "/properties/bulk-delete": {
             "post": {
                 "operationId": "properties.bulk-delete",
-                "summary": "Unknown and already deleted properties are skipped, not reported",
                 "tags": [
                     "Property"
                 ],
@@ -23660,7 +23569,7 @@
                         "$ref": "#/components/responses/AuthenticationException"
                     },
                     "422": {
-                        "description": "Validation error",
+                        "description": "Validation error, a property has no active owner, or an address was taken",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -23797,9 +23706,9 @@
                     }
                 }
             },
-            "put": {
+            "patch": {
                 "operationId": "properties.update",
-                "summary": "Coordinates are cleared when the address changes and the request sends none",
+                "summary": "Changes the address fields. Who is on the property changes through the customer endpoints",
                 "tags": [
                     "Property"
                 ],
@@ -23816,7 +23725,6 @@
                     }
                 ],
                 "requestBody": {
-                    "required": true,
                     "content": {
                         "application/json": {
                             "schema": {
@@ -23905,7 +23813,7 @@
                         }
                     },
                     "404": {
-                        "description": "Not found, or deleted",
+                        "description": "Not found",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -23965,7 +23873,7 @@
                         }
                     },
                     "404": {
-                        "description": "Not found, or already deleted",
+                        "description": "Not found",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -24009,7 +23917,6 @@
         "/properties/{uuid}/restore": {
             "post": {
                 "operationId": "properties.restore",
-                "summary": "A deleted property gives its address up, so restoring it fails with 422 if the address was registered again",
                 "tags": [
                     "Property"
                 ],
@@ -24056,7 +23963,7 @@
                         }
                     },
                     "404": {
-                        "description": "Not found, or not deleted",
+                        "description": "Not found",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -24089,6 +23996,292 @@
                                     },
                                     "required": [
                                         "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "It has no active owner, or its address was taken",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "errors": {
+                                            "type": "object",
+                                            "additionalProperties": {
+                                                "type": "array",
+                                                "items": {
+                                                    "type": "string"
+                                                }
+                                            }
+                                        }
+                                    },
+                                    "required": [
+                                        "message",
+                                        "errors"
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/properties/{uuid}/customers/{customerUuid}": {
+            "put": {
+                "operationId": "properties.customers.link",
+                "summary": "Puts the customer on the property, or changes the role it already holds there",
+                "tags": [
+                    "Property"
+                ],
+                "parameters": [
+                    {
+                        "name": "uuid",
+                        "in": "path",
+                        "required": true,
+                        "description": "Property UUID.",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    },
+                    {
+                        "name": "customerUuid",
+                        "in": "path",
+                        "required": true,
+                        "description": "Customer UUID.",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/LinkCustomerRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "`PropertyDetailData`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PropertyDetailData"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "description": "Invalid role, or it would leave the property without an owner",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "errors": {
+                                            "type": "object",
+                                            "additionalProperties": {
+                                                "type": "array",
+                                                "items": {
+                                                    "type": "string"
+                                                }
+                                            }
+                                        }
+                                    },
+                                    "required": [
+                                        "message",
+                                        "errors"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Property or customer not found",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "operationId": "properties.customers.unlink",
+                "tags": [
+                    "Property"
+                ],
+                "parameters": [
+                    {
+                        "name": "uuid",
+                        "in": "path",
+                        "required": true,
+                        "description": "Property UUID.",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    },
+                    {
+                        "name": "customerUuid",
+                        "in": "path",
+                        "required": true,
+                        "description": "Customer UUID.",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No content"
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Property, or the customer is not on it",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "It would leave the property without an owner",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "errors": {
+                                            "type": "object",
+                                            "additionalProperties": {
+                                                "type": "array",
+                                                "items": {
+                                                    "type": "string"
+                                                }
+                                            }
+                                        }
+                                    },
+                                    "required": [
+                                        "message",
+                                        "errors"
                                     ]
                                 }
                             }
@@ -24129,14 +24322,7 @@
                         }
                     },
                     {
-                        "name": "city",
-                        "in": "query",
-                        "schema": {
-                            "type": "string"
-                        }
-                    },
-                    {
-                        "name": "zip_code",
+                        "name": "country",
                         "in": "query",
                         "schema": {
                             "type": "string"
@@ -24151,7 +24337,7 @@
                         }
                     },
                     {
-                        "name": "date_from",
+                        "name": "created_from",
                         "in": "query",
                         "schema": {
                             "type": "string",
@@ -24159,11 +24345,19 @@
                         }
                     },
                     {
-                        "name": "date_to",
+                        "name": "created_to",
                         "in": "query",
                         "schema": {
                             "type": "string",
                             "format": "date"
+                        }
+                    },
+                    {
+                        "name": "timezone",
+                        "in": "query",
+                        "description": "IANA zone of the two dates; UTC when omitted.",
+                        "schema": {
+                            "type": "string"
                         }
                     },
                     {
@@ -24179,7 +24373,7 @@
                         "in": "query",
                         "schema": {
                             "type": "string",
-                            "default": "-created_at"
+                            "default": "address"
                         }
                     }
                 ],
@@ -24273,7 +24467,8 @@
                                         }
                                     },
                                     "required": [
-                                        "message"
+                                        "message",
+                                        "errors"
                                     ]
                                 }
                             }
@@ -34362,10 +34557,7 @@
                         "type": "string"
                     },
                     "email": {
-                        "type": [
-                            "string",
-                            "null"
-                        ]
+                        "type": "string"
                     },
                     "cell_phone": {
                         "type": [
@@ -34385,15 +34577,9 @@
                             "null"
                         ]
                     },
-                    "properties": {
-                        "type": "array",
-                        "items": {
-                            "$ref": "#/components/schemas/LinkedPropertyData"
-                        }
-                    },
-                    "created_by": {
+                    "properties_count": {
                         "type": [
-                            "string",
+                            "integer",
                             "null"
                         ]
                     },
@@ -34420,7 +34606,7 @@
                     "uuid",
                     "first_name",
                     "full_name",
-                    "properties"
+                    "email"
                 ],
                 "title": "CustomerData"
             },
@@ -34429,12 +34615,67 @@
                 "properties": {
                     "data": {
                         "$ref": "#/components/schemas/CustomerData"
+                    },
+                    "properties": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/CustomerPropertyData"
+                        }
                     }
                 },
                 "required": [
-                    "data"
+                    "data",
+                    "properties"
                 ],
                 "title": "CustomerDetailData"
+            },
+            "CustomerPropertyData": {
+                "type": "object",
+                "properties": {
+                    "property_uuid": {
+                        "type": "string"
+                    },
+                    "address": {
+                        "type": "string"
+                    },
+                    "address2": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "city": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "state": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "zip_code": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "role": {
+                        "type": "string"
+                    },
+                    "role_label": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "property_uuid",
+                    "address",
+                    "role",
+                    "role_label"
+                ],
+                "title": "CustomerPropertyData"
             },
             "DocumentTemplateCollectionData": {
                 "type": "object",
@@ -35832,77 +36073,18 @@
                 ],
                 "title": "LeadStatus"
             },
-            "LinkedCustomerData": {
+            "LinkCustomerRequest": {
                 "type": "object",
+                "description": "The role a customer holds on a property; changing who is on it is updating the property.",
                 "properties": {
-                    "uuid": {
-                        "type": "string"
-                    },
-                    "first_name": {
-                        "type": "string"
-                    },
-                    "last_name": {
-                        "type": [
-                            "string",
-                            "null"
-                        ]
-                    },
-                    "full_name": {
-                        "type": "string"
-                    },
                     "role": {
-                        "type": "string"
+                        "$ref": "#/components/schemas/PropertyRole"
                     }
                 },
                 "required": [
-                    "uuid",
-                    "first_name",
-                    "full_name",
                     "role"
                 ],
-                "title": "LinkedCustomerData"
-            },
-            "LinkedPropertyData": {
-                "type": "object",
-                "properties": {
-                    "uuid": {
-                        "type": "string"
-                    },
-                    "address": {
-                        "type": "string"
-                    },
-                    "address2": {
-                        "type": [
-                            "string",
-                            "null"
-                        ]
-                    },
-                    "city": {
-                        "type": "string"
-                    },
-                    "state": {
-                        "type": "string"
-                    },
-                    "zip_code": {
-                        "type": "string"
-                    },
-                    "full_address": {
-                        "type": "string"
-                    },
-                    "role": {
-                        "type": "string"
-                    }
-                },
-                "required": [
-                    "uuid",
-                    "address",
-                    "city",
-                    "state",
-                    "zip_code",
-                    "full_address",
-                    "role"
-                ],
-                "title": "LinkedPropertyData"
+                "title": "LinkCustomerRequest"
             },
             "LogLeadActivityRequest": {
                 "type": "object",
@@ -37308,6 +37490,30 @@
                 ],
                 "title": "PropertyCollectionData"
             },
+            "PropertyCustomerData": {
+                "type": "object",
+                "properties": {
+                    "customer_uuid": {
+                        "type": "string"
+                    },
+                    "full_name": {
+                        "type": "string"
+                    },
+                    "role": {
+                        "type": "string"
+                    },
+                    "role_label": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "customer_uuid",
+                    "full_name",
+                    "role",
+                    "role_label"
+                ],
+                "title": "PropertyCustomerData"
+            },
             "PropertyData": {
                 "type": "object",
                 "properties": {
@@ -37324,41 +37530,41 @@
                         ]
                     },
                     "city": {
-                        "type": "string"
+                        "type": [
+                            "string",
+                            "null"
+                        ]
                     },
                     "state": {
-                        "type": "string"
+                        "type": [
+                            "string",
+                            "null"
+                        ]
                     },
                     "zip_code": {
-                        "type": "string"
+                        "type": [
+                            "string",
+                            "null"
+                        ]
                     },
                     "country": {
                         "type": "string"
                     },
                     "latitude": {
                         "type": [
-                            "number",
+                            "string",
                             "null"
                         ]
                     },
                     "longitude": {
                         "type": [
-                            "number",
+                            "string",
                             "null"
                         ]
                     },
-                    "full_address": {
-                        "type": "string"
-                    },
-                    "customers": {
-                        "type": "array",
-                        "items": {
-                            "$ref": "#/components/schemas/LinkedCustomerData"
-                        }
-                    },
-                    "created_by": {
+                    "customers_count": {
                         "type": [
-                            "string",
+                            "integer",
                             "null"
                         ]
                     },
@@ -37384,12 +37590,7 @@
                 "required": [
                     "uuid",
                     "address",
-                    "city",
-                    "state",
-                    "zip_code",
-                    "country",
-                    "full_address",
-                    "customers"
+                    "country"
                 ],
                 "title": "PropertyData"
             },
@@ -37398,20 +37599,27 @@
                 "properties": {
                     "data": {
                         "$ref": "#/components/schemas/PropertyData"
+                    },
+                    "customers": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/PropertyCustomerData"
+                        }
                     }
                 },
                 "required": [
-                    "data"
+                    "data",
+                    "customers"
                 ],
                 "title": "PropertyDetailData"
             },
             "PropertyRole": {
                 "type": "string",
-                "description": "The part a customer plays on a property. Only the owner is unique per property.\n",
+                "description": "The part a customer plays on a property. The values are the 2024 database values, so legacy rows import unchanged.\n",
                 "enum": [
                     "owner",
-                    "co_owner",
-                    "additional_signer"
+                    "co-owner",
+                    "additional-signer"
                 ],
                 "title": "PropertyRole"
             },
@@ -37916,19 +38124,6 @@
                     "data"
                 ],
                 "title": "ServiceCategoryDetailData"
-            },
-            "SetPropertyRoleRequest": {
-                "type": "object",
-                "description": "The part a customer plays on a property. The customer and the property are in the URL.",
-                "properties": {
-                    "role": {
-                        "$ref": "#/components/schemas/PropertyRole"
-                    }
-                },
-                "required": [
-                    "role"
-                ],
-                "title": "SetPropertyRoleRequest"
             },
             "Severity": {
                 "type": "string",
@@ -38597,22 +38792,18 @@
                 "properties": {
                     "first_name": {
                         "type": "string",
-                        "maxLength": 100
+                        "maxLength": 120
                     },
                     "last_name": {
                         "type": [
                             "string",
                             "null"
                         ],
-                        "maxLength": 100
+                        "maxLength": 120
                     },
                     "email": {
-                        "type": [
-                            "string",
-                            "null"
-                        ],
+                        "type": "string",
                         "format": "email",
-                        "description": "A customer needs one way to be reached.",
                         "maxLength": 255
                     },
                     "cell_phone": {
@@ -38620,7 +38811,7 @@
                             "string",
                             "null"
                         ],
-                        "pattern": "^\\+[1-9]\\d{9,14}$",
+                        "pattern": "^(?=(?:\\D*\\d){7})\\+?[0-9\\s().-]{7,20}$",
                         "maxLength": 20
                     },
                     "home_phone": {
@@ -38628,7 +38819,7 @@
                             "string",
                             "null"
                         ],
-                        "pattern": "^\\+[1-9]\\d{9,14}$",
+                        "pattern": "^(?=(?:\\D*\\d){7})\\+?[0-9\\s().-]{7,20}$",
                         "maxLength": 20
                     },
                     "occupation": {
@@ -38636,11 +38827,12 @@
                             "string",
                             "null"
                         ],
-                        "maxLength": 100
+                        "maxLength": 120
                     }
                 },
                 "required": [
-                    "first_name"
+                    "first_name",
+                    "email"
                 ],
                 "title": "StoreCustomerRequest"
             },
@@ -39329,84 +39521,34 @@
                             "string",
                             "null"
                         ],
-                        "maxLength": 100
+                        "maxLength": 255
                     },
                     "city": {
-                        "type": "string",
-                        "maxLength": 100
-                    },
-                    "state": {
-                        "type": "string",
-                        "enum": [
-                            "AL",
-                            "AK",
-                            "AZ",
-                            "AR",
-                            "CA",
-                            "CO",
-                            "CT",
-                            "DE",
-                            "DC",
-                            "FL",
-                            "GA",
-                            "HI",
-                            "ID",
-                            "IL",
-                            "IN",
-                            "IA",
-                            "KS",
-                            "KY",
-                            "LA",
-                            "ME",
-                            "MD",
-                            "MA",
-                            "MI",
-                            "MN",
-                            "MS",
-                            "MO",
-                            "MT",
-                            "NE",
-                            "NV",
-                            "NH",
-                            "NJ",
-                            "NM",
-                            "NY",
-                            "NC",
-                            "ND",
-                            "OH",
-                            "OK",
-                            "OR",
-                            "PA",
-                            "RI",
-                            "SC",
-                            "SD",
-                            "TN",
-                            "TX",
-                            "UT",
-                            "VT",
-                            "VA",
-                            "WA",
-                            "WV",
-                            "WI",
-                            "WY",
-                            "AS",
-                            "GU",
-                            "MP",
-                            "PR",
-                            "VI"
-                        ]
-                    },
-                    "zip_code": {
-                        "type": "string",
-                        "pattern": "^\\d{5}(-\\d{4})?$"
-                    },
-                    "country": {
                         "type": [
                             "string",
                             "null"
                         ],
-                        "description": "The column is NOT NULL: a create without one becomes US (below), an update may leave it out but not blank it.",
+                        "maxLength": 120
+                    },
+                    "state": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
                         "maxLength": 60
+                    },
+                    "zip_code": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "pattern": "^[A-Za-z0-9][A-Za-z0-9 -]*$",
+                        "maxLength": 20
+                    },
+                    "country": {
+                        "type": "string",
+                        "minLength": 2,
+                        "maxLength": 2
                     },
                     "latitude": {
                         "type": [
@@ -39424,30 +39566,32 @@
                         "minimum": -180,
                         "maximum": 180
                     },
-                    "customer_uuid": {
-                        "type": [
-                            "string",
-                            "null"
-                        ],
-                        "format": "uuid",
-                        "description": "Optional: the customer this property is registered for, linked in the same transaction."
-                    },
-                    "role": {
-                        "anyOf": [
-                            {
-                                "$ref": "#/components/schemas/PropertyRole"
+                    "customers": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "customer_uuid": {
+                                    "type": "string",
+                                    "format": "uuid"
+                                },
+                                "role": {
+                                    "$ref": "#/components/schemas/PropertyRole"
+                                }
                             },
-                            {
-                                "type": "null"
-                            }
-                        ]
+                            "required": [
+                                "customer_uuid",
+                                "role"
+                            ]
+                        },
+                        "minItems": 1,
+                        "maxItems": 3,
+                        "uniqueItems": true
                     }
                 },
                 "required": [
                     "address",
-                    "city",
-                    "state",
-                    "zip_code"
+                    "customers"
                 ],
                 "title": "StorePropertyRequest"
             },
@@ -40494,22 +40638,18 @@
                 "properties": {
                     "first_name": {
                         "type": "string",
-                        "maxLength": 100
+                        "maxLength": 120
                     },
                     "last_name": {
                         "type": [
                             "string",
                             "null"
                         ],
-                        "maxLength": 100
+                        "maxLength": 120
                     },
                     "email": {
-                        "type": [
-                            "string",
-                            "null"
-                        ],
+                        "type": "string",
                         "format": "email",
-                        "description": "A customer needs one way to be reached.",
                         "maxLength": 255
                     },
                     "cell_phone": {
@@ -40517,7 +40657,7 @@
                             "string",
                             "null"
                         ],
-                        "pattern": "^\\+[1-9]\\d{9,14}$",
+                        "pattern": "^(?=(?:\\D*\\d){7})\\+?[0-9\\s().-]{7,20}$",
                         "maxLength": 20
                     },
                     "home_phone": {
@@ -40525,7 +40665,7 @@
                             "string",
                             "null"
                         ],
-                        "pattern": "^\\+[1-9]\\d{9,14}$",
+                        "pattern": "^(?=(?:\\D*\\d){7})\\+?[0-9\\s().-]{7,20}$",
                         "maxLength": 20
                     },
                     "occupation": {
@@ -40533,12 +40673,9 @@
                             "string",
                             "null"
                         ],
-                        "maxLength": 100
+                        "maxLength": 120
                     }
                 },
-                "required": [
-                    "first_name"
-                ],
                 "title": "UpdateCustomerRequest"
             },
             "UpdateDocumentTemplateAdjusterRequest": {
@@ -41213,6 +41350,7 @@
             },
             "UpdatePropertyRequest": {
                 "type": "object",
+                "description": "Address fields only: who is linked changes through the ownership endpoints.",
                 "properties": {
                     "address": {
                         "type": "string",
@@ -41223,81 +41361,34 @@
                             "string",
                             "null"
                         ],
-                        "maxLength": 100
+                        "maxLength": 255
                     },
                     "city": {
-                        "type": "string",
-                        "maxLength": 100
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 120
                     },
                     "state": {
-                        "type": "string",
-                        "enum": [
-                            "AL",
-                            "AK",
-                            "AZ",
-                            "AR",
-                            "CA",
-                            "CO",
-                            "CT",
-                            "DE",
-                            "DC",
-                            "FL",
-                            "GA",
-                            "HI",
-                            "ID",
-                            "IL",
-                            "IN",
-                            "IA",
-                            "KS",
-                            "KY",
-                            "LA",
-                            "ME",
-                            "MD",
-                            "MA",
-                            "MI",
-                            "MN",
-                            "MS",
-                            "MO",
-                            "MT",
-                            "NE",
-                            "NV",
-                            "NH",
-                            "NJ",
-                            "NM",
-                            "NY",
-                            "NC",
-                            "ND",
-                            "OH",
-                            "OK",
-                            "OR",
-                            "PA",
-                            "RI",
-                            "SC",
-                            "SD",
-                            "TN",
-                            "TX",
-                            "UT",
-                            "VT",
-                            "VA",
-                            "WA",
-                            "WV",
-                            "WI",
-                            "WY",
-                            "AS",
-                            "GU",
-                            "MP",
-                            "PR",
-                            "VI"
-                        ]
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 60
                     },
                     "zip_code": {
-                        "type": "string",
-                        "pattern": "^\\d{5}(-\\d{4})?$"
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "pattern": "^[A-Za-z0-9][A-Za-z0-9 -]*$",
+                        "maxLength": 20
                     },
                     "country": {
                         "type": "string",
-                        "description": "The column is NOT NULL: a create without one becomes US (below), an update may leave it out but not blank it.",
-                        "maxLength": 60
+                        "minLength": 2,
+                        "maxLength": 2
                     },
                     "latitude": {
                         "type": [
@@ -41316,12 +41407,6 @@
                         "maximum": 180
                     }
                 },
-                "required": [
-                    "address",
-                    "city",
-                    "state",
-                    "zip_code"
-                ],
                 "title": "UpdatePropertyRequest"
             },
             "UpdatePublicCompanyRequest": {

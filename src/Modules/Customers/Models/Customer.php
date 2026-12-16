@@ -15,25 +15,36 @@ use Illuminate\Database\Eloquent\HasBuilder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Carbon;
 use Modules\Customers\Queries\CustomerBuilder;
+use Modules\Customers\Support\RedactedAudit;
+use Shared\Application\DTOs\SelectOptionData;
+use Spatie\Activitylog\Models\Activity;
 use Spatie\Activitylog\Models\Concerns\LogsActivity;
 use Spatie\Activitylog\Support\LogOptions;
 
 /**
- * A person a claim is filed for. Office-wide: whoever may read customers reads all of them.
+ * A person who owns, co-owns or signs for a property.
+ *
+ * Names, e-mail and phones are personal data: they are never written to the
+ * audit log (see `getActivitylogOptions`).
  *
  * @property int $id
  * @property string $uuid
  * @property string $first_name
  * @property string|null $last_name
- * @property string|null $email
- * @property string|null $cell_phone
- * @property string|null $home_phone
+ * @property string $email stored lower-case; unique among active customers
+ * @property string|null $cell_phone E.164
+ * @property string|null $home_phone E.164
  * @property string|null $occupation
  * @property int|null $created_by_id
- * @property-read User|null $user
- * @property-read PropertyLink $link only on a customer loaded through `Property::customers()`
+ * @property Carbon|null $created_at
+ * @property Carbon|null $updated_at
+ * @property Carbon|null $deleted_at
+ * @property-read int|null $properties_count
+ * @property-read CustomerProperty $pivot only when the customer was loaded through `Property::customers()`
  *
  * @mixin \Eloquent
  */
@@ -42,7 +53,7 @@ use Spatie\Activitylog\Support\LogOptions;
 #[UseEloquentBuilder(CustomerBuilder::class)]
 final class Customer extends Model
 {
-    /** @use HasBuilder<CustomerBuilder> */
+    /** @use HasBuilder<CustomerBuilder<Customer>> */
     use HasBuilder;
 
     /** @use HasFactory<CustomerFactory> */
@@ -52,11 +63,6 @@ final class Customer extends Model
 
     /** @var list<string> */
     protected $hidden = ['id', 'created_by_id'];
-
-    public function fullName(): string
-    {
-        return trim($this->first_name.' '.$this->last_name);
-    }
 
     /** @return list<string> */
     public function uniqueIds(): array
@@ -69,41 +75,85 @@ final class Customer extends Model
         return 'uuid';
     }
 
+    public function fullName(): string
+    {
+        return trim($this->first_name.' '.($this->last_name ?? ''));
+    }
+
     /**
-     * Who added the record. Audit metadata, not ownership.
+     * Active customers matching a typed term, for a picker. Capped per call.
+     *
+     * Contact data is the customer file's own right: with `$withContact` false
+     * (the default) the label is the name alone and the search reads names
+     * only, so a user who may pick a customer for a property but not read the
+     * customer cannot learn or probe an e-mail or a phone through this method.
+     *
+     * @param bool $withContact include and search the e-mail, the occupation and the phones
+     * @return list<SelectOptionData>
+     */
+    public static function options(?string $term = null, bool $withContact = false, int $limit = 20): array
+    {
+        $query = self::query();
+        $withContact ? $query->search($term) : $query->searchName($term);
+
+        return array_values($query
+            ->orderBy('last_name')
+            ->orderBy('first_name')
+            ->orderBy('uuid')
+            ->limit($limit)
+            ->get($withContact ? ['uuid', 'first_name', 'last_name', 'email'] : ['uuid', 'first_name', 'last_name'])
+            ->map(static fn (self $customer): SelectOptionData => new SelectOptionData(
+                $customer->uuid,
+                $withContact ? $customer->fullName().' — '.$customer->email : $customer->fullName(),
+            ))
+            ->all());
+    }
+
+    /**
+     * Server-assigned from the signed-in user, never mass assigned.
      *
      * @return BelongsTo<User, $this>
      */
-    public function user(): BelongsTo
+    public function creator(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'created_by_id')->withTrashed();
+        return $this->belongsTo(User::class, 'created_by_id');
     }
 
     /**
-     * Deleted properties are left out, as everywhere; their link stays for a restore.
+     * Active properties only: the soft-delete scope of `Property` applies.
      *
-     * @return BelongsToMany<Property, $this, PropertyLink, 'link'>
+     * @return BelongsToMany<Property, $this, CustomerProperty, 'pivot'>
      */
     public function properties(): BelongsToMany
     {
-        return $this->belongsToMany(Property::class, 'customer_property')
-            ->using(PropertyLink::class)
-            ->as('link')
-            ->withPivot('role')
-            ->withTimestamps();
+        return $this->belongsToMany(Property::class, 'customer_properties')
+            ->using(CustomerProperty::class)
+            ->withPivot('uuid', 'role');
+    }
+
+    /** @return HasMany<CustomerProperty, $this> */
+    public function links(): HasMany
+    {
+        return $this->hasMany(CustomerProperty::class);
     }
 
     /**
-     * The audit trail keeps the name and the occupation. Email, phones and the street address are personal
-     * contact data and stay out (OWASP §9 allowlist).
+     * The audit entry says who changed which customer, when and which fields.
+     * Every column of a customer is personal data, so `beforeActivityLogged`
+     * keeps the field names and drops the values.
      */
     public function getActivitylogOptions(): LogOptions
     {
         return LogOptions::defaults()
-            ->logOnly(['first_name', 'last_name', 'occupation'])
+            ->logOnly(['first_name', 'last_name', 'email', 'cell_phone', 'home_phone', 'occupation'])
             ->logOnlyDirty()
             ->dontLogEmptyChanges()
-            ->useLogName('customers');
+            ->useLogName('customer');
+    }
+
+    public function beforeActivityLogged(Activity $activity, string $eventName): void
+    {
+        RedactedAudit::apply($activity);
     }
 
     /** @return array<string, string> */

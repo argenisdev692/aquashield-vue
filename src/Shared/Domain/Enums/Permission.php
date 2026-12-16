@@ -318,16 +318,16 @@ enum Permission: string
     case BulkRestoreCustomer = 'BULK_RESTORE_CUSTOMER';
     case ExportCustomer = 'EXPORT_CUSTOMER';
 
-    // The seeder has always named this module PROPERTIES (plural); the names exist in every install.
-    case ViewAnyProperty = 'VIEW_ANY_PROPERTIES';
-    case ViewProperty = 'VIEW_PROPERTIES';
-    case CreateProperty = 'CREATE_PROPERTIES';
-    case UpdateProperty = 'UPDATE_PROPERTIES';
-    case DeleteProperty = 'DELETE_PROPERTIES';
-    case RestoreProperty = 'RESTORE_PROPERTIES';
-    case BulkDeleteProperty = 'BULK_DELETE_PROPERTIES';
-    case BulkRestoreProperty = 'BULK_RESTORE_PROPERTIES';
-    case ExportProperty = 'EXPORT_PROPERTIES';
+    // Singular like every other module; the legacy PROPERTIES names are not checked anywhere.
+    case ViewAnyProperty = 'VIEW_ANY_PROPERTY';
+    case ViewProperty = 'VIEW_PROPERTY';
+    case CreateProperty = 'CREATE_PROPERTY';
+    case UpdateProperty = 'UPDATE_PROPERTY';
+    case DeleteProperty = 'DELETE_PROPERTY';
+    case RestoreProperty = 'RESTORE_PROPERTY';
+    case BulkDeleteProperty = 'BULK_DELETE_PROPERTY';
+    case BulkRestoreProperty = 'BULK_RESTORE_PROPERTY';
+    case ExportProperty = 'EXPORT_PROPERTY';
 
     case ViewAnyTaxDocument = 'VIEW_ANY_TAX_DOCUMENT';
     case ViewTaxDocument = 'VIEW_TAX_DOCUMENT';

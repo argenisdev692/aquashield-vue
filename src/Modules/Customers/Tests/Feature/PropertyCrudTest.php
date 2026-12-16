@@ -2,378 +2,519 @@
 
 declare(strict_types=1);
 
+use App\Models\Permission;
 use App\Models\User;
-use Database\Seeders\RolePermissionSeeder;
-use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Inertia\Testing\AssertableInertia;
-use Modules\Customers\Actions\SavePropertyAction;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Inertia\Testing\AssertableInertia as Assert;
 use Modules\Customers\Enums\PropertyRole;
+use Modules\Customers\Models\Customer;
+use Modules\Customers\Models\CustomerProperty;
 use Modules\Customers\Models\Property;
-use Modules\Customers\Support\PropertyFingerprint;
-use Modules\Customers\Tests\Support\CustomerFixtures as Fixtures;
+use Shared\Domain\Enums\Permission as PermissionName;
 use Spatie\Activitylog\Models\Activity;
+use Spatie\Permission\PermissionRegistrar;
 
 uses(RefreshDatabase::class);
 
-beforeEach(function (): void {
-    $this->withoutVite();
-    $this->seed(RolePermissionSeeder::class);
+/** @return list<PermissionName> */
+function propertyPermissions(): array
+{
+    return array_values(array_filter(
+        PermissionName::cases(),
+        static fn (PermissionName $permission): bool => preg_match('/_PROPERTY$/', $permission->value) === 1,
+    ));
+}
 
-    $this->admin = Fixtures::user('ADMIN');
-    $this->adjuster = Fixtures::user('PUBLIC_ADJUSTER');
-    // Authenticated, but with no role: holds no property permission at all.
-    $this->outsider = User::factory()->create();
-});
+/** @param list<PermissionName>|null $permissions null grants every property permission */
+function propertyActor(?array $permissions = null): User
+{
+    $user = User::factory()->create();
 
-it('sends a guest to the login on the web and answers 401 on the API', function (): void {
-    $property = Fixtures::property();
-
-    $this->get('/properties')->assertRedirect('/login');
-    $this->getJson('/api/properties')->assertUnauthorized();
-    $this->postJson('/api/properties', Fixtures::propertyPayload())->assertUnauthorized();
-    $this->getJson("/api/properties/{$property->uuid}")->assertUnauthorized();
-    $this->putJson("/api/properties/{$property->uuid}", Fixtures::propertyPayload())->assertUnauthorized();
-    $this->deleteJson("/api/properties/{$property->uuid}")->assertUnauthorized();
-    $this->postJson('/api/properties/bulk-delete', ['uuids' => [$property->uuid]])->assertUnauthorized();
-});
-
-it('answers 403 to a user without the permission, on every verb', function (): void {
-    $uuid = Fixtures::property()->uuid;
-    $this->actingAs($this->outsider);
-
-    // Web first: an API request leaves sanctum as the default guard for the rest of the test.
-    $this->get('/properties')->assertForbidden();
-    $this->get('/properties/create')->assertForbidden();
-    $this->get("/properties/{$uuid}")->assertForbidden();
-    $this->get("/properties/{$uuid}/edit")->assertForbidden();
-    $this->get('/properties/export/csv')->assertForbidden();
-
-    $this->getJson('/api/properties')->assertForbidden();
-    $this->postJson('/api/properties', Fixtures::propertyPayload())->assertForbidden();
-    $this->getJson("/api/properties/{$uuid}")->assertForbidden();
-    $this->putJson("/api/properties/{$uuid}", Fixtures::propertyPayload())->assertForbidden();
-    $this->deleteJson("/api/properties/{$uuid}")->assertForbidden();
-    $this->postJson("/api/properties/{$uuid}/restore")->assertForbidden();
-    $this->postJson('/api/properties/bulk-delete', ['uuids' => [$uuid]])->assertForbidden();
-    $this->postJson('/api/properties/bulk-restore', ['uuids' => [$uuid]])->assertForbidden();
-
-    expect(Property::query()->count())->toBe(1);
-});
-
-it('lets an adjuster read, create and update but not delete, restore, bulk or export', function (): void {
-    $property = Fixtures::property();
-    $this->actingAs($this->adjuster);
-
-    $this->getJson('/api/properties')->assertOk();
-    $this->getJson("/api/properties/{$property->uuid}")->assertOk();
-    $this->postJson('/api/properties', Fixtures::propertyPayload())->assertCreated();
-    $this->putJson("/api/properties/{$property->uuid}", Fixtures::propertyPayload(['address' => '99 Pine Road']))->assertOk();
-
-    $this->deleteJson("/api/properties/{$property->uuid}")->assertForbidden();
-    $this->postJson("/api/properties/{$property->uuid}/restore")->assertForbidden();
-    $this->postJson('/api/properties/bulk-delete', ['uuids' => [$property->uuid]])->assertForbidden();
-    $this->getJson('/api/properties/export/csv')->assertForbidden();
-});
-
-it('answers 422 with a message per rule on create', function (): void {
-    $this->actingAs($this->admin);
-
-    $this->postJson('/api/properties', [])->assertStatus(422)->assertJsonValidationErrors(['address', 'city', 'state', 'zip_code']);
-    $this->postJson('/api/properties', Fixtures::propertyPayload(['zip_code' => '3310']))->assertStatus(422)->assertJsonValidationErrors(['zip_code']);
-    $this->postJson('/api/properties', Fixtures::propertyPayload(['zip_code' => '33101-1234']))->assertCreated();
-
-    // Coordinates come as a pair, inside the globe.
-    $this->postJson('/api/properties', Fixtures::propertyPayload(['address' => '1 A St', 'latitude' => 25.77]))->assertStatus(422)->assertJsonValidationErrors(['longitude']);
-    $this->postJson('/api/properties', Fixtures::propertyPayload(['address' => '2 A St', 'latitude' => 95, 'longitude' => 10]))->assertStatus(422)->assertJsonValidationErrors(['latitude']);
-
-    // Linking needs both halves, and a customer that exists.
-    $this->postJson('/api/properties', Fixtures::propertyPayload(['address' => '3 A St', 'customer_uuid' => Fixtures::customer()->uuid]))->assertStatus(422)->assertJsonValidationErrors(['role']);
-    $this->postJson('/api/properties', Fixtures::propertyPayload(['address' => '4 A St', 'customer_uuid' => '0198f000-0000-7000-8000-000000000000', 'role' => 'owner']))->assertStatus(422)->assertJsonValidationErrors(['customer_uuid']);
-    $this->postJson('/api/properties', Fixtures::propertyPayload(['address' => '5 A St', 'customer_uuid' => Fixtures::customer()->uuid, 'role' => 'tenant']))->assertStatus(422)->assertJsonValidationErrors(['role']);
-});
-
-it('creates a property in the US by default, with the author taken from the session', function (): void {
-    $this->actingAs($this->adjuster);
-
-    $response = $this->postJson('/api/properties', Fixtures::propertyPayload([
-        'address' => "  12   Oak \n Street ",
-        'latitude' => 25.7617,
-        'longitude' => -80.1918,
-        'created_by_id' => $this->admin->id,
-        'fingerprint' => 'forged',
-    ]))->assertCreated();
-
-    $response->assertJsonPath('data.address', '12 Oak Street')
-        ->assertJsonPath('data.country', 'US')
-        ->assertJsonPath('data.full_address', '12 Oak Street, Miami, FL 33101')
-        ->assertJsonPath('data.latitude', 25.7617)
-        ->assertJsonPath('data.customers', [])
-        ->assertJsonPath('data.created_by', $this->adjuster->name)
-        ->assertJsonMissingPath('data.id')
-        ->assertJsonMissingPath('data.fingerprint')
-        ->assertJsonMissingPath('data.created_by_id');
-
-    $property = Property::query()->where('uuid', $response->json('data.uuid'))->firstOrFail();
-
-    expect($property->created_by_id)->toBe($this->adjuster->id)
-        ->and($property->fingerprint)->toBe(PropertyFingerprint::of('12 Oak Street', null, '33101'));
-});
-
-it('stores the state as its upper-case USPS code and refuses anything else', function (): void {
-    $this->actingAs($this->admin);
-
-    $this->postJson('/api/properties', Fixtures::propertyPayload(['state' => ' fl ']))
-        ->assertCreated()
-        ->assertJsonPath('data.state', 'FL');
-
-    foreach (['Florida', 'F', 'ZZ', ''] as $bad) {
-        $this->postJson('/api/properties', Fixtures::propertyPayload(['address' => '9 Pine Rd', 'state' => $bad]))
-            ->assertStatus(422)
-            ->assertJsonValidationErrors(['state']);
+    foreach ($permissions ?? propertyPermissions() as $permission) {
+        Permission::query()->firstOrCreate(['name' => $permission->value, 'guard_name' => 'web']);
+        $user->givePermissionTo($permission->value);
     }
 
-    // The list finds it whichever way the filter is typed.
-    expect($this->getJson('/api/properties?state=fl')->json('total'))->toBe(1)
-        ->and($this->getJson('/api/properties?state=FL')->json('total'))->toBe(1)
-        ->and($this->getJson('/api/properties?state=TX')->json('total'))->toBe(0);
+    return $user;
+}
+
+/** A property with its owner, the way the module always creates one. */
+function propertyWithOwner(array $attributes = []): Property
+{
+    $property = Property::factory()->create($attributes);
+    CustomerProperty::link(Customer::factory()->create()->id, $property->id, PropertyRole::Owner);
+
+    return $property;
+}
+
+/** @return list<string> the addresses the list returns for a query string, in order */
+function propertyAddresses(string $query = ''): array
+{
+    $addresses = [];
+
+    test()->get('/properties'.$query)
+        ->assertOk()
+        ->assertInertia(function (Assert $page) use (&$addresses): void {
+            $page->component('Properties/Index', false);
+            $addresses = array_column($page->toArray()['props']['properties']['data'], 'address');
+        });
+
+    return $addresses;
+}
+
+dataset('property routes', [
+    'index' => ['GET', '/properties', PermissionName::ViewAnyProperty],
+    'create' => ['GET', '/properties/create', PermissionName::CreateProperty],
+    'store' => ['POST', '/properties', PermissionName::CreateProperty],
+    'export' => ['GET', '/properties/export/csv', PermissionName::ExportProperty],
+    'bulk delete' => ['POST', '/properties/bulk-delete', PermissionName::BulkDeleteProperty],
+    'bulk restore' => ['POST', '/properties/bulk-restore', PermissionName::BulkRestoreProperty],
+    'show' => ['GET', '/properties/{uuid}', PermissionName::ViewProperty],
+    'edit' => ['GET', '/properties/{uuid}/edit', PermissionName::UpdateProperty],
+    'update' => ['PUT', '/properties/{uuid}', PermissionName::UpdateProperty],
+    'destroy' => ['DELETE', '/properties/{uuid}', PermissionName::DeleteProperty],
+    'restore' => ['PATCH', '/properties/{uuid}/restore', PermissionName::RestoreProperty],
+    'link' => ['PUT', '/properties/{uuid}/customers/{customer}', PermissionName::UpdateProperty],
+    'unlink' => ['DELETE', '/properties/{uuid}/customers/{customer}', PermissionName::UpdateProperty],
+]);
+
+it('rejects guests', function (string $method, string $uri): void {
+    $property = propertyWithOwner();
+    $uri = str_replace(['{uuid}', '{customer}'], [$property->uuid, $property->customers()->sole()->uuid], $uri);
+
+    $this->call($method, $uri)->assertRedirect('/login');
+    $this->json($method, $uri)->assertUnauthorized();
+})->with('property routes');
+
+it('forbids a user holding every permission except the one the route requires', function (
+    string $method,
+    string $uri,
+    PermissionName $required,
+): void {
+    $others = array_values(array_filter(
+        propertyPermissions(),
+        static fn (PermissionName $permission): bool => $permission !== $required,
+    ));
+    $property = propertyWithOwner();
+    $customer = $property->customers()->sole();
+
+    $this->actingAs(propertyActor($others))
+        ->json($method, str_replace(['{uuid}', '{customer}'], [$property->uuid, $customer->uuid], $uri), [
+            'uuids' => [$property->uuid],
+            'role' => 'co-owner',
+        ])
+        ->assertForbidden();
+
+    expect(Property::query()->count())->toBe(1)->and(CustomerProperty::query()->count())->toBe(1);
+})->with('property routes');
+
+it('answers 404 for an unknown or malformed identifier', function (): void {
+    $this->actingAs(propertyActor());
+    $unknown = '/properties/0198f000-0000-7000-8000-000000000000';
+
+    $this->get('/properties/1')->assertNotFound();
+    $this->get($unknown)->assertNotFound();
+    $this->get("{$unknown}/edit")->assertNotFound();
+    $this->put($unknown, [])->assertNotFound();
+    $this->delete($unknown)->assertNotFound();
+    $this->patch("{$unknown}/restore")->assertNotFound();
 });
 
-it('registers an address once, whatever its case, punctuation or spacing', function (): void {
-    $this->actingAs($this->admin);
-    $this->postJson('/api/properties', Fixtures::propertyPayload(['address' => '12 Oak St.']))->assertCreated();
+it('creates a property with its people, in canonical form, ignoring server-owned fields', function (): void {
+    $actor = propertyActor();
+    $owner = Customer::factory()->create();
+    $signer = Customer::factory()->create();
 
-    $this->postJson('/api/properties', Fixtures::propertyPayload(['address' => '12 OAK ST', 'zip_code' => '33101-9999']))
-        ->assertStatus(422)
-        ->assertJsonValidationErrors(['address']);
+    $this->actingAs($actor)->post('/properties', [
+        'address' => '  123   Main  St ',
+        'address_2' => 'Unit 4',
+        'city' => 'Houston',
+        'state' => 'TX',
+        'zip_code' => '77002',
+        'country' => 'us',
+        'latitude' => '29.7604267',
+        'longitude' => '-95.3698028',
+        'uuid' => '0198f000-0000-7000-8000-000000000000',
+        'created_by_id' => 999_999,
+        'customers' => [
+            ['customer_uuid' => $owner->uuid, 'role' => 'owner'],
+            ['customer_uuid' => $signer->uuid, 'role' => 'additional-signer'],
+        ],
+    ])->assertRedirect();
 
-    // Another unit of the same building is another property.
-    $this->postJson('/api/properties', Fixtures::propertyPayload(['address' => '12 Oak St', 'address_2' => 'Apt 3']))->assertCreated();
-    $this->postJson('/api/properties', Fixtures::propertyPayload(['address' => '12 Oak St', 'address_2' => 'apt. 3']))->assertStatus(422);
-    $this->postJson('/api/properties', Fixtures::propertyPayload(['address' => '12 Oak St', 'zip_code' => '33102']))->assertCreated();
+    $property = Property::query()->sole();
+
+    expect($property->address)->toBe('123 Main St')
+        ->and($property->country)->toBe('US')
+        ->and($property->latitude)->toBe('29.7604267')
+        ->and($property->created_by_id)->toBe($actor->id)
+        ->and($property->uuid)->not->toBe('0198f000-0000-7000-8000-000000000000')
+        ->and(CustomerProperty::query()->where('property_id', $property->id)->pluck('role')->map->value->sort()->values()->all())
+        ->toBe(['additional-signer', 'owner']);
+});
+
+it('rejects invalid input with 422 and writes nothing', function (array $payload, string $field): void {
+    $owner = Customer::factory()->create();
+    $deleted = Customer::factory()->create();
+    $deleted->delete();
+    $payload = json_decode(str_replace(['OWNER', 'DELETED'], [$owner->uuid, $deleted->uuid], json_encode($payload, JSON_THROW_ON_ERROR)), true, flags: JSON_THROW_ON_ERROR);
+
+    $this->actingAs(propertyActor())->postJson('/properties', $payload)
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors($field);
+
+    expect(Property::query()->count())->toBe(0)->and(CustomerProperty::query()->count())->toBe(0);
+})->with([
+    'nothing' => [[], 'address'],
+    'no people' => [['address' => '1 A St'], 'customers'],
+    'empty people' => [['address' => '1 A St', 'customers' => []], 'customers'],
+    'no owner' => [['address' => '1 A St', 'customers' => [['customer_uuid' => 'OWNER', 'role' => 'co-owner']]], 'customers'],
+    'unknown customer' => [['address' => '1 A St', 'customers' => [['customer_uuid' => '0198f000-0000-7000-8000-000000000000', 'role' => 'owner']]], 'customers.0.customer_uuid'],
+    'deleted customer' => [['address' => '1 A St', 'customers' => [['customer_uuid' => 'DELETED', 'role' => 'owner']]], 'customers.0.customer_uuid'],
+    'bad role' => [['address' => '1 A St', 'customers' => [['customer_uuid' => 'OWNER', 'role' => 'landlord']]], 'customers.0.role'],
+    'same person twice' => [['address' => '1 A St', 'customers' => [['customer_uuid' => 'OWNER', 'role' => 'owner'], ['customer_uuid' => 'OWNER', 'role' => 'co-owner']]], 'customers.1.customer_uuid'],
+    'latitude out of range' => [['address' => '1 A St', 'latitude' => '91', 'customers' => [['customer_uuid' => 'OWNER', 'role' => 'owner']]], 'latitude'],
+    'bad country' => [['address' => '1 A St', 'country' => 'USA', 'customers' => [['customer_uuid' => 'OWNER', 'role' => 'owner']]], 'country'],
+    'long address' => [['address' => str_repeat('a', 256), 'customers' => [['customer_uuid' => 'OWNER', 'role' => 'owner']]], 'address'],
+]);
+
+it('caps the people a property is created with', function (): void {
+    $people = Customer::factory()->count(4)->create()->map(static fn (Customer $c): array => [
+        'customer_uuid' => $c->uuid,
+        'role' => 'owner',
+    ])->all();
+
+    $this->actingAs(propertyActor())->postJson('/properties', ['address' => '1 A St', 'customers' => $people])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('customers');
+});
+
+it('keeps one active property per address, ignoring case, and lets a deleted one go', function (): void {
+    $actor = propertyActor();
+    $owner = Customer::factory()->create();
+    $payload = static fn (array $extra = []): array => [
+        'address' => '10 Oak Ave',
+        'zip_code' => '77002',
+        'customers' => [['customer_uuid' => $owner->uuid, 'role' => 'owner']],
+        ...$extra,
+    ];
+    $this->actingAs($actor)->post('/properties', $payload())->assertRedirect();
+
+    $this->postJson('/properties', $payload(['address' => '10 OAK AVE']))
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('address');
+
+    // Another unit of the same building, and the same street in another ZIP code, are other properties.
+    $this->post('/properties', $payload(['address_2' => 'Unit 2']))->assertRedirect();
+    $this->post('/properties', $payload(['zip_code' => '77003']))->assertRedirect();
+
+    $first = Property::query()->where('address', '10 Oak Ave')->whereNull('address_2')->where('zip_code', '77002')->sole();
+    $this->delete("/properties/{$first->uuid}")->assertRedirect();
+    $this->post('/properties', $payload())->assertRedirect();
+
+    expect(Property::query()->count())->toBe(3)->and(Property::onlyTrashed()->count())->toBe(1);
+});
+
+it('lets the database refuse a duplicate address that slipped past the action', function (): void {
+    $address = ['address' => '5 Elm St', 'city' => 'Houston', 'state' => 'TX', 'zip_code' => '77002'];
+    Property::factory()->create($address);
+
+    expect(fn () => Property::factory()->create([...$address, 'address' => '5 ELM ST', 'city' => 'HOUSTON']))
+        ->toThrow(UniqueConstraintViolationException::class);
+});
+
+it('keeps the same street in two cities apart when no ZIP code was given', function (): void {
+    $actor = propertyActor();
+    $owner = Customer::factory()->create();
+    $payload = static fn (array $extra = []): array => [
+        'address' => '100 Main St',
+        'customers' => [['customer_uuid' => $owner->uuid, 'role' => 'owner']],
+        ...$extra,
+    ];
+
+    $this->actingAs($actor)->post('/properties', $payload(['city' => 'Houston', 'state' => 'TX']))->assertRedirect();
+    $this->post('/properties', $payload(['city' => 'Dallas', 'state' => 'TX']))->assertRedirect();
+    $this->post('/properties', $payload(['city' => 'Houston', 'state' => 'LA']))->assertRedirect();
+
+    // The same street, city and state, whatever the case, is still one property.
+    $this->postJson('/properties', $payload(['city' => 'HOUSTON', 'state' => 'tx']))
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('address');
 
     expect(Property::query()->count())->toBe(3);
 });
 
-it('refuses an update that moves a property onto a registered address, and keeps its own', function (): void {
-    $oak = Fixtures::property(['address' => '12 Oak St', 'zip_code' => '33101']);
-    $pine = Fixtures::property(['address' => '9 Pine Rd', 'zip_code' => '33101']);
-    $this->actingAs($this->admin);
+it('updates the address fields only and never touches who is on the property', function (): void {
+    $this->actingAs(propertyActor());
+    $property = propertyWithOwner(['address' => '1 Old Rd', 'city' => 'Austin']);
+    $stranger = Customer::factory()->create();
 
-    $this->putJson("/api/properties/{$oak->uuid}", Fixtures::propertyPayload(['address' => '12 Oak St', 'city' => 'Hialeah']))
-        ->assertOk()
-        ->assertJsonPath('data.city', 'Hialeah');
+    $this->put("/properties/{$property->uuid}", [
+        'city' => 'Dallas',
+        'country' => 'ca',
+        'customers' => [['customer_uuid' => $stranger->uuid, 'role' => 'owner']],
+    ])->assertRedirect();
 
-    $this->putJson("/api/properties/{$oak->uuid}", Fixtures::propertyPayload(['address' => '9 pine rd']))
-        ->assertStatus(422)
-        ->assertJsonValidationErrors(['address']);
+    expect($property->refresh()->city)->toBe('Dallas')
+        ->and($property->address)->toBe('1 Old Rd')
+        ->and($property->country)->toBe('CA')
+        ->and($property->links()->count())->toBe(1);
 
-    expect($oak->fresh()?->address)->toBe('12 Oak St')->and($pine->fresh()?->address)->toBe('9 Pine Rd');
+    // The edited property is now in Dallas (CA), so the clash needs the same city and state.
+    $other = propertyWithOwner(['address' => '9 Taken St', 'zip_code' => '1', 'country' => 'CA', 'city' => 'Dallas', 'state' => $property->state]);
+    $this->putJson("/properties/{$property->uuid}", ['address' => '9 Taken St', 'zip_code' => '1'])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('address');
+    expect($other->refresh()->address)->toBe('9 Taken St');
 });
 
-it('creates the property and links its customer in one transaction', function (): void {
-    $customer = Fixtures::customer();
-    $this->actingAs($this->admin);
+it('deletes and restores a property, and refuses to restore onto an address now in use', function (): void {
+    $this->actingAs(propertyActor());
+    $property = propertyWithOwner(['address' => '7 Pine Ct', 'city' => 'Houston', 'state' => 'TX', 'zip_code' => '77004']);
 
-    $this->postJson('/api/properties', Fixtures::propertyPayload(['customer_uuid' => $customer->uuid, 'role' => 'owner']))
-        ->assertCreated()
-        ->assertJsonPath('data.customers.0.uuid', $customer->uuid)
-        ->assertJsonPath('data.customers.0.role', 'owner');
-});
-
-it('keeps the country on an update that leaves it out and refuses one that blanks it', function (): void {
-    $property = Fixtures::property(['country' => 'US']);
-    $this->actingAs($this->admin);
-
-    $this->putJson("/api/properties/{$property->uuid}", Fixtures::propertyPayload(['address' => $property->address, 'zip_code' => $property->zip_code, 'city' => 'Hialeah']))
-        ->assertOk()
-        ->assertJsonPath('data.country', 'US');
-
-    foreach ([null, ''] as $blank) {
-        $this->putJson("/api/properties/{$property->uuid}", Fixtures::propertyPayload(['address' => $property->address, 'zip_code' => $property->zip_code, 'country' => $blank]))
-            ->assertStatus(422)
-            ->assertJsonValidationErrors(['country']);
-    }
-
-    expect($property->fresh()?->country)->toBe('US');
-});
-
-it('never serves a linked customer\'s email or phone through a property', function (): void {
-    $customer = Fixtures::customer(['email' => 'maria@example.com', 'cell_phone' => '+13055550101']);
-    $property = Fixtures::property();
-    Fixtures::link($customer, $property);
-
-    // Holds the property permissions and nothing about customers.
-    $reader = User::factory()->create();
-    $reader->givePermissionTo(['VIEW_ANY_PROPERTIES', 'VIEW_PROPERTIES']);
-    $this->actingAs($reader);
-
-    $list = $this->getJson('/api/properties')->assertOk();
-    $detail = $this->getJson("/api/properties/{$property->uuid}")->assertOk();
-
-    foreach ([$list->json('data.0.customers.0'), $detail->json('data.customers.0')] as $linked) {
-        expect($linked)->toHaveKeys(['uuid', 'first_name', 'last_name', 'full_name', 'role'])
-            ->not->toHaveKeys(['email', 'cell_phone', 'home_phone']);
-    }
-
-    expect($detail->getContent())->not->toContain('maria@example.com')->not->toContain('3055550101');
-});
-
-it('leaves no property behind when the customer vanishes between validation and save', function (): void {
-    $customer = Fixtures::customer();
-    // The request already passed; the customer is deleted before the action locks it.
-    $customer->delete();
-
-    expect(fn () => app(SavePropertyAction::class)->execute(
-        $this->admin,
-        Fixtures::propertyPayload(),
-        customerUuid: $customer->uuid,
-        role: PropertyRole::Owner,
-    ))->toThrow(ModelNotFoundException::class);
-
+    $this->delete("/properties/{$property->uuid}")->assertRedirect();
     expect(Property::query()->count())->toBe(0);
+
+    $this->patch("/properties/{$property->uuid}/restore")->assertRedirect();
+    expect(Property::query()->count())->toBe(1);
+
+    $this->delete("/properties/{$property->uuid}")->assertRedirect();
+    propertyWithOwner(['address' => '7 pine ct', 'city' => 'Houston', 'state' => 'TX', 'zip_code' => '77004']);
+
+    $this->patchJson("/properties/{$property->uuid}/restore")->assertUnprocessable()->assertJsonValidationErrors('uuids');
+    expect(Property::onlyTrashed()->count())->toBe(1);
 });
 
-it('refuses a customer that was deleted before the request', function (): void {
-    $customer = Fixtures::customer();
-    $customer->delete();
-    $this->actingAs($this->admin);
+it('bulk deletes and restores, skipping unknown ids', function (): void {
+    $this->actingAs(propertyActor());
+    $rows = collect([propertyWithOwner(), propertyWithOwner()]);
+    $unknown = '0198f000-0000-7000-8000-000000000000';
 
-    $this->postJson('/api/properties', Fixtures::propertyPayload(['customer_uuid' => $customer->uuid, 'role' => 'owner']))
-        ->assertStatus(422)
-        ->assertJsonValidationErrors(['customer_uuid']);
-
+    $this->post('/properties/bulk-delete', ['uuids' => [...$rows->pluck('uuid')->all(), $unknown]])
+        ->assertSessionHas('status', '2 properties deleted.');
     expect(Property::query()->count())->toBe(0);
+
+    $this->post('/properties/bulk-restore', ['uuids' => $rows->pluck('uuid')->all()])
+        ->assertSessionHas('status', '2 properties restored.');
+    expect(Property::query()->count())->toBe(2);
+
+    $this->postJson('/properties/bulk-delete', ['uuids' => []])->assertUnprocessable();
 });
 
-it('needs the right to update customers to link one while creating a property', function (): void {
-    $customer = Fixtures::customer();
-    $reader = User::factory()->create();
-    $reader->givePermissionTo('CREATE_PROPERTIES');
-    $this->actingAs($reader);
+it('lists with every filter combined, and rejects a bad one', function (): void {
+    $this->actingAs(propertyActor());
+    $austin = propertyWithOwner(['address' => '1 Alpha St', 'city' => 'Austin', 'state' => 'TX', 'zip_code' => '78701']);
+    $miami = propertyWithOwner(['address' => '2 Bravo St', 'city' => 'Miami', 'state' => 'FL', 'zip_code' => '33101']);
+    $miami->forceFill(['created_at' => '2026-01-10 15:00:00'])->save();
+    $gone = propertyWithOwner(['address' => '3 Gone St']);
+    $gone->delete();
+    $owner = $austin->customers()->sole();
 
-    $this->postJson('/api/properties', Fixtures::propertyPayload())->assertCreated();
-    $this->postJson('/api/properties', Fixtures::propertyPayload(['address' => '7 Other St', 'customer_uuid' => $customer->uuid, 'role' => 'owner']))->assertForbidden();
+    expect(propertyAddresses('?sort=address'))->toBe(['1 Alpha St', '2 Bravo St'])
+        ->and(propertyAddresses('?sort=-address'))->toBe(['2 Bravo St', '1 Alpha St'])
+        ->and(propertyAddresses('?search=miami'))->toBe(['2 Bravo St'])
+        ->and(propertyAddresses('?search=bravo+33101'))->toBe(['2 Bravo St'])
+        ->and(propertyAddresses('?search=%25'))->toBe([])
+        ->and(propertyAddresses('?state=tx'))->toBe(['1 Alpha St'])
+        ->and(propertyAddresses('?state=T'))->toBe([])
+        ->and(propertyAddresses('?customer='.$owner->uuid))->toBe(['1 Alpha St'])
+        ->and(propertyAddresses('?created_from=2026-01-10&created_to=2026-01-10'))->toBe(['2 Bravo St'])
+        ->and(propertyAddresses('?state=fl&created_to=2026-01-09'))->toBe([])
+        ->and(propertyAddresses('?trashed=1'))->toBe(['3 Gone St']);
+
+    $this->getJson('/properties?customer=not-a-uuid')->assertUnprocessable();
+    $this->getJson('/properties?country=USA')->assertUnprocessable();
+    $this->getJson('/properties?created_from=2026-02-01&created_to=2026-01-01')->assertUnprocessable();
+    $this->getJson('/properties?sort=latitude')->assertUnprocessable();
+    $this->getJson('/properties?per_page=101')->assertUnprocessable();
 });
 
-it('deletes and restores, frees the address while deleted and refuses a restore that would clash', function (): void {
-    $property = Fixtures::property(['address' => '12 Oak St', 'zip_code' => '33101']);
-    $this->actingAs($this->admin);
+it('shows a property with its people by name and role only, deleted ones included, and never a numeric id', function (): void {
+    $this->actingAs(propertyActor());
+    $property = Property::factory()->create();
+    $owner = Customer::factory()->create(['first_name' => 'Ana', 'last_name' => 'Ruiz', 'email' => 'ana@example.com', 'cell_phone' => '+17135550001']);
+    CustomerProperty::link($owner->id, $property->id, PropertyRole::Owner);
 
-    $this->deleteJson("/api/properties/{$property->uuid}")->assertNoContent();
-    $this->deleteJson("/api/properties/{$property->uuid}")->assertNotFound();
-    $this->getJson('/api/properties')->assertJsonPath('total', 0);
-    $this->getJson('/api/properties?trashed=1')->assertJsonPath('total', 1);
-    $this->getJson("/api/properties/{$property->uuid}")->assertOk()->assertJsonPath('data.deleted_at', fn (?string $at): bool => $at !== null);
+    $this->get("/properties/{$property->uuid}")
+        ->assertOk()
+        ->assertInertia(function (Assert $page) use ($owner): void {
+            $page->component('Properties/Show', false)
+                ->where('property.customers.0.customer_uuid', $owner->uuid)
+                ->where('property.customers.0.full_name', 'Ana Ruiz')
+                ->where('property.customers.0.role', 'owner')
+                ->has('roles', 3);
 
-    $this->postJson('/api/properties', Fixtures::propertyPayload(['address' => '12 Oak St']))->assertCreated();
+            $json = json_encode($page->toArray()['props']['property'], JSON_THROW_ON_ERROR);
+            expect($json)->not->toContain('"id"')->not->toContain('ana@example.com')->not->toContain('7135550001');
+        });
 
-    $this->postJson("/api/properties/{$property->uuid}/restore")->assertStatus(422)->assertJsonValidationErrors(['uuids']);
-    $this->postJson('/api/properties/bulk-restore', ['uuids' => [$property->uuid]])->assertStatus(422)->assertJsonValidationErrors(['uuids']);
-    expect(Property::withTrashed()->where('uuid', $property->uuid)->firstOrFail()->trashed())->toBeTrue();
-});
-
-it('restores a deleted property whose address is still free', function (): void {
-    $property = Fixtures::property();
     $property->delete();
-    $this->actingAs($this->admin);
-
-    $this->postJson("/api/properties/{$property->uuid}/restore")->assertOk()->assertJsonPath('data.deleted_at', null);
-    $this->postJson("/api/properties/{$property->uuid}/restore")->assertNotFound();
+    $this->get("/properties/{$property->uuid}")->assertOk()->assertInertia(
+        fn (Assert $page) => $page->where('canRestore', true)->where('canUpdate', false),
+    );
 });
 
-it('deletes and restores in bulk, skipping what is unknown or already in that state', function (): void {
-    $one = Fixtures::property();
-    $two = Fixtures::property();
-    $this->actingAs($this->admin);
+it('gives the property form the browser maps key, and starts it from a customer by name only', function (): void {
+    config(['services.google.maps_key' => 'browser-key']);
+    $this->actingAs(propertyActor());
+    $customer = Customer::factory()->create(['first_name' => 'Ana', 'last_name' => 'Ruiz', 'email' => 'ana@example.com']);
 
-    $this->postJson('/api/properties/bulk-delete', ['uuids' => [$one->uuid, $two->uuid, '0198f000-0000-7000-8000-000000000000']])
-        ->assertOk()->assertJsonPath('affected', 2);
-    $this->postJson('/api/properties/bulk-delete', ['uuids' => [$one->uuid]])->assertOk()->assertJsonPath('affected', 0);
-    $this->postJson('/api/properties/bulk-restore', ['uuids' => [$one->uuid]])->assertOk()->assertJsonPath('affected', 1);
-    $this->getJson('/api/properties')->assertJsonPath('total', 1);
+    $this->get('/properties/create')->assertOk()->assertInertia(
+        fn (Assert $page) => $page->component('Properties/Create', false)
+            ->where('googleMapsApiKey', 'browser-key')
+            ->where('initialCustomer', null)
+            ->has('roles', 3),
+    );
 
-    $this->postJson('/api/properties/bulk-delete', ['uuids' => []])->assertStatus(422);
+    $this->get("/properties/create?customer={$customer->uuid}")->assertOk()->assertInertia(function (Assert $page) use ($customer): void {
+        $page->where('initialCustomer.value', $customer->uuid)->where('initialCustomer.label', 'Ana Ruiz');
+
+        $json = json_encode($page->toArray()['props']['initialCustomer'], JSON_THROW_ON_ERROR);
+        expect($json)->not->toContain('ana@example.com');
+    });
+
+    $this->get('/properties/create?customer=not-a-uuid')->assertOk()->assertInertia(
+        fn (Assert $page) => $page->where('initialCustomer', null),
+    );
+
+    $customer->delete();
+    $this->get("/properties/create?customer={$customer->uuid}")->assertOk()->assertInertia(
+        fn (Assert $page) => $page->where('initialCustomer', null),
+    );
+
+    $property = propertyWithOwner();
+    $this->get("/properties/{$property->uuid}/edit")->assertOk()->assertInertia(
+        fn (Assert $page) => $page->where('googleMapsApiKey', 'browser-key'),
+    );
 });
 
-it('serves the web screens with the props the frontend reads', function (): void {
-    // The Vue pages come with /frontend-new; this pins the props they will read, not the files.
-    config()->set('inertia.testing.ensure_pages_exist', false);
-    $customer = Fixtures::customer();
-    $property = Fixtures::property();
-    Fixtures::link($customer, $property, PropertyRole::CoOwner);
-    $this->actingAs($this->admin);
+it('counts customers once per page, without a query per property', function (): void {
+    $this->actingAs(propertyActor());
 
-    $this->get('/properties')->assertInertia(fn (AssertableInertia $page) => $page
-        ->component('Properties/Index')
-        ->has('properties.data', 1)
-        ->where('properties.data.0.customers.0.role', 'co_owner')
-        ->where('canCreate', true));
+    foreach (range(1, 3) as $i) {
+        propertyWithOwner(['address' => "{$i} Count St"]);
+    }
 
-    $this->get("/properties/{$property->uuid}")->assertInertia(fn (AssertableInertia $page) => $page
-        ->component('Properties/Show')
-        ->where('property.data.uuid', $property->uuid)
-        ->has('roles', 3)
-        ->where('canLinkCustomers', true));
+    $queries = 0;
+    DB::listen(static function () use (&$queries): void {
+        $queries++;
+    });
 
-    $this->get('/properties/create')->assertInertia(fn (AssertableInertia $page) => $page->component('Properties/Create')->has('roles', 3));
-    $this->get("/properties/{$property->uuid}/edit")->assertInertia(fn (AssertableInertia $page) => $page->component('Properties/Edit'));
+    $this->get('/properties')->assertOk()->assertInertia(
+        fn (Assert $page) => $page->where('properties.data.0.customers_count', 1),
+    );
+
+    expect($queries)->toBeLessThan(12);
 });
 
-it('creates, updates, deletes and restores through the web with a redirect and a status', function (): void {
-    $this->actingAs($this->admin);
+it('keeps the address out of the audit log', function (): void {
+    $this->actingAs(propertyActor());
+    $owner = Customer::factory()->create();
 
-    $created = $this->post('/properties', Fixtures::propertyPayload());
-    $property = Property::query()->firstOrFail();
-    $created->assertRedirect("/properties/{$property->uuid}")->assertSessionHas('status', 'Property created.');
+    $this->post('/properties', [
+        'address' => '42 Secret Lane',
+        'city' => 'Houston',
+        'customers' => [['customer_uuid' => $owner->uuid, 'role' => 'owner']],
+    ])->assertRedirect();
+    $property = Property::query()->sole();
+    $this->put("/properties/{$property->uuid}", ['city' => 'Dallas'])->assertRedirect();
 
-    $this->put("/properties/{$property->uuid}", Fixtures::propertyPayload(['city' => 'Hialeah']))->assertRedirect("/properties/{$property->uuid}");
-    expect($property->fresh()?->city)->toBe('Hialeah');
+    $log = Activity::query()->where('log_name', 'property')->get();
+    $dump = json_encode($log->map->only(['description', 'attribute_changes'])->all(), JSON_THROW_ON_ERROR);
 
-    $this->delete("/properties/{$property->uuid}")->assertSessionHas('status', 'Property deleted.');
-    $this->patch("/properties/{$property->uuid}/restore")->assertSessionHas('status', 'Property restored.');
-
-    $this->post('/properties', [])->assertSessionHasErrors(['address']);
+    expect($log->firstWhere('description', 'updated')->attribute_changes['changed'])->toBe(['city'])
+        ->and($dump)->not->toContain('Secret')->not->toContain('Dallas')->not->toContain('Houston');
 });
 
-it('audits which street, unit or coordinate fields an update changed, never their values', function (): void {
-    $this->actingAs($this->admin);
-    $uuid = $this->postJson('/api/properties', Fixtures::propertyPayload())->assertCreated()->json('data.uuid');
-    $entries = fn () => Activity::query()->where('event', 'property.location_changed')->get();
+it('exports the filtered list as CSV and audits the export', function (): void {
+    $this->actingAs(propertyActor());
+    propertyWithOwner(['address' => '=SUM(1+1)', 'city' => 'Austin']);
+    propertyWithOwner(['address' => '8 Other St', 'city' => 'Miami']);
 
-    $this->putJson("/api/properties/{$uuid}", Fixtures::propertyPayload())->assertOk();
-    expect($entries())->toHaveCount(0);
+    $csv = $this->get('/properties/export/csv?search=austin')->assertOk()->streamedContent();
 
-    $this->putJson("/api/properties/{$uuid}", Fixtures::propertyPayload(['address' => '999 Other Avenue', 'address_2' => 'Apt 7']))->assertOk();
-
-    $entry = $entries()->sole();
-    expect($entry->getProperty('changed'))->toBe(['address', 'address_2'])
-        ->and($entry->causer_id)->toBe($this->admin->id)
-        ->and(json_encode($entry->properties))->not->toContain('Other Avenue', 'Apt 7');
+    expect($csv)->toContain('Address')->toContain("'=SUM(1+1)")->not->toContain('8 Other St');
+    expect(Activity::query()->where('description', 'property.exported')->exists())->toBeTrue();
 });
 
-it('clears the coordinates when the address changes and none come with it', function (): void {
-    $this->actingAs($this->admin);
-    $at = ['latitude' => 25.1, 'longitude' => -80.1];
-    $uuid = $this->postJson('/api/properties', Fixtures::propertyPayload($at))->assertCreated()->json('data.uuid');
-    $update = fn (array $changes) => $this->putJson("/api/properties/{$uuid}", Fixtures::propertyPayload($changes))->assertOk();
+it('audits an export when it starts, so a download dropped before the end still leaves a trace', function (): void {
+    $this->actingAs(propertyActor());
+    propertyWithOwner();
+    propertyWithOwner();
 
-    // The same address, only spelled differently: they still hold.
-    $update(['address' => '12 oak street'])->assertJsonPath('data.latitude', 25.1);
-    // A new address that brings its own.
-    $update(['address' => '5 Pine Road', 'latitude' => 26.5, 'longitude' => -81.5])->assertJsonPath('data.latitude', 26.5);
-    // A new address with none.
-    $update(['address' => '999 Other Avenue'])
-        ->assertJsonPath('data.latitude', null)
-        ->assertJsonPath('data.longitude', null);
+    // The response is built but never read: what a client that disconnects leaves behind.
+    $this->get('/properties/export/csv')->assertOk();
+
+    $started = Activity::query()->where('description', 'property.export_started')->sole();
+
+    expect($started->getProperty('format'))->toBe('csv')
+        ->and($started->getProperty('rows'))->toBe(2)
+        ->and(Activity::query()->where('description', 'property.exported')->exists())->toBeFalse();
+
+    // A request refused before any row is produced is not an export.
+    Activity::query()->delete();
+    $this->getJson('/properties/export/csv?created_from=bad')->assertUnprocessable();
+    expect(Activity::query()->where('description', 'property.export_started')->exists())->toBeFalse();
 });
 
-it('finds the ZIP+4 forms of a five digit zip', function (): void {
-    Fixtures::property(['address' => '1 First St', 'zip_code' => '33101']);
-    Fixtures::property(['address' => '2 Second St', 'zip_code' => '33101-1234']);
-    Fixtures::property(['address' => '3 Third St', 'zip_code' => '33102']);
-    $this->actingAs($this->admin);
+it('reads a date range as days in the zone sent with it, in the list and the export', function (): void {
+    $this->actingAs(propertyActor());
+    // 02:00 UTC on the 11th is still the evening of the 10th in Chicago.
+    propertyWithOwner(['address' => '5 Evening Way'])->forceFill(['created_at' => '2026-01-11 02:00:00'])->save();
+    $day = '?filter[created_from]=2026-01-10&filter[created_to]=2026-01-10';
 
-    $this->getJson('/api/properties?zip_code=33101')->assertOk()->assertJsonPath('total', 2);
-    $this->getJson('/api/properties?zip_code=33101-1234')->assertOk()->assertJsonPath('total', 1);
+    expect(propertyAddresses($day.'&filter[timezone]=America/Chicago'))->toBe(['5 Evening Way'])
+        ->and(propertyAddresses($day))->toBe([])
+        ->and(propertyAddresses($day.'&filter[timezone]=Asia/Calcutta'))->toBe([]);
+
+    expect($this->get('/properties/export/csv'.$day.'&filter[timezone]=America/Chicago')->assertOk()->streamedContent())
+        ->toContain('5 Evening Way');
+    expect($this->get('/properties/export/csv'.$day)->assertOk()->streamedContent())
+        ->not->toContain('5 Evening Way');
+
+    $this->getJson('/properties'.$day.'&filter[timezone]=Mars/Olympus')
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('timezone');
+});
+
+it('sends each edit screen the record only, never the related people or addresses', function (): void {
+    $this->actingAs(propertyActor([...propertyPermissions(), PermissionName::UpdateCustomer]));
+    $property = propertyWithOwner(['address' => '8 Private Rd']);
+    $owner = $property->customers()->sole();
+
+    $this->get("/properties/{$property->uuid}/edit")->assertOk()->assertInertia(
+        fn (Assert $page) => $page->where('property.address', '8 Private Rd')->missing('property.data')->missing('property.customers'),
+    );
+    $this->get("/customers/{$owner->uuid}/edit")->assertOk()->assertInertia(
+        fn (Assert $page) => $page->where('customer.email', $owner->email)->missing('customer.data')->missing('customer.properties'),
+    );
+});
+
+it('refuses a permission the cache has not seen, although the sidebar list already has it', function (): void {
+    $user = User::factory()->create();
+    app(PermissionRegistrar::class)->getPermissions();
+
+    // Written without model events, so nothing flushes the cache: the state a
+    // seed run against this database from another cache store leaves behind.
+    Permission::query()->insert([
+        'uuid' => (string) Str::uuid7(),
+        'name' => PermissionName::ViewAnyProperty->value,
+        'guard_name' => 'web',
+    ]);
+    DB::table(config('permission.table_names.model_has_permissions'))->insert([
+        'permission_id' => Permission::query()->where('name', PermissionName::ViewAnyProperty->value)->value('id'),
+        config('permission.column_names.model_morph_key') => $user->getKey(),
+        'model_type' => $user->getMorphClass(),
+    ]);
+
+    expect($user->getAllPermissions()->pluck('name'))->toContain(PermissionName::ViewAnyProperty->value);
+    $this->actingAs($user)->get('/properties')->assertForbidden();
+
+    Artisan::call('permission:cache-reset');
+
+    $this->actingAs($user->fresh())->get('/properties')->assertOk();
 });

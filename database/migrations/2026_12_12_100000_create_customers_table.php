@@ -8,39 +8,53 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * The people a claim is filed for. Email is unique among the active ones; a
- * deleted customer frees it, so the same person can be created again.
+ * People who own or sign for a property. Replaces the 2024 `customers` table:
+ * `name` becomes `first_name`, `user_id` becomes `created_by_id` and no longer
+ * cascades (deleting a staff account must never delete a customer).
+ *
+ * One active customer per e-mail, ignoring case. The index is the rule, so two
+ * simultaneous creates cannot both commit; a deleted customer is outside it,
+ * which lets a new record follow a deleted one. PostgreSQL and SQLite have
+ * partial expression indexes; no other driver is supported by this rule.
  */
 return new class extends Migration
 {
+    private const string EMAIL_INDEX = 'customers_email_active_unique';
+
     public function up(): void
     {
+        if (! $this->supportsPartialIndex()) {
+            throw new RuntimeException('The one-active-customer-per-email rule needs PostgreSQL or SQLite.');
+        }
+
         Schema::create('customers', function (Blueprint $table): void {
             $table->id();
             $table->uuid('uuid')->unique();
-            $table->string('first_name', 100);
-            $table->string('last_name', 100)->nullable();
-            // Stored in lower case, so the exact-match unique index below ignores case.
-            $table->string('email')->nullable();
+            $table->string('first_name', 120);
+            $table->string('last_name', 120)->nullable();
+            $table->string('email', 255);
             $table->string('cell_phone', 20)->nullable();
             $table->string('home_phone', 20)->nullable();
-            $table->string('occupation', 100)->nullable();
-            // Who added the record. Audit metadata, not ownership: losing that account keeps the customer.
-            $table->foreignId('created_by_id')->nullable()->constrained('users')->cascadeOnUpdate()->nullOnDelete();
-            $table->timestamps();
+            $table->string('occupation', 120)->nullable();
+            $table->foreignId('created_by_id')->nullable()->constrained('users')->nullOnDelete();
             $table->softDeletes();
+            $table->timestamps();
 
-            $table->index(['deleted_at', 'created_at']);
-            $table->index(['deleted_at', 'last_name', 'first_name']);
-            $table->index('created_by_id');
+            $table->index(['last_name', 'first_name']);
+            $table->index('cell_phone');
+            $table->index('created_at');
         });
 
-        // PostgreSQL and SQLite. A nullable email never clashes with another missing one.
-        DB::statement('create unique index customers_email_active_unique on customers (email) where deleted_at is null and email is not null');
+        DB::statement('create unique index '.self::EMAIL_INDEX.' on customers (lower(email)) where deleted_at is null');
     }
 
     public function down(): void
     {
         Schema::dropIfExists('customers');
+    }
+
+    private function supportsPartialIndex(): bool
+    {
+        return in_array(Schema::getConnection()->getDriverName(), ['pgsql', 'sqlite'], true);
     }
 };

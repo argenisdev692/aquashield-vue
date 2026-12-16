@@ -4,11 +4,20 @@ declare(strict_types=1);
 
 namespace Modules\Post\Infrastructure\Ai;
 
-use DOMDocument;
-use DOMElement;
-use DOMNode;
+use Dom\Element;
+use Dom\HTMLDocument;
+use Dom\Node;
+use Dom\Text;
 use Modules\Post\Domain\Ports\PostHtmlSanitizerPort;
 
+/**
+ * Parses with the HTML5 algorithm, as the browser that renders the body does.
+ * `DOMDocument` follows the system libxml2, which before 2.14 read comments and
+ * other constructs differently, so markup could pass through unseen.
+ *
+ * Only text and the allowlisted elements come out: comments and every other
+ * kind of node are removed.
+ */
 final readonly class DomPostContentSanitizer implements PostHtmlSanitizerPort
 {
     /** @var list<string> */
@@ -22,83 +31,57 @@ final readonly class DomPostContentSanitizer implements PostHtmlSanitizerPort
 
     public function sanitize(string $html): string
     {
-        $document = new DOMDocument;
-        $document->preserveWhiteSpace = true;
-        $previous = libxml_use_internal_errors(true);
+        $document = HTMLDocument::createFromString('<!DOCTYPE html><body></body>', LIBXML_NOERROR, 'UTF-8');
 
-        try {
-            $document->loadHTML(
-                '<?xml encoding="UTF-8"><div id="post-content">'.$html.'</div>',
-                LIBXML_NONET | LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD,
-            );
+        // Fragment parsing, like `innerHTML` in the page: no tag in the input can
+        // close the wrapper and escape it.
+        $wrapper = $document->createElement('div');
+        $wrapper->innerHTML = $html;
 
-            $wrapper = $document->getElementById('post-content');
+        $this->sanitizeChildren($wrapper);
 
-            if ($wrapper === null) {
-                return '';
-            }
+        $output = '';
 
-            // Snapshot the child list: sanitizeNode() removes or unwraps nodes.
-            // Iterating the live DOMNodeList skips the following sibling after
-            // a removed node, leaving its attributes unsanitized.
-            foreach (iterator_to_array($wrapper->childNodes) as $node) {
-                $this->sanitizeNode($node);
-            }
-
-            $output = '';
-
-            foreach (iterator_to_array($wrapper->childNodes) as $node) {
-                $output .= $document->saveHTML($node);
-            }
-
-            return $this->hasReadableText($output) ? $output : '';
-        } finally {
-            libxml_clear_errors();
-            libxml_use_internal_errors($previous);
+        foreach ($wrapper->childNodes as $node) {
+            $output .= $document->saveHtml($node);
         }
+
+        return $this->hasReadableText($output) ? $output : '';
     }
 
-    private function sanitizeNode(DOMNode $node): void
+    private function sanitizeChildren(Node $parent): void
     {
-        if ($node instanceof DOMElement) {
-            $tag = strtolower($node->tagName);
-
-            if (in_array($tag, self::DROP_CONTENT_TAGS, true)) {
-                $node->parentNode?->removeChild($node);
-
-                return;
+        // Snapshot the child list: nodes are removed or unwrapped while walking it.
+        foreach (iterator_to_array($parent->childNodes) as $node) {
+            if ($node instanceof Text) {
+                continue;
             }
 
+            if (! $node instanceof Element || in_array(strtolower($node->localName), self::DROP_CONTENT_TAGS, true)) {
+                $parent->removeChild($node);
+
+                continue;
+            }
+
+            $this->sanitizeChildren($node);
+            $tag = strtolower($node->localName);
+
             if (! in_array($tag, self::ALLOWED_TAGS, true)) {
-                foreach (iterator_to_array($node->childNodes) as $child) {
-                    $this->sanitizeNode($child);
-                }
+                $this->unwrap($parent, $node);
 
-                $this->unwrap($node);
-
-                return;
+                continue;
             }
 
             foreach (iterator_to_array($node->attributes) as $attribute) {
                 if ($tag !== 'a' || $attribute->name !== 'href' || ! $this->safeHref($attribute->value)) {
-                    $node->removeAttribute($attribute->name);
+                    $node->removeAttributeNode($attribute);
                 }
             }
         }
-
-        foreach (iterator_to_array($node->childNodes) as $child) {
-            $this->sanitizeNode($child);
-        }
     }
 
-    private function unwrap(DOMElement $element): void
+    private function unwrap(Node $parent, Element $element): void
     {
-        $parent = $element->parentNode;
-
-        if ($parent === null) {
-            return;
-        }
-
         while ($element->firstChild !== null) {
             $parent->insertBefore($element->firstChild, $element);
         }
@@ -138,7 +121,7 @@ final readonly class DomPostContentSanitizer implements PostHtmlSanitizerPort
         }
 
         if ($scheme === null) {
-            return ! str_starts_with($value, '\\');
+            return true;
         }
 
         return in_array(strtolower($scheme), ['http', 'https', 'mailto'], true);

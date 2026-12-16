@@ -6,12 +6,15 @@ namespace Modules\Customers\Enums;
 
 use Shared\Application\DTOs\SelectOptionData;
 
-/** The part a customer plays on a property. Only the owner is unique per property. */
+/**
+ * The part a customer plays on a property. The values are the 2024 database
+ * values, so legacy rows import unchanged.
+ */
 enum PropertyRole: string
 {
     case Owner = 'owner';
-    case CoOwner = 'co_owner';
-    case AdditionalSigner = 'additional_signer';
+    case CoOwner = 'co-owner';
+    case AdditionalSigner = 'additional-signer';
 
     public function label(): string
     {

@@ -1,45 +1,50 @@
 /**
- * Client contract of the property form and of a link. `PropertyRequest` stays
- * authoritative. The country is never sent: a new property is a US one, and an
- * update keeps the stored value.
+ * Client contract of the property form. Mirrors
+ * `Modules\Customers\Support\PropertyValidation`, which stays authoritative.
+ * The country is never sent: a new property takes the database default (US) and
+ * an update keeps the stored one.
  */
 import { z } from 'zod';
+import { SIGNER_ROLES } from '../signers';
 
 const bounded = (max: number) => z.string().trim().max(max, `${max} characters maximum`);
 
 export const propertySchema = z.object({
     address: bounded(255).min(1, 'Enter the street address.'),
-    address_2: bounded(100),
-    city: bounded(100).min(1, 'Enter the city.'),
-    state: z.string().min(1, 'Choose the state.'),
-    zip_code: z
-        .string()
-        .trim()
-        .regex(/^\d{5}(-\d{4})?$/, 'Enter a 5-digit ZIP or ZIP+4.'),
-    latitude: z.number().nullable(),
-    longitude: z.number().nullable(),
-    /** Only sent when the property is registered for a customer. */
-    role: z.string(),
+    address_2: bounded(255),
+    city: bounded(120),
+    state: bounded(60),
+    zip_code: bounded(20).regex(
+        /^([A-Za-z0-9][A-Za-z0-9 -]*)?$/,
+        'Use letters, numbers, spaces and hyphens only.',
+    ),
+    latitude: z.string(),
+    longitude: z.string(),
+    /** Only sent when the property is created; afterwards signers have their own endpoints. */
+    customers: z.array(z.object({ customer_uuid: z.string(), role: z.enum(SIGNER_ROLES) })),
 });
+
+export const newPropertySchema = propertySchema.refine(
+    (values) => values.customers.some((signer) => signer.role === 'owner'),
+    { path: ['customers'], message: 'Choose the owner of this property.' },
+);
 
 export type PropertyFormValues = z.infer<typeof propertySchema>;
 
 export const propertyFormValues = (
     property?: Modules.Customers.Data.PropertyData,
+    ownerUuid?: string,
 ): PropertyFormValues => ({
     address: property?.address ?? '',
     address_2: property?.address2 ?? '',
     city: property?.city ?? '',
     state: property?.state ?? '',
     zip_code: property?.zip_code ?? '',
-    latitude: property?.latitude ?? null,
-    longitude: property?.longitude ?? null,
-    role: 'owner',
+    latitude: property?.latitude ?? '',
+    longitude: property?.longitude ?? '',
+    customers: ownerUuid === undefined ? [] : [{ customer_uuid: ownerUuid, role: 'owner' }],
 });
 
-export const linkSchema = z.object({
-    target: z.string().min(1, 'Choose one from the list.'),
-    role: z.string().min(1, 'Choose the role.'),
-});
-
-export type LinkValues = z.infer<typeof linkSchema>;
+/** The server stores seven decimals and refuses more. */
+export const coordinateText = (value: number | null): string =>
+    value === null || !Number.isFinite(value) ? '' : value.toFixed(7);

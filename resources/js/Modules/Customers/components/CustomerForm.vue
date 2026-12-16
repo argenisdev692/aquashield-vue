@@ -34,11 +34,10 @@ const { customer = undefined } = defineProps<{ customer?: Modules.Customers.Data
 /* One record per instance: the edit page keys this component by uuid. */
 const initial = customer;
 
-const { form, errors, submit, submitAttempts, touch, setField, clearError } =
-    useZodForm<CustomerFormValues>({
-        initial: customerFormValues(initial),
-        schema: customerSchema,
-    });
+const { form, errors, submit, submitAttempts, touch, setField } = useZodForm<CustomerFormValues>({
+    initial: customerFormValues(initial),
+    schema: customerSchema,
+});
 
 useUnsavedChangesWarning(() => form.isDirty);
 const guard = useNavigationGuard(() => form.isDirty);
@@ -52,12 +51,6 @@ useFocusOnRejection(
 useFocusFirstInvalid(submitAttempts, errors);
 
 const summary = computed(() => `${form.first_name} ${form.last_name}`.trim() || 'New customer');
-
-/* "Add an email or a phone number" is answered by either one. */
-const setPhone = (field: 'cell_phone' | 'home_phone', value: string): void => {
-    setField(field, value);
-    clearError('email');
-};
 
 const cancel = (): void => {
     router.visit(initial === undefined ? '/customers' : `/customers/${initial.uuid}`);
@@ -127,7 +120,7 @@ const onSubmit = (): void => {
                     <TextField
                         label="Occupation"
                         name="occupation"
-                        maxlength="100"
+                        maxlength="120"
                         :model-value="form.occupation"
                         :error="errors.occupation"
                         @update:model-value="setField('occupation', $event)"
@@ -140,7 +133,7 @@ const onSubmit = (): void => {
         <Card>
             <CardHeader>
                 <CardTitle>Contact</CardTitle>
-                <CardDescription>At least an email or one phone number.</CardDescription>
+                <CardDescription>The email is required; phones are optional.</CardDescription>
             </CardHeader>
             <CardContent class="grid gap-5 sm:grid-cols-2">
                 <div class="sm:col-span-2">
@@ -148,6 +141,7 @@ const onSubmit = (): void => {
                         label="Email"
                         name="email"
                         type="email"
+                        required
                         autocomplete="off"
                         autocapitalize="none"
                         maxlength="255"
@@ -162,7 +156,7 @@ const onSubmit = (): void => {
                     name="cell_phone"
                     :model-value="form.cell_phone"
                     :error="errors.cell_phone"
-                    @update:model-value="(value: string) => setPhone('cell_phone', value)"
+                    @update:model-value="(value: string) => setField('cell_phone', value)"
                     @blur="touch('cell_phone')"
                 />
                 <PhoneField
@@ -170,7 +164,7 @@ const onSubmit = (): void => {
                     name="home_phone"
                     :model-value="form.home_phone"
                     :error="errors.home_phone"
-                    @update:model-value="(value: string) => setPhone('home_phone', value)"
+                    @update:model-value="(value: string) => setField('home_phone', value)"
                     @blur="touch('home_phone')"
                 />
             </CardContent>

@@ -6,7 +6,6 @@ namespace Database\Factories;
 
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Modules\Customers\Models\Property;
-use Modules\Customers\Support\PropertyFingerprint;
 
 /**
  * @extends Factory<Property>
@@ -24,29 +23,21 @@ class PropertyFactory extends Factory
      *     state: string,
      *     zip_code: string,
      *     country: string,
-     *     latitude: null,
-     *     longitude: null,
-     *     fingerprint: string,
-     *     created_by_id: null
+     *     latitude: string,
+     *     longitude: string
      * }
      */
     public function definition(): array
     {
-        $address = fake()->unique()->streetAddress();
-        $zip = fake()->numerify('#####');
-
         return [
-            'address' => $address,
+            'address' => fake()->unique()->streetAddress(),
             'address_2' => null,
             'city' => fake()->city(),
-            'state' => 'FL',
-            'zip_code' => $zip,
+            'state' => fake()->randomElement(['TX', 'FL', 'CA', 'NY']),
+            'zip_code' => fake()->postcode(),
             'country' => 'US',
-            'latitude' => null,
-            'longitude' => null,
-            // The factory writes the column directly, so it computes what the action would.
-            'fingerprint' => PropertyFingerprint::of($address, null, $zip),
-            'created_by_id' => null,
+            'latitude' => number_format(fake()->latitude(25, 48), 7, '.', ''),
+            'longitude' => number_format(fake()->longitude(-122, -71), 7, '.', ''),
         ];
     }
 }

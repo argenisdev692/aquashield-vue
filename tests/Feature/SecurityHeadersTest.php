@@ -131,6 +131,17 @@ it('does not add the upgrade directive to plain http requests', function () {
     expect($csp)->not->toContain('http://localhost:5173');
 });
 
+it('asks browsers to report violations only when a report address is set', function (): void {
+    config(['csp.report_uri' => '']);
+
+    expect((string) $this->get('/')->headers->get('Content-Security-Policy'))->not->toContain('report-uri');
+
+    config(['csp.report_uri' => 'https://reports.aquashield.test/csp']);
+
+    expect((string) $this->get('/')->headers->get('Content-Security-Policy'))
+        ->toContain('; report-uri https://reports.aquashield.test/csp');
+});
+
 it('allows the vite dev server origin in local', function () {
     $this->app->detectEnvironment(fn (): string => 'local');
 

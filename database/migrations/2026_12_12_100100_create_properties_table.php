@@ -8,44 +8,63 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * The insured buildings. A property is registered once, whoever owns it: the
- * fingerprint of its address is unique among the active ones, so two spouses
- * cannot each add the same house.
+ * The insured building a claim is filed against. Replaces the 2024
+ * `properties` table: the `property_` column prefix is gone, `country` is an
+ * ISO 3166-1 alpha-2 code and the coordinates are decimals, not strings.
+ *
+ * One active property per address, ignoring case: the street, the unit and the
+ * ZIP code decide it, so two units of one building stay separate and a claim
+ * history never splits across duplicate records. A deleted property is outside
+ * the index. PostgreSQL and SQLite only, as `customers` explains.
+ *
+ * The key built here was widened with the city and the state by
+ * `2026_12_12_110000_widen_properties_address_unique_index`: the ZIP code is
+ * optional, so this one alone refused the same street in two cities.
  */
 return new class extends Migration
 {
+    private const string ADDRESS_INDEX = 'properties_address_active_unique';
+
     public function up(): void
     {
+        if (! $this->supportsPartialIndex()) {
+            throw new RuntimeException('The one-active-property-per-address rule needs PostgreSQL or SQLite.');
+        }
+
         Schema::create('properties', function (Blueprint $table): void {
             $table->id();
             $table->uuid('uuid')->unique();
-            $table->string('address');
-            $table->string('address_2', 100)->nullable();
-            $table->string('city', 100);
-            $table->string('state', 50);
-            $table->string('zip_code', 10);
-            $table->string('country', 60)->default('US');
+            $table->string('address', 255);
+            $table->string('address_2', 255)->nullable();
+            $table->string('city', 120)->nullable();
+            $table->string('state', 60)->nullable();
+            $table->string('zip_code', 20)->nullable();
+            $table->string('country', 2)->default('US');
             $table->decimal('latitude', 10, 7)->nullable();
             $table->decimal('longitude', 10, 7)->nullable();
-            // sha256 of the normalised address: the server computes it, nothing reads it back.
-            $table->char('fingerprint', 64);
-            // Who added the record. Audit metadata, not ownership.
-            $table->foreignId('created_by_id')->nullable()->constrained('users')->cascadeOnUpdate()->nullOnDelete();
-            $table->timestamps();
+            $table->foreignId('created_by_id')->nullable()->constrained('users')->nullOnDelete();
             $table->softDeletes();
+            $table->timestamps();
 
-            $table->index(['deleted_at', 'created_at']);
-            $table->index(['deleted_at', 'state', 'city']);
-            $table->index(['deleted_at', 'zip_code']);
-            $table->index('created_by_id');
+            $table->index(['state', 'city']);
+            $table->index('zip_code');
+            $table->index('created_at');
         });
 
-        // PostgreSQL and SQLite. A deleted property frees its address.
-        DB::statement('create unique index properties_fingerprint_active_unique on properties (fingerprint) where deleted_at is null');
+        DB::statement(
+            'create unique index '.self::ADDRESS_INDEX.' on properties '
+            ."(lower(address), lower(coalesce(address_2, '')), lower(coalesce(zip_code, '')), country) "
+            .'where deleted_at is null',
+        );
     }
 
     public function down(): void
     {
         Schema::dropIfExists('properties');
+    }
+
+    private function supportsPartialIndex(): bool
+    {
+        return in_array(Schema::getConnection()->getDriverName(), ['pgsql', 'sqlite'], true);
     }
 };

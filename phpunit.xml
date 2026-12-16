@@ -35,6 +35,8 @@
         <!-- The full suite parses every module and exceeds the Windows CLI default of 128M. -->
         <ini name="memory_limit" value="1G"/>
         <env name="APP_ENV" value="testing"/>
+        <!-- Tests set this themselves; a developer's own `.env` must not decide it for the whole suite. -->
+        <env name="AUTH_REQUIRE_ADMIN_MFA" value="false"/>
         <env name="APP_MAINTENANCE_DRIVER" value="file"/>
         <env name="BCRYPT_ROUNDS" value="4"/>
         <env name="BROADCAST_CONNECTION" value="null"/>

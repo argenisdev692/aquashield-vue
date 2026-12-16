@@ -4,175 +4,134 @@ declare(strict_types=1);
 
 namespace Modules\Customers\Queries;
 
-use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
-use Illuminate\Database\UniqueConstraintViolationException;
-use Illuminate\Validation\ValidationException;
+use Illuminate\Support\Carbon;
 use Modules\Customers\Data\CustomerFilterData;
 use Modules\Customers\Models\Customer;
-use Modules\Customers\Support\PhoneText;
 use Shared\Infrastructure\Persistence\AuditedBulkSoftDeletes;
 use Shared\Support\SearchPattern;
 
 /**
- * Every read and bulk write of customers. The list, the export and the detail read the same definition.
+ * The customer query vocabulary: one definition of the list filters, the eager
+ * loads and the bulk writes for the web, the API and the export.
  *
- * @extends Builder<Customer>
+ * @template TModel of Customer
+ *
+ * @extends Builder<TModel>
  */
 final class CustomerBuilder extends Builder
 {
-    use AuditedBulkSoftDeletes {
-        restoreEach as private restoreRows;
-    }
+    use AuditedBulkSoftDeletes;
 
-    private const array NAME_COLUMNS = ['first_name', 'last_name', 'email', 'occupation'];
+    private const array SEARCH_COLUMNS = ['first_name', 'last_name', 'email', 'occupation'];
+
+    private const array NAME_COLUMNS = ['first_name', 'last_name'];
 
     private const array PHONE_COLUMNS = ['cell_phone', 'home_phone'];
 
-    /** A full US number without its country code, and the most digits E.164 allows. */
-    private const int NATIONAL_DIGITS = 10;
-
-    private const int MAX_PHONE_DIGITS = 15;
-
-    /** A picker shows a short list and asks to type more, never a page of them. */
-    private const int LINK_OPTIONS_LIMIT = 10;
-
-    private const string LINKED_RELATION = 'properties:properties.id,properties.uuid,properties.address,properties.address_2,properties.city,properties.state,properties.zip_code';
-
-    private const array LIST_RELATIONS = ['user:id,uuid,first_name,last_name', self::LINKED_RELATION];
-
-    /** The list and export query. Filters, search and order live here and nowhere else. */
-    public function listFor(CustomerFilterData $filters): static
+    public function matching(CustomerFilterData $filters): static
     {
         if ($filters->trashed) {
             $this->withoutGlobalScope(SoftDeletingScope::class)->whereNotNull($this->qualifyColumn('deleted_at'));
         }
 
-        if ($filters->property !== null) {
-            $propertyUuid = $filters->property;
+        return $this->search($filters->search)
+            ->createdBetween($filters->createdFrom, $filters->createdTo, $filters->timezone)
+            ->sortedBy($filters->sort);
+    }
 
-            $this->whereHas('properties', static function (Builder $property) use ($propertyUuid): void {
-                $property->where('properties.uuid', $propertyUuid);
+    /** One grouped count for the whole page, never one query per row. */
+    public function withPropertiesCount(): static
+    {
+        return $this->withCount('properties');
+    }
+
+    /** Explicit, qualified columns: the pivot table has its own `id` and `uuid`. */
+    public function withProperties(): static
+    {
+        return $this->with('properties:properties.id,properties.uuid,properties.address,properties.address_2,properties.city,properties.state,properties.zip_code');
+    }
+
+    /**
+     * Every word must match some column. "(713) 555-1234" finds "+17135551234":
+     * each word is a phone fragment, and the stored number holds both in order.
+     */
+    public function search(?string $term): static
+    {
+        return $this->searchWords($term, self::SEARCH_COLUMNS, withPhones: true);
+    }
+
+    /**
+     * The name-only search of a picker for someone who may not read contact
+     * data: it never matches the e-mail, the occupation or a phone, so the
+     * result cannot be used to probe them.
+     */
+    public function searchName(?string $term): static
+    {
+        return $this->searchWords($term, self::NAME_COLUMNS, withPhones: false);
+    }
+
+    /**
+     * @param list<string> $columns
+     */
+    private function searchWords(?string $term, array $columns, bool $withPhones): static
+    {
+        foreach (preg_split('/\s+/u', trim((string) $term), -1, PREG_SPLIT_NO_EMPTY) ?: [] as $word) {
+            // A word made only of digits and phone punctuation also matches the stored E.164 phone.
+            $digits = $withPhones && preg_match('/^\+?[\d()\-.]+$/', $word) === 1 ? (string) preg_replace('/\D+/', '', $word) : '';
+
+            $this->where(static function (Builder $anyColumn) use ($word, $digits, $columns): void {
+                foreach ($columns as $column) {
+                    $anyColumn->orWhere(static function (Builder $match) use ($column, $word): void {
+                        SearchPattern::apply($match, $column, $word);
+                    });
+                }
+
+                if ($digits !== '') {
+                    foreach (self::PHONE_COLUMNS as $column) {
+                        $anyColumn->orWhere(static function (Builder $match) use ($column, $digits): void {
+                            SearchPattern::apply($match, $column, $digits);
+                        });
+                    }
+                }
             });
         }
-
-        // Whole UTC days, both ends included, as a half-open range so the index is usable.
-        if ($filters->dateFrom !== null) {
-            $this->where($this->qualifyColumn('created_at'), '>=', CarbonImmutable::parse($filters->dateFrom, 'UTC')->startOfDay());
-        }
-
-        if ($filters->dateTo !== null) {
-            $this->where($this->qualifyColumn('created_at'), '<', CarbonImmutable::parse($filters->dateTo, 'UTC')->startOfDay()->addDay());
-        }
-
-        foreach (self::searchTerms($filters->search) as $word) {
-            $this->matchingWord($word);
-        }
-
-        // The uuid breaks ties, so equal values never move between pages.
-        $this->orderBy(ltrim($filters->sort, '-'), str_starts_with($filters->sort, '-') ? 'desc' : 'asc')
-            ->orderBy('uuid');
 
         return $this;
     }
 
     /**
-     * The customers a property does not have yet, for its link dialog.
-     *
-     * @return Collection<int, Customer>
+     * `>= from 00:00` and `< to + 1 day`, so `created_at` stays indexable and `to` is inclusive.
+     * The days are those of `$timezone`; the bounds are converted to UTC, as the column is stored.
+     * The day is added before converting, so a daylight-saving change keeps its real length.
      */
-    public function linkableTo(string $propertyUuid, ?string $search): Collection
+    public function createdBetween(?string $from, ?string $to, ?string $timezone = null): static
     {
-        return $this->listFor(new CustomerFilterData(search: $search, sort: 'first_name'))
-            ->whereDoesntHave('properties', static function (Builder $property) use ($propertyUuid): void {
-                $property->where('properties.uuid', $propertyUuid);
-            })
-            ->limit(self::LINK_OPTIONS_LIMIT)
-            ->get(['id', 'uuid', 'first_name', 'last_name', 'email', 'cell_phone', 'home_phone']);
-    }
+        $timezone ??= 'UTC';
 
-    /**
-     * A deleted customer gave its email up. Restoring one whose email another active customer took in the meantime
-     * would break the unique index, so it is refused, and the whole batch with it.
-     *
-     * @param array<int, string> $uuids
-     * @return int rows restored; unknown and active ids are skipped
-     *
-     * @throws ValidationException when a customer's email is in use by an active one
-     */
-    public function restoreEach(array $uuids): int
-    {
-        try {
-            return $this->restoreRows($uuids);
-        } catch (UniqueConstraintViolationException) {
-            throw ValidationException::withMessages(['uuids' => 'A customer cannot be restored while another active customer has the same email.']);
-        }
-    }
-
-    /** One extra query per relation for the whole page, never one per row. */
-    public function withListRelations(): static
-    {
-        return $this->with(self::LIST_RELATIONS);
-    }
-
-    /** The export prints the linked records, not who added the row. */
-    public function withExportRelations(): static
-    {
-        return $this->with(self::LINKED_RELATION);
-    }
-
-    public function findByUuid(string $uuid, bool $withTrashed = false): Customer
-    {
-        $query = clone $this;
-
-        if ($withTrashed) {
-            $query->withoutGlobalScope(SoftDeletingScope::class);
+        if ($from !== null) {
+            $this->where($this->qualifyColumn('created_at'), '>=', Carbon::parse($from, $timezone)->startOfDay()->utc());
         }
 
-        return $query->withListRelations()->where($this->qualifyColumn('uuid'), $uuid)->firstOrFail();
+        if ($to !== null) {
+            $this->where($this->qualifyColumn('created_at'), '<', Carbon::parse($to, $timezone)->startOfDay()->addDay()->utc());
+        }
+
+        return $this;
     }
 
     /**
-     * The words of the search, except that a whole phone number written in parts ("+1 305 555 0101") is one term, its
-     * digits: split into words, the "+1" would be looked for in the names and nothing would match.
-     *
-     * @return list<string>
+     * `-` prefix sorts descending. The filter DTO allowlists the column. The
+     * uuid breaks ties, so a repeated name never moves between pages.
      */
-    private static function searchTerms(?string $search): array
+    public function sortedBy(string $sort): static
     {
-        $term = trim((string) $search);
-        $digits = PhoneText::digits($term);
+        $column = ltrim($sort, '-');
+        $direction = str_starts_with($sort, '-') ? 'desc' : 'asc';
 
-        $isOneNumber = PhoneText::matches($term)
-            && strlen($digits) <= self::MAX_PHONE_DIGITS
-            && (str_starts_with(ltrim($term, '('), '+') || strlen($digits) >= self::NATIONAL_DIGITS);
+        $this->orderBy($this->qualifyColumn($column), $direction)->orderBy($this->qualifyColumn('uuid'));
 
-        return $isOneNumber ? [$digits] : SearchPattern::words($search);
-    }
-
-    /**
-     * A word is a substring of the name, email or occupation. One that reads as a number is also compared by its
-     * digits against the phones, which are stored as +1XXXXXXXXXX.
-     */
-    private function matchingWord(string $word): void
-    {
-        $digits = PhoneText::digits($word);
-        $isNumber = strlen($digits) >= 3 && PhoneText::matches($word);
-
-        $this->where(static function (Builder $any) use ($word, $digits, $isNumber): void {
-            foreach (self::NAME_COLUMNS as $column) {
-                $any->orWhere(static function (Builder $one) use ($column, $word): void {
-                    SearchPattern::apply($one, $column, $word);
-                });
-            }
-
-            foreach ($isNumber ? self::PHONE_COLUMNS : [] as $column) {
-                $any->orWhere(static function (Builder $one) use ($column, $digits): void {
-                    SearchPattern::apply($one, $column, $digits);
-                });
-            }
-        });
+        return $this;
     }
 }

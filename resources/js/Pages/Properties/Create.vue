@@ -6,9 +6,9 @@ import PropertyForm from '@/Modules/Customers/components/PropertyForm.vue';
 
 defineOptions({ layout: AppLayout, inheritAttrs: false });
 
-const { roles, customer, googleMapsApiKey } = defineProps<{
-    roles: Shared.Application.DTOs.SelectOptionData[];
-    customer: Modules.Customers.Data.LinkOptionData | null;
+const { initialCustomer, googleMapsApiKey } = defineProps<{
+    /** The customer the form was started from: the first owner. */
+    initialCustomer: Shared.Application.DTOs.SelectOptionData | null;
     googleMapsApiKey: string;
 }>();
 </script>
@@ -17,12 +17,13 @@ const { roles, customer, googleMapsApiKey } = defineProps<{
     <Head title="New property" />
     <PageHeader
         title="New property"
-        :subtitle="customer ? `For ${customer.label}` : 'Link its customers from its page.'"
+        :subtitle="
+            initialCustomer ? `For ${initialCustomer.label}` : 'The address and who signs for it.'
+        "
     />
     <PropertyForm
-        :key="customer?.uuid ?? 'new'"
-        :customer="customer"
-        :roles="roles"
+        :key="initialCustomer?.value ?? 'new'"
+        :initial-customer="initialCustomer"
         :google-maps-api-key="googleMapsApiKey"
     />
 </template>

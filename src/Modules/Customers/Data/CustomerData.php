@@ -5,37 +5,31 @@ declare(strict_types=1);
 namespace Modules\Customers\Data;
 
 use Modules\Customers\Models\Customer;
-use Modules\Customers\Models\Property;
 use Spatie\LaravelData\Attributes\MapOutputName;
 use Spatie\LaravelData\Data;
 use Spatie\LaravelData\Mappers\SnakeCaseMapper;
 
-/** One customer with the properties they are linked to. Numeric ids never leave the server. */
 #[MapOutputName(SnakeCaseMapper::class)]
 final class CustomerData extends Data
 {
-    /** @param list<LinkedPropertyData> $properties */
     public function __construct(
-        public readonly string $uuid,
-        public readonly string $firstName,
-        public readonly ?string $lastName,
-        public readonly string $fullName,
-        public readonly ?string $email,
-        public readonly ?string $cellPhone,
-        public readonly ?string $homePhone,
-        public readonly ?string $occupation,
-        public readonly array $properties,
-        public readonly ?string $createdBy,
-        public readonly ?string $createdAt,
-        public readonly ?string $updatedAt,
-        public readonly ?string $deletedAt,
+        public string $uuid,
+        public string $firstName,
+        public ?string $lastName,
+        public string $fullName,
+        public string $email,
+        public ?string $cellPhone,
+        public ?string $homePhone,
+        public ?string $occupation,
+        public ?int $propertiesCount,
+        public ?string $createdAt,
+        public ?string $updatedAt,
+        public ?string $deletedAt,
     ) {}
 
-    /** Needs the list relations loaded: see `CustomerBuilder::withListRelations()`. */
+    /** `propertiesCount` is filled by `CustomerBuilder::withPropertiesCount()`; null otherwise. */
     public static function fromModel(Customer $customer): self
     {
-        $author = $customer->user;
-
         return new self(
             uuid: $customer->uuid,
             firstName: $customer->first_name,
@@ -45,10 +39,7 @@ final class CustomerData extends Data
             cellPhone: $customer->cell_phone,
             homePhone: $customer->home_phone,
             occupation: $customer->occupation,
-            properties: array_values($customer->properties
-                ->map(static fn (Property $property): LinkedPropertyData => LinkedPropertyData::fromModel($property))
-                ->all()),
-            createdBy: $author?->name,
+            propertiesCount: array_key_exists('properties_count', $customer->getAttributes()) ? (int) $customer->getAttributes()['properties_count'] : null,
             createdAt: $customer->created_at?->toIso8601String(),
             updatedAt: $customer->updated_at?->toIso8601String(),
             deletedAt: $customer->deleted_at?->toIso8601String(),

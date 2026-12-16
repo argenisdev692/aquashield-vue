@@ -62,11 +62,12 @@ const columns: SimpleColumn<Customer>[] = [
     { accessorKey: 'first_name', header: 'Name', hidable: false, className: 'min-w-44' },
     { accessorKey: 'email', header: 'Contact', className: `max-w-64 ${MUTED}` },
     {
-        accessorKey: 'properties',
-        header: 'Property',
+        accessorKey: 'properties_count',
+        header: 'Properties',
         sortable: false,
+        align: 'right',
         hideBelow: 'md',
-        className: `max-w-72 ${MUTED}`,
+        className: `tabular-nums ${MUTED}`,
     },
     {
         accessorKey: 'created_at',
@@ -78,7 +79,15 @@ const columns: SimpleColumn<Customer>[] = [
 ];
 
 const filterDefs: CrudFilterDef[] = [
-    { key: 'created', label: 'Created', type: 'date-range', presets: true, timeZone: 'UTC' },
+    {
+        key: 'created',
+        label: 'Created',
+        type: 'date-range',
+        fromKey: 'created_from',
+        toKey: 'created_to',
+        presets: true,
+        timeZone: 'UTC',
+    },
     {
         key: 'trashed',
         label: 'Records',
@@ -123,7 +132,8 @@ const subtitle = computed(() => {
 });
 
 const filterError = computed(
-    () => ['date_from', 'date_to', 'trashed'].map((key) => errors?.[key]).find(Boolean) ?? null,
+    () =>
+        ['created_from', 'created_to', 'trashed'].map((key) => errors?.[key]).find(Boolean) ?? null,
 );
 
 const actionsFor = (row: Customer): DataTableRowAction[] => {
@@ -229,16 +239,8 @@ const selectionLabel = (row: Customer): string => row.full_name;
                 <PhoneText :value="row.cell_phone ?? row.home_phone ?? ''" />
             </span>
         </template>
-        <template #cell-properties="{ row }">
-            <span v-if="row.properties[0]" class="flex min-w-0 items-center gap-2">
-                <span class="truncate" :title="row.properties[0].full_address">
-                    {{ row.properties[0].full_address }}
-                </span>
-                <Tag v-if="row.properties.length > 1" variant="outline">
-                    +{{ row.properties.length - 1 }}
-                </Tag>
-            </span>
-            <NotSet v-else />
+        <template #cell-properties_count="{ row }">
+            {{ row.properties_count ?? 0 }}
         </template>
         <template #cell-created_at="{ row }">
             <template v-if="formatDateTime(row.created_at)">

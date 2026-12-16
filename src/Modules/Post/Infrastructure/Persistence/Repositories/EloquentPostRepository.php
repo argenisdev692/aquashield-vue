@@ -325,6 +325,18 @@ final readonly class EloquentPostRepository implements PostRepositoryPort
         });
     }
 
+    public function storedContents(): iterable
+    {
+        foreach (PostEloquentModel::withTrashed()->select(['id', 'uuid', 'post_content'])->lazyById(100) as $post) {
+            yield $post->uuid => $post->post_content;
+        }
+    }
+
+    public function replaceContent(string $uuid, string $content): void
+    {
+        PostEloquentModel::withTrashed()->where('uuid', $uuid)->update(['post_content' => $content]);
+    }
+
     /** @return Closure(BelongsTo): BelongsTo */
     private function adminCategoryEagerLoad(): Closure
     {

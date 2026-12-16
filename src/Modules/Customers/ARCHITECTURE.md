@@ -2,149 +2,129 @@
 
 mode: FLAT
 
-## Why FLAT
+## Why FLAT, and why one module
 
-Two aggregates, a customer and a property, joined by a typed link. The rules are uniqueness (email, address), one owner
-per property and soft delete. Persistence is Eloquent on the project's own database, with no external service and no
-state machine.
+Customers and the properties they own or sign for. Validation, two partial unique indexes, soft delete
+and one cross-entity rule (a property always has an active owner). No state machine, tenancy rule,
+external service or replaceable persistence.
 
-## One module, not two
+**One module, not two.** `Customer` and `Property` are linked many-to-many with a role (the 2024
+schema: `owner`, `co-owner`, `additional-signer`), so a customer can have several properties and a
+property several customers. The ownership rule reads and writes both sides in one transaction. Two
+modules would need a port and a DTO between them for a rule that has exactly one definition, and
+would make "one aggregate = one transactional boundary" (invariant 12) a cross-module protocol. `Products`
+is the precedent for two entities in one FLAT module. The two entities still have their own screens,
+routes, permissions (`*_CUSTOMER`, `*_PROPERTY`) and exports; only the rule is shared.
 
-A customer has one or two properties, and a property has an owner, co-owners and signers: the relation is many to many
-(the legacy schema already modelled it with a role on the pivot). Both halves are read together on nearly every screen,
-and a future Claims module needs both. Two modules would force a port in `Shared` just to manage a link nobody else
-touches (invariant 7). The UX follows the data: the customer is the entry point, and the properties are added from their
-page; `/properties` exists for search, for the picker a claim will need and for the address book.
+**UX consequence.** `/customers` and `/properties` are separate lists. A customer's file lists their
+properties with the role they hold; a property's file lists its customers. A property is created
+together with its people (at least one owner), so the form is "address + who owns it", started from a
+customer's file or from the property list.
 
-## Triggers evaluated (1 of 4; FLAT needs fewer than 2)
+## Triggers evaluated (0-1 of 4 to stay FLAT)
 
-- [ ] ≥3 models with business rules: `Customer` and `Property` carry rules; `PropertyLink` is a typed pivot with no
-      uuid, no route and no lifecycle of its own. Re-evaluate if the link gains states (for example a signature
-      workflow).
-- [x] Invariants: see the table below
-- [ ] Tests that need to swap out persistence or an external service: none; the database is the point
+- [ ] ≥3 models with business rules (three models, but only the ownership link carries a rule)
+- [x] Invariants: a property always has an active owner; one active customer per e-mail; one active property per address
+- [ ] Tests that need to swap out persistence or an external service
 - [ ] Roadmap: extraction to a microservice
 
 ## Boundaries
 
-- `Models/Customer.php` and `Models/Property.php` are the aggregates (`customers`, `properties`).
-  `Models/PropertyLink.php` is the pivot (`customer_property`, composite key `(customer_id, property_id)`); it exists to
-  type `role`. Both sides declare `belongsToMany` and read the role as `$model->link->role`.
-- `Queries/CustomerBuilder.php` and `Queries/PropertyBuilder.php` are the only definition of the list, the filters, the
-  search and the order. The list, the export and the detail read through them. They also own the audited bulk
-  delete/restore and turn a restore that would break a unique index into a 422.
-- `Actions/SaveCustomerAction`, `Actions/SavePropertyAction`, `Actions/SetCustomerPropertyRoleAction` and
-  `Actions/UnlinkCustomerPropertyAction` are the only write paths. `SavePropertyAction` may link a customer in the same
-  transaction by calling `SetCustomerPropertyRoleAction`.
-- `Support/PropertyFingerprint.php` is the only definition of "the same property", and `Support/PhoneText.php` of
-  what reads as a phone number (the write path and the search share it).
-- `Enums/PropertyRole.php` is the only list of roles: `owner`, `co_owner`, `additional_signer`.
-- `Http/Controllers/{CustomerController,PropertyController,CustomerPropertyController}` are the Inertia transport;
-  `Api/` holds the Sanctum JSON ones. `CustomerExportController` and `PropertyExportController` serve both, from the
-  same filter contract as the list.
-- The screens are Vue: `resources/js/Pages/{Customers,Properties}` over `resources/js/Modules/Customers`. Their link
-  dialogs search `GET /customers/{uuid}/property-options` and `GET /properties/{uuid}/customer-options` (ten rows,
-  records already linked left out; `UPDATE_CUSTOMER` plus the `VIEW_ANY_*` of what is listed). A property created
-  for a customer returns to the customer.
-- The link is written in one place: `PUT|DELETE /customers/{uuid}/properties/{property}`. The property side only reads.
-- No Policy: access is by permission, and the data is office-wide by decision (below).
-- Migrations, factories and the seeder grants live in the project's `database/` folder (FLAT layout).
-- **Cross-module dependency, accepted:** `App\Models\User` (the author, and the inverse `customers()` / `properties()`).
-  `Shared\Domain\Enums\Permission` holds the permission names.
-
-## Who sees and changes what
-
-Customers and properties are **office-wide**: whoever holds `VIEW_ANY_CUSTOMER` reads every customer, and every write is
-behind its own permission. `created_by_id` records who added a row; it is audit metadata, not ownership, so there is no
-owner check and no 403-for-non-owner. This is the decision recorded 2026-12-12; the alternative (rows limited to their
-author, with a `MANAGE_ALL` override) was weighed and rejected because a property shared by two customers makes every
-query carry a visibility filter, and it hides duplicates from the people who would create them.
-
-| Who                | Holds                                                                  |
-| ------------------ | ---------------------------------------------------------------------- |
-| SUPER_ADMIN, ADMIN | all nine permissions of each module                                    |
-| PUBLIC_ADJUSTER    | `VIEW_ANY`, `VIEW`, `CREATE`, `UPDATE` of both; never delete or export |
-| Every other role   | nothing                                                                |
-
-Naming a property on a link needs `VIEW_PROPERTIES` as well as `UPDATE_CUSTOMER`; creating a property for a customer
-needs `CREATE_PROPERTIES` and `UPDATE_CUSTOMER`. A customer's page carries the addresses of its properties and a
-property's page the names and roles of its customers: holding one `VIEW_*` shows the linked records' summary. A customer's email
-and phones are served only by the customer endpoints, never through a property. Grant the two permissions together.
+- `Models/Customer.php` and `Models/Property.php` are the entities; `Models/CustomerProperty.php` is the
+  link row. Only the ownership actions write it (it has no `$fillable`; `CustomerProperty::link()` is
+  the one constructor).
+- `Support/PropertyOwnershipRule.php` is the only definition of "a property has an active owner". Every
+  action that can break it asks there. Active means the customer is not soft-deleted.
+- `Actions/SaveCustomerAction`, `SavePropertyAction` are the only create and update paths (web and API).
+  `DeleteCustomersAction` and `RestoreCustomersAction`, `RestorePropertiesAction`,
+  `LinkCustomerToPropertyAction` and `UnlinkCustomerFromPropertyAction` are the only paths that touch the
+  rule or a unique index on the way back in. Calling `deleteEach` or `restoreEach` on a customer
+  directly skips them. Property delete has no rule yet and uses `deleteEach`.
+- `Queries/CustomerBuilder.php` and `PropertyBuilder.php` own the list filters, the sort, the eager
+  loads and (through `AuditedBulkSoftDeletes`) bulk delete and restore, for the list, the API and the export.
+- `Support/CustomerValidation.php` and `PropertyValidation.php` are the single write contracts.
+- `Data/` is the only response shape and never carries a numeric id. `PropertyCustomerData` shows a
+  customer's name and role only; e-mail and phones need `VIEW_CUSTOMER`. The other way round,
+  `CustomerDetailData` carries a customer's property addresses only for `VIEW_PROPERTY` (web and API).
+- The customer picker (`/customers/options`) honours the same line: `Customer::options()` returns
+  e-mail in the label and searches e-mail, occupation and phones only for `VIEW_ANY_CUSTOMER`. A user
+  who reaches it through `CREATE_PROPERTY` or `UPDATE_PROPERTY` gets the name alone and a name-only
+  search (`CustomerBuilder::searchName`), so the picker is not a way to read or probe contact data.
+  Two customers with the same name look alike in that picker; the value sent back is the uuid.
+- Not a `module:make` catalogue: names repeat and the two entities are related.
 
 ## Rules and where they hold
 
-| Rule                                                                                | Enforced in                                                                 | Tested in                              |
-| ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------- | -------------------------------------- |
-| A customer has a first name and one way to be reached (email or a phone)            | `CustomerRequest`                                                           | `CustomerCrudTest`                     |
-| The email is stored in lower case and is unique among the active customers          | `CustomerRequest`, partial unique index, `SaveCustomerAction`               | `CustomerCrudTest`                     |
-| Phones are stored as E.164 (`+1XXXXXXXXXX` for a US number); anything else is a 422 | `CustomerRequest` through `UsPhoneNormalizer` and the `+[1-9]\d{9,14}` rule | `CustomerCrudTest`                     |
-| A property is registered once: same street, unit and 5-digit zip                    | `PropertyFingerprint`, partial unique index, `SavePropertyAction`           | `PropertyCrudTest`                     |
-| Another unit of the same building is another property                               | `PropertyFingerprint`                                                       | `PropertyCrudTest`                     |
-| A state is a USPS code, stored in upper case; the state filter ignores case         | `PropertyRequest`, `PropertyBuilder::listFor()`                             | `PropertyCrudTest`                     |
-| A property update may omit the country but never blank it                           | `PropertyRequest`                                                           | `PropertyCrudTest`                     |
-| `created_by_id`, `uuid`, `id` and the fingerprint are never read from the payload   | `$fillable`, the actions                                                    | `CustomerCrudTest`, `PropertyCrudTest` |
-| One row per customer and property                                                   | primary key `(customer_id, property_id)`                                    | `CustomerPropertyLinkTest`             |
-| A property has at most one owner, whatever the co-owners and signers                | `SetCustomerPropertyRoleAction` under a row lock, unique index              | `CustomerPropertyLinkTest`             |
-| A deleted customer does not hold the owner place                                    | `SetCustomerPropertyRoleAction::vacateOwner()`                              | `CustomerPropertyLinkTest`             |
-| Creating a property and linking its customer commit together                        | `SavePropertyAction` transaction                                            | `PropertyCrudTest`                     |
-| Deleting either side keeps the link; a restore brings it back                       | soft deletes, no cascade                                                    | `CustomerPropertyLinkTest`             |
-| A deleted record gives its email or address up; its restore may be refused          | partial indexes, `restoreEach()` of both builders                           | `CustomerCrudTest`, `PropertyCrudTest` |
-| Lists are one page query plus fixed eager loads                                     | `withListRelations()`                                                       | `CustomerListAndExportTest`            |
-| Filters and sorts are allowlisted; the page is capped at 100                        | `*FilterData`                                                               | `CustomerListAndExportTest`            |
-| Exports apply the list filters, neutralise formulas and are capped                  | the builders, `SpreadsheetCell`, `ExportLimit`                              | `CustomerListAndExportTest`            |
-| The seeded grants are the ones the code checks                                      | `Permission` enum, `RolePermissionSeeder`                                   | `CustomerPermissionGrantsTest`         |
-| A change of email, phone, street, unit or coordinates is audited by field name      | `SaveCustomerAction`, `SavePropertyAction`                                  | `CustomerCrudTest`, `PropertyCrudTest` |
-| Coordinates are cleared when the address changes and none are sent                  | `SavePropertyAction`                                                        | `PropertyCrudTest`                     |
-| A five-digit zip filter also finds its ZIP+4 forms                                  | `PropertyBuilder`                                                           | `PropertyCrudTest`                     |
-| A phone number pasted whole is one search term                                      | `CustomerBuilder`, `PhoneText`                                              | `CustomerListAndExportTest`            |
-| An export is audited when it starts and again when its last row is written          | the export controllers                                                      | `CustomerListAndExportTest`            |
-| A change and its audit entry commit together                                        | transaction in every Action; the audit port and the model log write in it   | review                                 |
+| Rule                                                                           | Enforced in                                                                   | Tested in                           |
+| ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------- | ----------------------------------- |
+| A property is created with at least one owner                                  | `SavePropertyAction`                                                          | `PropertyOwnershipTest`             |
+| The last active owner cannot be unlinked or demoted                            | `UnlinkCustomerFromPropertyAction`, `LinkCustomerToPropertyAction`            | `PropertyOwnershipTest`             |
+| A customer who is the last owner of a property stays                           | `DeleteCustomersAction` (one such customer refuses the whole request)         | `PropertyOwnershipTest`             |
+| A property returns only with an active owner                                   | `RestorePropertiesAction`                                                     | `PropertyOwnershipTest`             |
+| One active customer per e-mail, ignoring case                                  | `CustomerValidation`, partial unique index `customers_email_active_unique`    | `CustomerCrudTest`                  |
+| One active property per address (street, unit, city, state, ZIP code, country) | partial unique index `properties_address_active_unique`, `SavePropertyAction` | `PropertyCrudTest`                  |
+| A deleted customer cannot return onto a taken e-mail                           | `RestoreCustomersAction`                                                      | `CustomerCrudTest`                  |
+| At most one signer per role (three in all); a new owner moves the previous one | `LinkCustomerToPropertyAction`, `SavePropertyAction`, `PropertyValidation`    | `PropertyOwnershipTest`             |
+| A customer holds one role per property                                         | unique `(customer_id, property_id)`, `LinkCustomerToPropertyAction` upserts   | `PropertyOwnershipTest`             |
+| The rule holds under concurrent writes                                         | Row locks, customers then properties, both in key order (see below)           | `OwnerRuleConcurrencyTest` (opt-in) |
+| No personal data in the audit log or in an export formula                      | `getActivitylogOptions`, `SpreadsheetCell::sanitise`                          | `CustomerCrudTest`                  |
 
 ## Security and consistency
 
-- Every route is authenticated, throttled and behind a permission. Web adds `verified`, the API adds `account.active`.
-  Lists, reads and writes share 60/min; exports 10/min.
-- Customer data is personal. Nothing but the uuid crosses HTTP; the numeric ids, `created_by_id` and the address fingerprint
-  are hidden on the model and absent from every `Data`.
-- Audit: the model log keeps first name, last name and occupation of a customer and city, state, zip and country of a
-  property. Email, phones, the street address, the unit and the coordinates are personal contact data and stay out
-  (OWASP §9 allowlist). A change to one of them writes `customer.contact_changed` or `property.location_changed` with
-  the field names, never the values. Link changes, the replaced owner and exports are explicit events with uuids and
-  counts only; an export without its completion entry was cut off.
-- Search is a substring match with `%` and `_` escaped, over the first six words only (`SearchPattern::words()`), so a
-  150-character term cannot become dozens of predicates. A word of digits is also compared by its digits against the
-  phones, and a term that is one whole phone number is searched as its digits.
-- Two edits of one record are not versioned: the last one wins. Two requests naming an owner queue on the property row.
-- A request validates against the active rows, so a customer deleted between the form and the save is a 422, and a
-  customer deleted between validation and the transaction is a 404 with nothing written.
-
-## Database
-
-- `customers`: soft deletes, unique `uuid` (UUIDv7), partial unique `email` where active and not null, indexes for the
-  default order and the name order. `created_by_id` is nullable and `SET NULL`: losing the author's account keeps the record.
-- `properties`: soft deletes, unique `uuid`, partial unique `fingerprint` where active, indexes for the default order,
-  state and city, and zip. `country` defaults to `US`; coordinates are `decimal(10,7)`.
-- `customer_property`: composite primary key, index `(property_id, role)`, partial unique `(property_id)` where
-  `role = 'owner'`. Both foreign keys cascade on a hard delete only; nothing here hard deletes.
-- The three partial unique indexes are written with `DB::statement` (PostgreSQL and SQLite, like `tax_payees`). On MySQL
-  they would need another form.
-- Public identifiers are UUIDv7. Foreign keys stay numeric and internal, as everywhere in this project.
-- Date filters are whole UTC days, both ends included, as a half-open range on `created_at`.
+- Every route is authenticated, throttled and behind a `*_CUSTOMER` / `*_PROPERTY` permission; web adds
+  `verified`, the API adds `account.active`. Exports have their own right (`EXPORT_*`), a 10/min
+  throttle, the list's filters, a row ceiling (`ExportLimit`) and two audit entries: `*.export_started`
+  before the first byte (so a download dropped near the end still leaves a trace) and `*.exported` once
+  every row was produced (so it never claims a file nobody received).
+- Access is **company-wide by permission** (decided with the product owner): customers are shared
+  between adjusters, office and field staff, so there is no owner check and no 403-for-non-owner case.
+  `created_by_id` records authorship only, is server-assigned and never mass assigned. If a row-level
+  rule is ever wanted it needs a policy and a test per verb, not a filter in the list.
+- `PropertyOwnershipRule` is only sound under locks. Order is **customers, then properties, each by
+  key**: delete takes the customers `FOR UPDATE`, then the properties they own; link takes the customer
+  `FOR SHARE`, then the property `FOR UPDATE`; unlink and restore take the property (restore first the
+  owners, shared). Operations that hold one lock cannot form a cycle. SQLite tests cannot prove this part:
+  `Tests/Concurrency/OwnerRuleConcurrencyTest.php` does, with two processes on a throwaway local
+  PostgreSQL (delete-versus-unlink and two simultaneous demotions; the second process must be seen
+  waiting on the property lock, then refuse once the first commits). It is opt-in
+  (`CUSTOMERS_PG_CONCURRENCY=1`, `--group=pgsql-concurrency`) and refuses any host that is not local or any
+  database whose name lacks "test". **Written 2026-12-12 and not yet run**: until it has passed once, the
+  lock order is still verified by review only.
+- A unique-index violation (a race on e-mail or address) is mapped to the same 422 as the validation rule.
+- Customer e-mail and phones, and a property's address, are **plaintext at rest** and are searched with
+  `LIKE`, as lead PII is (`owasp/STACK.md` §17, deviation 5). They are never written to the audit log:
+  the log records who changed which record and when (`updated_at`, `deleted_at`) and, for the link,
+  the role plus the customer's and the property's uuid (`CustomerProperty::beforeActivityLogged`): the
+  link row is hard-deleted on unlink, so without them the entry would point at nothing. Exports pass
+  every cell through `SpreadsheetCell::sanitise`.
+- The e-mail is stored lower-case; phones are normalised to E.164 (`UsPhoneNormalizer`); the country is
+  an upper-case ISO alpha-2 code; coordinates cross the wire as decimal strings.
+- Dates in filters are calendar days in the `timezone` sent with them (the screens send the browser's
+  zone; UTC when omitted) and compare `>= from` and `< to + 1 day`, converted to UTC instants.
 
 ## Accepted debt
 
-- The address fingerprint folds case, punctuation and spaces, not abbreviations: "12 Oak St" and "12 Oak Street" are two
-  properties. The address autocomplete returns canonical forms; revisit with a normaliser if manual entry duplicates.
-- Substring search cannot use a btree index. Revisit with a PostgreSQL trigram index when the tables pass a few hundred
-  thousand rows.
-- The properties of this module's audit events are stored but not shown by the ActivityLog screen (the event, the
-  author and the record are): `ActivityProperties::forEvent()` fails closed for events it does not list. Add
-  `customer.*` and `property.*` arms when that screen should show them.
-- A property with no customer is allowed; the Claims module will require an owner when it exists.
-- PDF export is rendered in the request and capped at 500 rows, the most that fits the production memory limit. A
-  larger one needs a queued job on the `heavy` queue (OWASP STACK §14).
-- The screens are not yet checked in a browser or under the production CSP.
-- Existing installs keep their role matrix: the seeder grants the adjuster slice on a fresh install only. Grant it on an
-  existing one through the AccessControl screen.
-- Legacy rows (`customers`, `properties`, `customer_properties` of the 2024 schema) are not imported. The role values
-  are `owner`, `co_owner`, `additional_signer` here (`co-owner`, `additional-signer` there).
+- Pages are Vue (`Pages/Customers/*`, `Pages/Properties/*`, logic in `resources/js/Modules/Customers/`); not yet
+  checked in a browser. A property form started from a customer's file (`/properties/create?customer=<uuid>`)
+  receives that customer by name only (`initialCustomer`); both property forms receive the browser Maps key.
+  Linking an existing property to a customer is done from the property's page.
+- **One signer per role has no database constraint.** It holds under the property's row lock in this
+  application. The React checkout writes the same database without it, so it can still add a second co-owner
+  or additional signer; the screens list both. Port the rule there before adding a partial unique index.
+- The database still holds an empty `customer_property` table and its `migrations` row from the previous
+  design of this module. Nothing reads it; dropping it is a decision for whoever owns the database.
+- Property delete is unconditional. When the Claims module lands it must refuse (or cascade by policy)
+  a property with open claims, and the claim must reference `properties.id`.
+- Only `owner` counts toward the rule. Whether a claim needs a signer on file is a Claims decision.
+- `address`, `city`, `state` and `zip_code` are optional apart from `address`, as in 2024; a stricter
+  claim-intake contract belongs with the Claims module.
+- No duplicate-person detection beyond the e-mail (two spellings of one person with different e-mails are two customers).
+- Seeded role grants: `ADMIN` holds both modules. Inspectors (`TECHNICAL_SERVICES`) are not granted
+  customers or properties; decide with the Claims module, because they take the claim.
+- Search is `LIKE` over several columns; add a trigram index if the lists grow far beyond a few thousand.
+- The property `state` filter compares `lower(state)`, which the `(state, city)` index cannot serve. It
+  stays a scan on purpose: the fix is either a rewrite of free-text states ("Texas" is not "TEXAS") or a
+  `lower(state)` index, and neither pays at a few thousand rows. Add the index with the trigram one.
+- The edit screens send no record version, so the last of two edits of one record wins.
+- The API updates through `PATCH` only. The web edit form sends `PUT`, which this module treats as the
+  same partial update, because Inertia forms use that verb; nothing outside the module relies on it.

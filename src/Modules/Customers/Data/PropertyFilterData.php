@@ -5,35 +5,23 @@ declare(strict_types=1);
 namespace Modules\Customers\Data;
 
 use Shared\Application\DTOs\CatalogFilterData;
-use Shared\Application\DTOs\Concerns\DateRangeFilterRules;
 use Shared\Support\Pagination;
-use Spatie\LaravelData\Attributes\MapInputName;
-use Spatie\LaravelData\Attributes\MapOutputName;
-use Spatie\LaravelData\Mappers\SnakeCaseMapper;
 
-/** The property list and export contract: the shared list filters plus place, customer and creation dates. */
-#[MapInputName(SnakeCaseMapper::class)]
-#[MapOutputName(SnakeCaseMapper::class)]
+/** The property list contract, shared by the web list, the API list and the export. */
 final class PropertyFilterData extends CatalogFilterData
 {
-    use DateRangeFilterRules;
-
-    private const string DEFAULT_SORT = '-created_at';
-
-    private const array EXTRA_FILTERS = ['state', 'city', 'zip_code', 'customer', 'date_from', 'date_to'];
-
     public function __construct(
         ?string $search = null,
         bool $trashed = false,
-        string $sort = self::DEFAULT_SORT,
+        string $sort = '',
         int $page = 1,
         int $perPage = Pagination::DEFAULT_PER_PAGE,
-        public readonly ?string $state = null,
-        public readonly ?string $city = null,
-        public readonly ?string $zipCode = null,
-        public readonly ?string $customer = null,
-        public readonly ?string $dateFrom = null,
-        public readonly ?string $dateTo = null,
+        public ?string $state = null,
+        public ?string $country = null,
+        public ?string $customer = null,
+        public ?string $createdFrom = null,
+        public ?string $createdTo = null,
+        public ?string $timezone = null,
     ) {
         parent::__construct($search, $trashed, $sort, $page, $perPage);
     }
@@ -41,20 +29,21 @@ final class PropertyFilterData extends CatalogFilterData
     /** @return non-empty-list<string> */
     public static function sortable(): array
     {
-        return ['created_at', 'updated_at', 'address', 'city', 'state', 'zip_code'];
+        return ['address', 'city', 'state', 'zip_code', 'created_at', 'updated_at'];
     }
 
     /** @return array<string, array<int, mixed>> */
     public static function rules(): array
     {
         return [
-            ...self::dateRangeRules(),
-            // After the trait: the list keeps the shared search limit.
             ...parent::rules(),
-            'state' => ['nullable', 'string', 'max:50'],
-            'city' => ['nullable', 'string', 'max:100'],
-            'zip_code' => ['nullable', 'string', 'max:10'],
+            'state' => ['nullable', 'string', 'max:60'],
+            'country' => ['nullable', 'string', 'size:2'],
             'customer' => ['nullable', 'uuid'],
+            'created_from' => ['nullable', 'date_format:Y-m-d'],
+            'created_to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:created_from'],
+            // `all_with_bc`: a browser may still report a renamed zone such as Asia/Calcutta.
+            'timezone' => ['nullable', 'timezone:all_with_bc'],
         ];
     }
 
@@ -66,12 +55,15 @@ final class PropertyFilterData extends CatalogFilterData
     {
         $filter = $query['filter'] ?? [];
         $nested = is_array($filter) ? $filter : [];
-        $input = [...parent::tableInput($query), 'sort' => $query['sort'] ?? self::DEFAULT_SORT];
 
-        foreach (self::EXTRA_FILTERS as $key) {
-            $input[$key] = $nested[$key] ?? $query[$key] ?? null;
-        }
-
-        return $input;
+        return [
+            ...parent::tableInput($query),
+            'state' => $nested['state'] ?? $query['state'] ?? null,
+            'country' => $nested['country'] ?? $query['country'] ?? null,
+            'customer' => $nested['customer'] ?? $query['customer'] ?? null,
+            'created_from' => $nested['created_from'] ?? $query['created_from'] ?? null,
+            'created_to' => $nested['created_to'] ?? $query['created_to'] ?? null,
+            'timezone' => $nested['timezone'] ?? $query['timezone'] ?? null,
+        ];
     }
 }

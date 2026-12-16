@@ -5,32 +5,24 @@ declare(strict_types=1);
 namespace Modules\Customers\Data;
 
 use Shared\Application\DTOs\CatalogFilterData;
-use Shared\Application\DTOs\Concerns\DateRangeFilterRules;
 use Shared\Support\Pagination;
-use Spatie\LaravelData\Attributes\MapInputName;
-use Spatie\LaravelData\Attributes\MapOutputName;
-use Spatie\LaravelData\Mappers\SnakeCaseMapper;
 
-/** The customer list and export contract: the shared list filters plus a property and the creation dates. */
-#[MapInputName(SnakeCaseMapper::class)]
-#[MapOutputName(SnakeCaseMapper::class)]
+/**
+ * The customer list contract, shared by the web list, the API list and the
+ * export. The dates are calendar days in `timezone` (UTC when none is sent): a day starts at
+ * `created_from` 00:00 there and `created_to` includes its whole day.
+ */
 final class CustomerFilterData extends CatalogFilterData
 {
-    use DateRangeFilterRules;
-
-    private const string DEFAULT_SORT = '-created_at';
-
-    private const array EXTRA_FILTERS = ['property', 'date_from', 'date_to'];
-
     public function __construct(
         ?string $search = null,
         bool $trashed = false,
-        string $sort = self::DEFAULT_SORT,
+        string $sort = '',
         int $page = 1,
         int $perPage = Pagination::DEFAULT_PER_PAGE,
-        public readonly ?string $property = null,
-        public readonly ?string $dateFrom = null,
-        public readonly ?string $dateTo = null,
+        public ?string $createdFrom = null,
+        public ?string $createdTo = null,
+        public ?string $timezone = null,
     ) {
         parent::__construct($search, $trashed, $sort, $page, $perPage);
     }
@@ -38,17 +30,18 @@ final class CustomerFilterData extends CatalogFilterData
     /** @return non-empty-list<string> */
     public static function sortable(): array
     {
-        return ['created_at', 'updated_at', 'first_name', 'last_name', 'email'];
+        return ['last_name', 'first_name', 'email', 'created_at', 'updated_at'];
     }
 
     /** @return array<string, array<int, mixed>> */
     public static function rules(): array
     {
         return [
-            ...self::dateRangeRules(),
-            // After the trait: the list keeps the shared search limit.
             ...parent::rules(),
-            'property' => ['nullable', 'uuid'],
+            'created_from' => ['nullable', 'date_format:Y-m-d'],
+            'created_to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:created_from'],
+            // `all_with_bc`: a browser may still report a renamed zone such as Asia/Calcutta.
+            'timezone' => ['nullable', 'timezone:all_with_bc'],
         ];
     }
 
@@ -60,12 +53,12 @@ final class CustomerFilterData extends CatalogFilterData
     {
         $filter = $query['filter'] ?? [];
         $nested = is_array($filter) ? $filter : [];
-        $input = [...parent::tableInput($query), 'sort' => $query['sort'] ?? self::DEFAULT_SORT];
 
-        foreach (self::EXTRA_FILTERS as $key) {
-            $input[$key] = $nested[$key] ?? $query[$key] ?? null;
-        }
-
-        return $input;
+        return [
+            ...parent::tableInput($query),
+            'created_from' => $nested['created_from'] ?? $query['created_from'] ?? null,
+            'created_to' => $nested['created_to'] ?? $query['created_to'] ?? null,
+            'timezone' => $nested['timezone'] ?? $query['timezone'] ?? null,
+        ];
     }
 }

@@ -178,6 +178,12 @@ return [
             'check_breaches' => (bool) env('AUTH_CHECK_BREACHED_PASSWORDS', env('APP_ENV') === 'production'),
         ],
 
+        // Send SUPER_ADMIN and ADMIN accounts to turn on the authenticator app
+        // before they can use anything else. Off until they have been told.
+        'mfa' => [
+            'require_for_admins' => (bool) env('AUTH_REQUIRE_ADMIN_MFA', false),
+        ],
+
         // How long one sign-in can be kept alive through token refreshes.
         'api_token' => [
             'max_lifetime_days' => (int) env('AUTH_API_TOKEN_MAX_LIFETIME_DAYS', 30),

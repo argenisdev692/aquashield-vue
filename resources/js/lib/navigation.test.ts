@@ -53,13 +53,13 @@ describe('customers and properties', () => {
         const hrefs = (permissions: string[]) =>
             visiblePrimaryNav(permissions).map((item) => item.href);
 
-        expect(hrefs(['VIEW_ANY_LEAD', 'VIEW_ANY_CUSTOMER', 'VIEW_ANY_PROPERTIES'])).toEqual([
+        expect(hrefs(['VIEW_ANY_LEAD', 'VIEW_ANY_CUSTOMER', 'VIEW_ANY_PROPERTY'])).toEqual([
             '/dashboard',
             '/leads',
             '/customers',
             '/properties',
         ]);
-        expect(hrefs(['VIEW_ANY_PROPERTIES'])).toEqual(['/dashboard', '/properties']);
+        expect(hrefs(['VIEW_ANY_PROPERTY'])).toEqual(['/dashboard', '/properties']);
     });
 });
 

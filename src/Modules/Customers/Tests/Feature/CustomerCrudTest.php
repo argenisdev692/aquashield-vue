@@ -2,304 +2,422 @@
 
 declare(strict_types=1);
 
+use App\Models\Permission;
 use App\Models\User;
-use Database\Seeders\RolePermissionSeeder;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Inertia\Testing\AssertableInertia;
+use Illuminate\Support\Facades\DB;
+use Inertia\Testing\AssertableInertia as Assert;
+use Modules\Customers\Enums\PropertyRole;
 use Modules\Customers\Models\Customer;
-use Modules\Customers\Tests\Support\CustomerFixtures as Fixtures;
+use Modules\Customers\Models\CustomerProperty;
+use Modules\Customers\Models\Property;
+use Shared\Domain\Enums\Permission as PermissionName;
 use Spatie\Activitylog\Models\Activity;
 
 uses(RefreshDatabase::class);
 
-beforeEach(function (): void {
-    $this->withoutVite();
-    $this->seed(RolePermissionSeeder::class);
+/** @return list<PermissionName> */
+function customerPermissions(): array
+{
+    return array_values(array_filter(
+        PermissionName::cases(),
+        static fn (PermissionName $permission): bool => preg_match('/_CUSTOMER$/', $permission->value) === 1,
+    ));
+}
 
-    $this->admin = Fixtures::user('ADMIN');
-    $this->adjuster = Fixtures::user('PUBLIC_ADJUSTER');
-    // Authenticated, but with no role: holds no customer permission at all.
-    $this->outsider = User::factory()->create();
-});
+/** @param list<PermissionName>|null $permissions null grants every customer permission */
+function customerActor(?array $permissions = null): User
+{
+    $user = User::factory()->create();
 
-it('sends a guest to the login on the web and answers 401 on the API', function (): void {
-    $customer = Fixtures::customer();
-
-    $this->get('/customers')->assertRedirect('/login');
-    $this->getJson('/api/customers')->assertUnauthorized();
-    $this->postJson('/api/customers', Fixtures::customerPayload())->assertUnauthorized();
-    $this->getJson("/api/customers/{$customer->uuid}")->assertUnauthorized();
-    $this->putJson("/api/customers/{$customer->uuid}", Fixtures::customerPayload())->assertUnauthorized();
-    $this->deleteJson("/api/customers/{$customer->uuid}")->assertUnauthorized();
-    $this->postJson('/api/customers/bulk-delete', ['uuids' => [$customer->uuid]])->assertUnauthorized();
-});
-
-it('answers 403 to a user without the permission, on every verb', function (): void {
-    $customer = Fixtures::customer();
-    $uuid = $customer->uuid;
-    $this->actingAs($this->outsider);
-
-    // Web first: an API request leaves sanctum as the default guard for the rest of the test.
-    $this->get('/customers')->assertForbidden();
-    $this->get('/customers/create')->assertForbidden();
-    $this->get("/customers/{$uuid}")->assertForbidden();
-    $this->get("/customers/{$uuid}/edit")->assertForbidden();
-    $this->get('/customers/export/csv')->assertForbidden();
-
-    $this->getJson('/api/customers')->assertForbidden();
-    $this->postJson('/api/customers', Fixtures::customerPayload())->assertForbidden();
-    $this->getJson("/api/customers/{$uuid}")->assertForbidden();
-    $this->putJson("/api/customers/{$uuid}", Fixtures::customerPayload())->assertForbidden();
-    $this->deleteJson("/api/customers/{$uuid}")->assertForbidden();
-    $this->postJson("/api/customers/{$uuid}/restore")->assertForbidden();
-    $this->postJson('/api/customers/bulk-delete', ['uuids' => [$uuid]])->assertForbidden();
-    $this->postJson('/api/customers/bulk-restore', ['uuids' => [$uuid]])->assertForbidden();
-
-    expect(Customer::query()->count())->toBe(1);
-});
-
-it('lets an adjuster read, create and update but not delete, restore, bulk or export', function (): void {
-    $customer = Fixtures::customer();
-    $this->actingAs($this->adjuster);
-
-    $this->getJson('/api/customers')->assertOk();
-    $this->getJson("/api/customers/{$customer->uuid}")->assertOk();
-    $this->postJson('/api/customers', Fixtures::customerPayload())->assertCreated();
-    $this->putJson("/api/customers/{$customer->uuid}", Fixtures::customerPayload(['email' => 'other@example.com']))->assertOk();
-
-    $this->deleteJson("/api/customers/{$customer->uuid}")->assertForbidden();
-    $this->postJson("/api/customers/{$customer->uuid}/restore")->assertForbidden();
-    $this->postJson('/api/customers/bulk-delete', ['uuids' => [$customer->uuid]])->assertForbidden();
-    $this->getJson('/api/customers/export/csv')->assertForbidden();
-});
-
-it('answers 422 with a message per rule on create', function (): void {
-    $this->actingAs($this->admin);
-
-    $this->postJson('/api/customers', [])->assertStatus(422)->assertJsonValidationErrors(['first_name', 'email', 'cell_phone', 'home_phone']);
-
-    // One way to reach the customer is enough, and none is not.
-    $this->postJson('/api/customers', ['first_name' => 'Ana'])->assertStatus(422)->assertJsonValidationErrors(['email']);
-    $this->postJson('/api/customers', ['first_name' => 'Ana', 'home_phone' => '3055550101'])->assertCreated();
-
-    $this->postJson('/api/customers', Fixtures::customerPayload(['email' => 'not-an-email']))->assertStatus(422)->assertJsonValidationErrors(['email']);
-    $this->postJson('/api/customers', Fixtures::customerPayload(['cell_phone' => 'call me']))->assertStatus(422)->assertJsonValidationErrors(['cell_phone']);
-    $this->postJson('/api/customers', Fixtures::customerPayload(['first_name' => str_repeat('a', 101)]))->assertStatus(422)->assertJsonValidationErrors(['first_name']);
-});
-
-it('stores every phone as E.164 and refuses what it cannot', function (): void {
-    $this->actingAs($this->admin);
-
-    // US numbers in any layout, and an international one with its spaces and punctuation dropped.
-    $this->postJson('/api/customers', Fixtures::customerPayload(['email' => 'a@example.com', 'cell_phone' => '1 (305) 555-0101', 'home_phone' => '+44 20 7946 0958']))
-        ->assertCreated()
-        ->assertJsonPath('data.cell_phone', '+13055550101')
-        ->assertJsonPath('data.home_phone', '+442079460958');
-
-    // A local number without its area code, and a number too long to be one, are not stored raw.
-    foreach (['555-0101', '+1 305 555 0101 9999 99999'] as $bad) {
-        $this->postJson('/api/customers', Fixtures::customerPayload(['email' => 'b@example.com', 'cell_phone' => $bad]))
-            ->assertStatus(422)
-            ->assertJsonValidationErrors(['cell_phone']);
+    foreach ($permissions ?? customerPermissions() as $permission) {
+        Permission::query()->firstOrCreate(['name' => $permission->value, 'guard_name' => 'web']);
+        $user->givePermissionTo($permission->value);
     }
 
-    // Only the first request wrote anything.
-    expect(Customer::query()->count())->toBe(1);
-});
+    return $user;
+}
 
-it('creates a customer with its fields cleaned and the author taken from the session', function (): void {
-    $this->actingAs($this->adjuster);
+/** @return list<string> the e-mails the list returns for a query string, in order */
+function customerEmails(string $query = ''): array
+{
+    $emails = [];
 
-    $response = $this->postJson('/api/customers', Fixtures::customerPayload([
-        'first_name' => "  Maria \n Elena ",
-        'email' => 'Maria.Gonzalez@Example.COM',
-        // Not a column anybody may write.
-        'created_by_id' => $this->admin->id,
-        'id' => 999,
-        'uuid' => '00000000-0000-7000-8000-000000000000',
-    ]))->assertCreated();
-
-    $response->assertJsonPath('data.first_name', 'Maria Elena')
-        ->assertJsonPath('data.email', 'maria.gonzalez@example.com')
-        ->assertJsonPath('data.cell_phone', '+13055550101')
-        ->assertJsonPath('data.full_name', 'Maria Elena Gonzalez')
-        ->assertJsonPath('data.created_by', $this->adjuster->name)
-        ->assertJsonMissingPath('data.id')
-        ->assertJsonMissingPath('data.created_by_id');
-
-    $customer = Customer::query()->where('uuid', $response->json('data.uuid'))->firstOrFail();
-
-    expect($customer->created_by_id)->toBe($this->adjuster->id)
-        ->and($customer->uuid)->not->toBe('00000000-0000-7000-8000-000000000000')
-        ->and($customer->id)->not->toBe(999);
-});
-
-it('refuses a second active customer with the same email, whatever its case', function (): void {
-    Fixtures::customer(['email' => 'maria@example.com']);
-    $this->actingAs($this->admin);
-
-    $this->postJson('/api/customers', Fixtures::customerPayload(['email' => 'MARIA@example.com']))
-        ->assertStatus(422)
-        ->assertJsonValidationErrors(['email']);
-});
-
-it('keeps its own email on update and refuses another customer\'s', function (): void {
-    $maria = Fixtures::customer(['email' => 'maria@example.com']);
-    $luis = Fixtures::customer(['email' => 'luis@example.com']);
-    $this->actingAs($this->admin);
-
-    $this->putJson("/api/customers/{$maria->uuid}", Fixtures::customerPayload(['email' => 'maria@example.com', 'first_name' => 'Marie']))
+    test()->get('/customers'.$query)
         ->assertOk()
-        ->assertJsonPath('data.first_name', 'Marie');
+        ->assertInertia(function (Assert $page) use (&$emails): void {
+            $page->component('Customers/Index', false);
+            $emails = array_column($page->toArray()['props']['customers']['data'], 'email');
+        });
 
-    $this->putJson("/api/customers/{$maria->uuid}", Fixtures::customerPayload(['email' => 'luis@example.com']))
-        ->assertStatus(422)
-        ->assertJsonValidationErrors(['email']);
+    return $emails;
+}
 
-    expect($luis->fresh()?->email)->toBe('luis@example.com');
+dataset('customer routes', [
+    'index' => ['GET', '/customers', PermissionName::ViewAnyCustomer],
+    'create' => ['GET', '/customers/create', PermissionName::CreateCustomer],
+    'store' => ['POST', '/customers', PermissionName::CreateCustomer],
+    'export' => ['GET', '/customers/export/csv', PermissionName::ExportCustomer],
+    'bulk delete' => ['POST', '/customers/bulk-delete', PermissionName::BulkDeleteCustomer],
+    'bulk restore' => ['POST', '/customers/bulk-restore', PermissionName::BulkRestoreCustomer],
+    'show' => ['GET', '/customers/{uuid}', PermissionName::ViewCustomer],
+    'edit' => ['GET', '/customers/{uuid}/edit', PermissionName::UpdateCustomer],
+    'update' => ['PUT', '/customers/{uuid}', PermissionName::UpdateCustomer],
+    'destroy' => ['DELETE', '/customers/{uuid}', PermissionName::DeleteCustomer],
+    'restore' => ['PATCH', '/customers/{uuid}/restore', PermissionName::RestoreCustomer],
+]);
+
+it('rejects guests', function (string $method, string $uri): void {
+    $uri = str_replace('{uuid}', Customer::factory()->create()->uuid, $uri);
+
+    $this->call($method, $uri)->assertRedirect('/login');
+    $this->json($method, $uri)->assertUnauthorized();
+})->with('customer routes');
+
+it('forbids a user holding every permission except the one the route requires', function (
+    string $method,
+    string $uri,
+    PermissionName $required,
+): void {
+    $others = array_values(array_filter(
+        customerPermissions(),
+        static fn (PermissionName $permission): bool => $permission !== $required,
+    ));
+    $customer = Customer::factory()->create();
+
+    $this->actingAs(customerActor($others))
+        ->json($method, str_replace('{uuid}', $customer->uuid, $uri), ['uuids' => [$customer->uuid]])
+        ->assertForbidden();
+
+    expect(Customer::query()->count())->toBe(1);
+})->with('customer routes');
+
+it('serves the customer picker to whoever lists customers or edits a property, and to nobody else', function (): void {
+    Customer::factory()->create(['first_name' => 'Alice', 'last_name' => 'Smith', 'email' => 'alice@example.com']);
+
+    $this->actingAs(customerActor([PermissionName::ViewAnyCustomer]))
+        ->getJson('/customers/options?search=smi')
+        ->assertOk()
+        ->assertJsonCount(1)
+        ->assertJsonPath('0.label', 'Alice Smith — alice@example.com');
+
+    $this->actingAs(customerActor([PermissionName::UpdateProperty]))->getJson('/customers/options')->assertOk();
+    $this->actingAs(customerActor([PermissionName::ViewCustomer]))->getJson('/customers/options')->assertForbidden();
 });
 
-it('answers 404 for an unknown customer and for a malformed uuid', function (): void {
-    $this->actingAs($this->admin);
+it('gives a property editor names only, and never lets the picker probe contact data', function (): void {
+    Customer::factory()->create([
+        'first_name' => 'Alice',
+        'last_name' => 'Smith',
+        'email' => 'alice.secret@example.com',
+        'cell_phone' => '+17135551234',
+        'occupation' => 'Plumber',
+    ]);
 
-    $this->getJson('/api/customers/0198f000-0000-7000-8000-000000000000')->assertNotFound();
-    $this->putJson('/api/customers/0198f000-0000-7000-8000-000000000000', Fixtures::customerPayload())->assertNotFound();
-    $this->getJson('/api/customers/1')->assertNotFound();
+    foreach ([PermissionName::CreateProperty, PermissionName::UpdateProperty] as $permission) {
+        $this->actingAs(customerActor([$permission]));
+
+        // The name is found and shown without the e-mail.
+        $this->getJson('/customers/options?search=alice')
+            ->assertOk()
+            ->assertJsonCount(1)
+            ->assertJsonPath('0.label', 'Alice Smith');
+
+        // The e-mail, the phone and the occupation are not searchable.
+        foreach (['alice.secret', 'example.com', '713', '5551234', 'plumber'] as $probe) {
+            $this->getJson('/customers/options?search='.$probe)->assertOk()->assertJsonCount(0);
+        }
+    }
+
+    // Whoever may list customers still sees and searches the contact data.
+    $this->actingAs(customerActor([PermissionName::ViewAnyCustomer]));
+    $this->getJson('/customers/options?search=alice.secret')->assertOk()->assertJsonPath('0.label', 'Alice Smith — alice.secret@example.com');
+    $this->getJson('/customers/options?search=713')->assertOk()->assertJsonCount(1);
 });
 
-it('audits the name and the occupation and never the contact data', function (): void {
-    $customer = Fixtures::customer(['first_name' => 'Maria', 'email' => 'maria@example.com']);
-    $this->actingAs($this->admin);
+it('answers 404 for an unknown or malformed identifier', function (): void {
+    $this->actingAs(customerActor());
+    $unknown = '/customers/0198f000-0000-7000-8000-000000000000';
 
-    $this->putJson("/api/customers/{$customer->uuid}", Fixtures::customerPayload([
-        'first_name' => 'Marie',
-        'email' => 'marie@example.com',
-        'cell_phone' => '3055550199',
-    ]))->assertOk();
-
-    $entry = Activity::query()->where('log_name', 'customers')->where('subject_id', $customer->id)->where('event', 'updated')->latest('id')->firstOrFail();
-    $logged = array_keys($entry->attribute_changes?->toArray()['attributes'] ?? []);
-
-    expect($logged)->toContain('first_name')
-        ->not->toContain('email', 'cell_phone', 'home_phone');
+    $this->get('/customers/1')->assertNotFound();
+    $this->get($unknown)->assertNotFound();
+    $this->get("{$unknown}/edit")->assertNotFound();
+    $this->put($unknown, [])->assertNotFound();
+    $this->delete($unknown)->assertNotFound();
+    $this->patch("{$unknown}/restore")->assertNotFound();
 });
 
-it('deletes and restores, frees the email while deleted and refuses a restore that would clash', function (): void {
-    $customer = Fixtures::customer(['email' => 'maria@example.com']);
-    $this->actingAs($this->admin);
+it('creates a customer in canonical form and ignores server-owned fields', function (): void {
+    $actor = customerActor();
 
-    $this->deleteJson("/api/customers/{$customer->uuid}")->assertNoContent();
-    $this->deleteJson("/api/customers/{$customer->uuid}")->assertNotFound();
-    $this->getJson('/api/customers')->assertJsonPath('total', 0);
-    $this->getJson('/api/customers?trashed=1')->assertJsonPath('total', 1);
-    // A deleted customer can still be opened, so the screen can offer to restore it.
-    $this->getJson("/api/customers/{$customer->uuid}")->assertOk()->assertJsonPath('data.deleted_at', fn (?string $at): bool => $at !== null);
+    $this->actingAs($actor)->post('/customers', [
+        'first_name' => '  Maria   José ',
+        'last_name' => 'Pérez',
+        'email' => ' MARIA@Example.COM ',
+        'cell_phone' => '(713) 555-1234',
+        'occupation' => 'Teacher',
+        'uuid' => '0198f000-0000-7000-8000-000000000000',
+        'created_by_id' => 999_999,
+    ])->assertRedirect();
 
-    // The same person is registered again, with the same email.
-    $this->postJson('/api/customers', Fixtures::customerPayload(['email' => 'maria@example.com']))->assertCreated();
+    $customer = Customer::query()->sole();
 
-    $this->postJson("/api/customers/{$customer->uuid}/restore")->assertStatus(422)->assertJsonValidationErrors(['uuids']);
-    expect(Customer::withTrashed()->where('uuid', $customer->uuid)->firstOrFail()->trashed())->toBeTrue();
+    expect($customer->first_name)->toBe('Maria José')
+        ->and($customer->email)->toBe('maria@example.com')
+        ->and($customer->cell_phone)->toBe('+17135551234')
+        ->and($customer->created_by_id)->toBe($actor->id)
+        ->and($customer->uuid)->not->toBe('0198f000-0000-7000-8000-000000000000');
 });
 
-it('restores a deleted customer whose email is still free', function (): void {
-    $customer = Fixtures::customer(['email' => 'maria@example.com']);
-    $customer->delete();
-    $this->actingAs($this->admin);
-
-    $this->postJson("/api/customers/{$customer->uuid}/restore")->assertOk()->assertJsonPath('data.deleted_at', null);
-    $this->postJson("/api/customers/{$customer->uuid}/restore")->assertNotFound();
-});
-
-it('deletes and restores in bulk, skipping what is unknown or already in that state', function (): void {
-    $one = Fixtures::customer();
-    $two = Fixtures::customer();
-    $this->actingAs($this->admin);
-
-    $this->postJson('/api/customers/bulk-delete', ['uuids' => [$one->uuid, $two->uuid, '0198f000-0000-7000-8000-000000000000']])
-        ->assertOk()->assertJsonPath('affected', 2);
-    $this->postJson('/api/customers/bulk-delete', ['uuids' => [$one->uuid]])->assertOk()->assertJsonPath('affected', 0);
-
-    $this->postJson('/api/customers/bulk-restore', ['uuids' => [$one->uuid]])->assertOk()->assertJsonPath('affected', 1);
-    $this->getJson('/api/customers')->assertJsonPath('total', 1);
-
-    $this->postJson('/api/customers/bulk-delete', ['uuids' => []])->assertStatus(422);
-    $this->postJson('/api/customers/bulk-delete', ['uuids' => ['not-a-uuid']])->assertStatus(422);
-});
-
-it('serves the web screens with the props the frontend reads', function (): void {
-    // The Vue pages come with /frontend-new; this pins the props they will read, not the files.
-    config()->set('inertia.testing.ensure_pages_exist', false);
-    $customer = Fixtures::customer();
-    $property = Fixtures::property();
-    Fixtures::link($customer, $property);
-    $this->actingAs($this->admin);
-
-    $this->get('/customers')->assertInertia(fn (AssertableInertia $page) => $page
-        ->component('Customers/Index')
-        ->has('customers.data', 1)
-        ->where('customers.data.0.properties.0.role', 'owner')
-        ->where('canCreate', true)
-        ->where('canExport', true));
-
-    $this->get("/customers/{$customer->uuid}")->assertInertia(fn (AssertableInertia $page) => $page
-        ->component('Customers/Show')
-        ->where('customer.data.uuid', $customer->uuid)
-        ->has('roles', 3)
-        ->where('canLinkProperties', true));
-
-    $this->get('/customers/create')->assertInertia(fn (AssertableInertia $page) => $page->component('Customers/Create'));
-    $this->get("/customers/{$customer->uuid}/edit")->assertInertia(fn (AssertableInertia $page) => $page->component('Customers/Edit'));
-});
-
-it('creates, updates, deletes and restores through the web with a redirect and a status', function (): void {
-    $this->actingAs($this->admin);
-
-    $created = $this->post('/customers', Fixtures::customerPayload());
-    $customer = Customer::query()->firstOrFail();
-    $created->assertRedirect("/customers/{$customer->uuid}")->assertSessionHas('status', 'Customer created.');
-
-    $this->put("/customers/{$customer->uuid}", Fixtures::customerPayload(['first_name' => 'Marie']))
-        ->assertRedirect("/customers/{$customer->uuid}");
-    expect($customer->fresh()?->first_name)->toBe('Marie');
-
-    $this->delete("/customers/{$customer->uuid}")->assertSessionHas('status', 'Customer deleted.');
-    $this->patch("/customers/{$customer->uuid}/restore")->assertSessionHas('status', 'Customer restored.');
-
-    $this->post('/customers', [])->assertSessionHasErrors(['first_name']);
-});
-
-it('audits which contact fields an update changed, never their values', function (): void {
-    $customer = Fixtures::customer(['first_name' => 'Maria', 'last_name' => 'Gonzalez', 'occupation' => 'Teacher', 'email' => 'maria@example.com', 'cell_phone' => '+13055550101', 'home_phone' => null]);
-    $this->actingAs($this->admin);
-    $payload = Fixtures::customerPayload(['email' => 'maria@example.com', 'cell_phone' => '+13055550101']);
-    $entries = fn () => Activity::query()->where('event', 'customer.contact_changed')->get();
-
-    $this->putJson("/api/customers/{$customer->uuid}", $payload)->assertOk();
-    expect($entries())->toHaveCount(0);
-
-    $this->putJson("/api/customers/{$customer->uuid}", [...$payload, 'email' => 'other@example.com', 'cell_phone' => '3055550199'])->assertOk();
-
-    $entry = $entries()->sole();
-    expect($entry->getProperty('changed'))->toBe(['email', 'cell_phone'])
-        ->and($entry->causer_id)->toBe($this->admin->id)
-        ->and(json_encode($entry->properties))->not->toContain('other@example.com', '3055550199');
-});
-
-it('refuses a phone that carries anything but one number instead of folding it into the digits', function (string $typed): void {
-    $this->actingAs($this->admin);
-
-    $this->postJson('/api/customers', Fixtures::customerPayload(['cell_phone' => $typed]))
-        ->assertStatus(422)
-        ->assertJsonValidationErrors(['cell_phone']);
+it('rejects invalid input with 422', function (array $payload, string $field): void {
+    $this->actingAs(customerActor())->postJson('/customers', $payload)
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors($field);
 
     expect(Customer::query()->count())->toBe(0);
-})->with(['+1 305 555 0101 ext 5', '+13055550101 / 22', '+abc 3055550101', 'call me 305 555 0101']);
+})->with([
+    'nothing' => [[], 'first_name'],
+    'no e-mail' => [['first_name' => 'Ana'], 'email'],
+    'bad e-mail' => [['first_name' => 'Ana', 'email' => 'not-an-email'], 'email'],
+    'long name' => [['first_name' => str_repeat('a', 121), 'email' => 'a@example.com'], 'first_name'],
+    'bad phone' => [['first_name' => 'Ana', 'email' => 'a@example.com', 'cell_phone' => 'call me'], 'cell_phone'],
+]);
 
-it('still accepts the ways a single number is written', function (string $typed): void {
-    $this->actingAs($this->admin);
+it('keeps one active customer per e-mail, ignoring case, and lets a deleted one go', function (): void {
+    $this->actingAs(customerActor());
+    $first = Customer::factory()->create(['email' => 'dup@example.com']);
 
-    $this->postJson('/api/customers', Fixtures::customerPayload(['cell_phone' => $typed]))
-        ->assertCreated()
-        ->assertJsonPath('data.cell_phone', '+13055550101');
-})->with(['(305) 555-0101', '(+1) 305.555.0101', '+1-305-555-0101', '305–555–0101']);
+    $this->postJson('/customers', ['first_name' => 'Other', 'email' => 'DUP@example.com'])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('email');
+
+    $this->delete("/customers/{$first->uuid}")->assertRedirect();
+
+    $this->post('/customers', ['first_name' => 'Other', 'email' => 'dup@example.com'])->assertRedirect();
+
+    expect(Customer::query()->count())->toBe(1)->and(Customer::onlyTrashed()->count())->toBe(1);
+});
+
+it('lets the database refuse a duplicate e-mail that slipped past validation', function (): void {
+    Customer::factory()->create(['email' => 'race@example.com']);
+
+    expect(fn () => Customer::factory()->create(['email' => 'RACE@example.com']))
+        ->toThrow(UniqueConstraintViolationException::class);
+});
+
+it('updates a customer, keeps its own e-mail and refuses another customer\'s', function (): void {
+    $this->actingAs(customerActor());
+    $customer = Customer::factory()->create(['email' => 'mine@example.com', 'occupation' => 'Nurse']);
+    Customer::factory()->create(['email' => 'taken@example.com']);
+
+    $this->put("/customers/{$customer->uuid}", ['email' => 'mine@example.com', 'occupation' => 'Doctor'])->assertRedirect();
+    expect($customer->refresh()->occupation)->toBe('Doctor');
+
+    $this->putJson("/customers/{$customer->uuid}", ['email' => 'taken@example.com'])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('email');
+});
+
+it('deletes and restores, and refuses to restore onto an e-mail now in use', function (): void {
+    $this->actingAs(customerActor());
+    $old = Customer::factory()->create(['email' => 'back@example.com']);
+
+    $this->delete("/customers/{$old->uuid}")->assertRedirect();
+    expect(Customer::query()->count())->toBe(0);
+
+    $this->patch("/customers/{$old->uuid}/restore")->assertRedirect();
+    expect(Customer::query()->count())->toBe(1);
+
+    $this->delete("/customers/{$old->uuid}")->assertRedirect();
+    Customer::factory()->create(['email' => 'back@example.com']);
+
+    $this->patchJson("/customers/{$old->uuid}/restore")->assertUnprocessable()->assertJsonValidationErrors('uuids');
+    expect(Customer::onlyTrashed()->count())->toBe(1);
+});
+
+it('bulk deletes and restores, skipping unknown ids', function (): void {
+    $this->actingAs(customerActor());
+    $rows = Customer::factory()->count(2)->create();
+    $unknown = '0198f000-0000-7000-8000-000000000000';
+
+    $this->post('/customers/bulk-delete', ['uuids' => [...$rows->pluck('uuid')->all(), $unknown]])
+        ->assertRedirect()
+        ->assertSessionHas('status', '2 customers deleted.');
+    expect(Customer::query()->count())->toBe(0);
+
+    $this->post('/customers/bulk-restore', ['uuids' => $rows->pluck('uuid')->all()])
+        ->assertSessionHas('status', '2 customers restored.');
+    expect(Customer::query()->count())->toBe(2);
+
+    $this->postJson('/customers/bulk-delete', ['uuids' => []])->assertUnprocessable();
+    $this->postJson('/customers/bulk-delete', ['uuids' => ['nope']])->assertUnprocessable();
+});
+
+it('lists with every filter combined, and rejects a bad one', function (): void {
+    $this->actingAs(customerActor());
+    Customer::factory()->create(['first_name' => 'Alice', 'last_name' => 'Smith', 'email' => 'alice@example.com', 'cell_phone' => '+17135551234']);
+    $bob = Customer::factory()->create(['first_name' => 'Bob', 'last_name' => 'Jones', 'email' => 'bob@example.com', 'cell_phone' => '+12815559876']);
+    $bob->forceFill(['created_at' => '2026-01-10 15:00:00'])->save();
+    $gone = Customer::factory()->create(['email' => 'gone@example.com']);
+    $gone->delete();
+
+    expect(customerEmails('?sort=last_name'))->toBe(['bob@example.com', 'alice@example.com'])
+        ->and(customerEmails('?sort=-last_name'))->toBe(['alice@example.com', 'bob@example.com'])
+        ->and(customerEmails('?search=smith'))->toBe(['alice@example.com'])
+        ->and(customerEmails('?search=ali+smi'))->toBe(['alice@example.com'])
+        ->and(customerEmails('?search=(713)+555-1234'))->toBe(['alice@example.com'])
+        ->and(customerEmails('?search=%25'))->toBe([])
+        ->and(customerEmails('?created_from=2026-01-10&created_to=2026-01-10'))->toBe(['bob@example.com'])
+        ->and(customerEmails('?created_to=2026-01-09'))->toBe([])
+        ->and(customerEmails('?trashed=1'))->toBe(['gone@example.com']);
+
+    $this->getJson('/customers?created_from=2026-02-01&created_to=2026-01-01')->assertUnprocessable();
+    $this->getJson('/customers?sort=password')->assertUnprocessable();
+    $this->getJson('/customers?per_page=101')->assertUnprocessable();
+    $this->getJson('/customers?page=0')->assertUnprocessable();
+});
+
+it('shows a customer with its properties and role, deleted ones included, and never a numeric id', function (): void {
+    $this->actingAs(customerActor([...customerPermissions(), PermissionName::ViewProperty]));
+    $customer = Customer::factory()->create();
+    $property = Property::factory()->create();
+    CustomerProperty::link($customer->id, $property->id, PropertyRole::CoOwner);
+
+    $this->get("/customers/{$customer->uuid}")
+        ->assertOk()
+        ->assertInertia(function (Assert $page) use ($property): void {
+            $page->component('Customers/Show', false)
+                ->where('customer.data.properties_count', null)
+                ->where('customer.properties.0.property_uuid', $property->uuid)
+                ->where('customer.properties.0.role', 'co-owner')
+                ->where('customer.properties.0.role_label', 'Co-owner');
+
+            expect(json_encode($page->toArray()['props']['customer'], JSON_THROW_ON_ERROR))->not->toContain('"id"');
+        });
+
+    $customer->delete();
+    $this->get("/customers/{$customer->uuid}")->assertOk()->assertInertia(
+        fn (Assert $page) => $page->where('canRestore', true)->where('canUpdate', false),
+    );
+});
+
+it('sends no property address to someone who may not view properties', function (): void {
+    $this->actingAs(customerActor());
+    $customer = Customer::factory()->create();
+    $property = Property::factory()->create(['address' => '8 Private Rd']);
+    CustomerProperty::link($customer->id, $property->id, PropertyRole::Owner);
+
+    $this->get("/customers/{$customer->uuid}")->assertOk()->assertInertia(function (Assert $page): void {
+        $page->where('customer.properties', []);
+
+        expect(json_encode($page->toArray()['props'], JSON_THROW_ON_ERROR))->not->toContain('8 Private Rd');
+    });
+});
+
+it('counts properties once per page, without a query per customer', function (): void {
+    $this->actingAs(customerActor());
+    $property = Property::factory()->create();
+
+    foreach (Customer::factory()->count(3)->create() as $customer) {
+        CustomerProperty::link($customer->id, $property->id, PropertyRole::Owner);
+    }
+
+    $queries = 0;
+    DB::listen(static function () use (&$queries): void {
+        $queries++;
+    });
+
+    $this->get('/customers')->assertOk()->assertInertia(
+        fn (Assert $page) => $page->where('customers.data.0.properties_count', 1),
+    );
+
+    // Session, auth, permissions, the page and its count: a fixed number, whatever the page size.
+    expect($queries)->toBeLessThan(12);
+});
+
+it('keeps personal data out of the audit log', function (): void {
+    $this->actingAs(customerActor());
+
+    $this->post('/customers', ['first_name' => 'Zelda', 'email' => 'zelda@example.com', 'cell_phone' => '7135550000'])->assertRedirect();
+    $customer = Customer::query()->sole();
+    $this->put("/customers/{$customer->uuid}", ['first_name' => 'Zora', 'email' => 'zora@example.com'])->assertRedirect();
+    $this->delete("/customers/{$customer->uuid}")->assertRedirect();
+
+    $log = Activity::query()->where('log_name', 'customer')->get();
+    $dump = json_encode($log->map->only(['description', 'properties'])->all(), JSON_THROW_ON_ERROR);
+
+    $update = $log->firstWhere('description', 'updated');
+
+    expect($log->pluck('description')->all())->toContain('created', 'updated', 'deleted')
+        // Which fields changed is kept; what they changed to is not.
+        ->and($update->attribute_changes['changed'])->toBe(['first_name', 'email'])
+        ->and($dump)->not->toContain('zelda')->not->toContain('zora')->not->toContain('Zelda')->not->toContain('7135550000');
+});
+
+it('exports the filtered list as CSV, neutralises formulas and audits the export', function (): void {
+    $this->actingAs(customerActor());
+    Customer::factory()->create(['first_name' => '=HYPERLINK("http://evil")', 'last_name' => 'Smith', 'email' => 'evil@example.com', 'cell_phone' => '+17135551234']);
+    Customer::factory()->create(['first_name' => 'Bob', 'last_name' => 'Jones', 'email' => 'bob@example.com']);
+
+    $csv = $this->get('/customers/export/csv?search=smith')->assertOk()->streamedContent();
+
+    expect($csv)->toContain('First name')
+        ->toContain("'=HYPERLINK")
+        ->toContain('(713) 555-1234')
+        ->not->toContain('bob@example.com');
+
+    expect(Activity::query()->where('description', 'customer.exported')->exists())->toBeTrue();
+});
+
+it('audits an export when it starts, so a download dropped before the end still leaves a trace', function (): void {
+    $this->actingAs(customerActor());
+    Customer::factory()->count(3)->create();
+
+    // The response is built but never read: what a client that disconnects leaves behind.
+    $this->get('/customers/export/csv?search=')->assertOk();
+
+    $started = Activity::query()->where('description', 'customer.export_started')->sole();
+
+    expect($started->getProperty('format'))->toBe('csv')
+        ->and($started->getProperty('rows'))->toBe(3)
+        ->and(Activity::query()->where('description', 'customer.exported')->exists())->toBeFalse();
+
+    // Read to the end, it also leaves the completion entry.
+    $this->get('/customers/export/csv')->assertOk()->streamedContent();
+    expect(Activity::query()->where('description', 'customer.exported')->count())->toBe(1);
+
+    // A request refused before any row is produced is not an export.
+    Activity::query()->delete();
+    $this->getJson('/customers/export/csv?created_from=bad')->assertUnprocessable();
+    expect(Activity::query()->where('description', 'customer.export_started')->exists())->toBeFalse();
+});
+
+it('refuses an export outside the format list or over the filters\' contract', function (): void {
+    $this->actingAs(customerActor());
+
+    $this->get('/customers/export/exe')->assertNotFound();
+    $this->getJson('/customers/export/csv?created_from=bad')->assertUnprocessable();
+});
+
+it('reads a date range as days in the zone sent with it, in the list and the export', function (): void {
+    $this->actingAs(customerActor());
+    // 02:00 UTC on the 11th is still the evening of the 10th in Chicago.
+    Customer::factory()->create(['email' => 'evening@example.com'])
+        ->forceFill(['created_at' => '2026-01-11 02:00:00'])->save();
+    $day = '?filter[created_from]=2026-01-10&filter[created_to]=2026-01-10';
+
+    expect(customerEmails($day.'&filter[timezone]=America/Chicago'))->toBe(['evening@example.com'])
+        ->and(customerEmails($day))->toBe([])
+        // A browser may still report a renamed zone; it is accepted.
+        ->and(customerEmails($day.'&filter[timezone]=Asia/Calcutta'))->toBe([]);
+
+    expect($this->get('/customers/export/csv'.$day.'&filter[timezone]=America/Chicago')->assertOk()->streamedContent())
+        ->toContain('evening@example.com');
+    expect($this->get('/customers/export/csv'.$day)->assertOk()->streamedContent())
+        ->not->toContain('evening@example.com');
+
+    $this->getJson('/customers'.$day.'&filter[timezone]=Mars/Olympus')
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('timezone');
+});

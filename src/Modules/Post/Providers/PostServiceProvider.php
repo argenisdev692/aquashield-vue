@@ -30,6 +30,7 @@ use Modules\Post\Infrastructure\Ai\PostCoverImageRenderer;
 use Modules\Post\Infrastructure\Cache\PostPublicFeedCache;
 use Modules\Post\Infrastructure\Console\Commands\PrunePostAiGenerationsCommand;
 use Modules\Post\Infrastructure\Console\Commands\PublishScheduledPostsCommand;
+use Modules\Post\Infrastructure\Console\Commands\ResanitizePostContentCommand;
 use Modules\Post\Infrastructure\Persistence\Eloquent\PostGenerationProgressReporter;
 use Modules\Post\Infrastructure\Persistence\Repositories\EloquentPostAiGenerationRepository;
 use Modules\Post\Infrastructure\Persistence\Repositories\EloquentPostRepository;
@@ -65,6 +66,7 @@ final class PostServiceProvider extends ServiceProvider
             $this->commands([
                 PrunePostAiGenerationsCommand::class,
                 PublishScheduledPostsCommand::class,
+                ResanitizePostContentCommand::class,
             ]);
         }
     }

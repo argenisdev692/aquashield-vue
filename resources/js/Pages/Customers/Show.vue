@@ -14,43 +14,30 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/Components/ui/card';
 import { Tag } from '@/Components/ui/tag';
 import { formatDateTime } from '@/lib/date';
 import DetailItem from '@/Modules/Customers/components/DetailItem.vue';
-import LinkedRecords, { type LinkedRecord } from '@/Modules/Customers/components/LinkedRecords.vue';
 import { useRecordActions } from '@/Modules/Customers/composables/useRecordActions';
-import { initials, mailtoHref, telHref } from '@/Modules/Customers/contact';
+import { cityLine, initials, mailtoHref, streetLine, telHref } from '@/Modules/Customers/contact';
 
 const PhoneText = defineAsyncComponent(() => import('@/Modules/Catalogs/components/PhoneText.vue'));
 
 defineOptions({ layout: AppLayout, inheritAttrs: false });
 
-const { customer, roles, canUpdate, canDelete, canRestore, canLinkProperties, canCreateProperty } =
-    defineProps<{
-        customer: Modules.Customers.Data.CustomerDetailData;
-        roles: Shared.Application.DTOs.SelectOptionData[];
-        canUpdate: boolean;
-        canDelete: boolean;
-        canRestore: boolean;
-        canLinkProperties: boolean;
-        canCreateProperty: boolean;
-    }>();
+const { customer, canUpdate, canDelete, canRestore, canCreateProperty } = defineProps<{
+    customer: Modules.Customers.Data.CustomerDetailData;
+    canUpdate: boolean;
+    canDelete: boolean;
+    canRestore: boolean;
+    canCreateProperty: boolean;
+}>();
 
 const page = usePage<{ authPermissions?: string[] }>();
 const record = computed(() => customer.data);
 const phone = computed(() => record.value.cell_phone ?? record.value.home_phone);
 const base = computed(() => `/customers/${record.value.uuid}`);
 
-const properties = computed<LinkedRecord[]>(() => {
-    const canView = page.props.authPermissions?.includes('VIEW_PROPERTIES') ?? false;
-
-    return record.value.properties.map((property) => ({
-        uuid: property.uuid,
-        title: [property.address, property.address2].filter(Boolean).join(', '),
-        detail: `${property.city}, ${property.state} ${property.zip_code}`,
-        role: property.role,
-        href: canView ? `/properties/${property.uuid}` : null,
-    }));
-});
-
-const linkUrl = (property: string): string => `${base.value}/properties/${property}`;
+/* The server sends no address to someone who may not view properties. */
+const canViewProperties = computed(
+    () => page.props.authPermissions?.includes('VIEW_PROPERTY') ?? false,
+);
 
 const {
     writing,
@@ -167,40 +154,63 @@ const {
                         </a>
                         <NotSet v-else />
                     </DetailItem>
-                    <DetailItem label="Added by" :value="record.created_by" />
                     <DetailItem label="Added on" :value="formatDateTime(record.created_at)" />
                 </dl>
             </CardContent>
         </Card>
 
-        <LinkedRecords
-            heading="Properties"
-            noun="property"
-            :records="properties"
-            :roles="roles"
-            :can-link="canLinkProperties"
-            :can-unlink="canUpdate"
-            :options-url="`${base}/property-options`"
-            :link-url="linkUrl"
-            default-role="owner"
-            search-label="Search by street, city or ZIP"
-            empty-text="No property is linked to this customer yet."
-        >
-            <template #actions>
+        <Card>
+            <CardHeader class="flex flex-row flex-wrap items-center justify-between gap-3">
+                <CardTitle>
+                    Properties
+                    <template v-if="canViewProperties">({{ customer.properties.length }})</template>
+                </CardTitle>
                 <Button v-if="canCreateProperty" as-child size="sm">
                     <Link :href="`/properties/create?customer=${record.uuid}`">
                         <Plus class="size-4" aria-hidden="true" />
                         Add property
                     </Link>
                 </Button>
-            </template>
-        </LinkedRecords>
+            </CardHeader>
+            <CardContent>
+                <p
+                    v-if="!canViewProperties || customer.properties.length === 0"
+                    class="text-surface-600 dark:text-surface-300 py-4 text-sm"
+                >
+                    {{
+                        canViewProperties
+                            ? 'This customer is not on any property yet.'
+                            : 'Your role cannot view property records.'
+                    }}
+                </p>
+                <ul v-else class="divide-surface-200 dark:divide-surface-800 divide-y">
+                    <li
+                        v-for="property in customer.properties"
+                        :key="property.property_uuid"
+                        class="flex items-start justify-between gap-3 py-3 first:pt-0 last:pb-0"
+                    >
+                        <span class="min-w-0">
+                            <Link
+                                :href="`/properties/${property.property_uuid}`"
+                                class="text-aq-accent-text focus-visible:outline-aq-focus block font-medium wrap-break-word transition-colors duration-150 hover:underline focus-visible:outline-2 motion-reduce:transition-none"
+                            >
+                                {{ streetLine(property) }}
+                            </Link>
+                            <span class="text-surface-600 dark:text-surface-300 block text-sm">
+                                {{ cityLine(property) }}
+                            </span>
+                        </span>
+                        <Tag variant="outline">{{ property.role_label }}</Tag>
+                    </li>
+                </ul>
+            </CardContent>
+        </Card>
     </div>
 
     <CrudDialog
         :open="pendingDelete !== null"
         title="Delete customer?"
-        description="The record is soft-deleted and can be restored later. Its properties stay on file."
+        description="The record is soft-deleted and can be restored later. The only owner of a property cannot be deleted."
         confirm-label="Delete"
         confirm-variant="destructive"
         :loading="deletePending"

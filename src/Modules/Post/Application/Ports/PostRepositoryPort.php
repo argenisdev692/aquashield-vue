@@ -50,4 +50,13 @@ interface PostRepositoryPort
     public function bulkRestore(array $uuids): int;
 
     public function publishDue(): int;
+
+    /**
+     * Stored bodies by uuid. Trashed posts are included: a restore republishes them.
+     *
+     * @return iterable<string, string>
+     */
+    public function storedContents(): iterable;
+
+    public function replaceContent(string $uuid, string $content): void;
 }

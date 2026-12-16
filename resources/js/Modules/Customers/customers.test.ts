@@ -9,18 +9,22 @@ import type { Component } from 'vue';
 import { a11yViolations } from '@/test/a11y';
 
 type Values = Record<string, unknown>;
+type VisitOptions = { onError?: (errors: Record<string, string>) => void };
 
-const { post, put, remove, routerPost, routerPatch, requestJson, submitted, permissions } =
+const { post, put, routerPut, remove, routerPost, routerPatch, requestJson, submitted, held } =
     vi.hoisted(() => ({
         post: vi.fn<(url: string, options: unknown) => void>(),
         put: vi.fn<(url: string, options: unknown) => void>(),
+        routerPut: vi.fn<(url: string, data: unknown, options: VisitOptions) => void>(),
         remove: vi.fn<(url: string, options?: unknown) => void>(),
         routerPost: vi.fn<(url: string, data: unknown, options?: unknown) => void>(),
         routerPatch: vi.fn<(url: string, data: unknown, options?: unknown) => void>(),
-        requestJson: vi.fn<(path: string) => Promise<unknown>>(),
+        requestJson:
+            vi.fn<(path: string, options?: { signal?: AbortSignal }) => Promise<unknown>>(),
         /* What each submit would send, after `transform`. */
         submitted: [] as unknown[],
-        permissions: [] as string[],
+        /* The permissions of the signed-in user. */
+        held: [] as string[],
     }));
 
 vi.mock('@inertiajs/vue3', async (importOriginal) => {
@@ -34,6 +38,7 @@ vi.mock('@inertiajs/vue3', async (importOriginal) => {
             on: () => () => undefined,
             visit: vi.fn<(url: string) => void>(),
             post: routerPost,
+            put: routerPut,
             patch: routerPatch,
             delete: remove,
         },
@@ -59,7 +64,7 @@ vi.mock('@inertiajs/vue3', async (importOriginal) => {
         },
         usePage: () => ({
             url: '/customers',
-            props: { flash: {}, authPermissions: permissions },
+            props: { flash: {}, authPermissions: held },
         }),
     };
 });
@@ -77,32 +82,27 @@ import PropertyCreate from '@/Pages/Properties/Create.vue';
 import PropertyEdit from '@/Pages/Properties/Edit.vue';
 import PropertyIndex from '@/Pages/Properties/Index.vue';
 import PropertyShow from '@/Pages/Properties/Show.vue';
-import { directionsHref, initials, mailtoHref, telHref } from './contact';
+import { directionsHref, fullAddress, initials, mailtoHref, telHref } from './contact';
 import { customerFormValues, customerSchema } from './schemas/customer';
-import { propertyFormValues, propertySchema } from './schemas/property';
+import {
+    coordinateText,
+    newPropertySchema,
+    propertyFormValues,
+    propertySchema,
+} from './schemas/property';
+import { placeForPreviousOwner, signersByRole, type Signer } from './signers';
 
 enableAutoUnmount(afterEach);
 beforeEach(() => {
     vi.clearAllMocks();
     submitted.length = 0;
-    permissions.length = 0;
+    held.length = 0;
     document.body.innerHTML = '';
-    requestJson.mockResolvedValue({ options: [] });
+    requestJson.mockResolvedValue([]);
 });
 
 const CUSTOMER = '0192f0c0-0000-7000-8000-000000000001';
 const PROPERTY = '0192f0c0-0000-7000-8000-000000000002';
-
-const linkedProperty = (uuid: string, address: string) => ({
-    uuid,
-    address,
-    address2: null,
-    city: 'Houston',
-    state: 'TX',
-    zip_code: '77002',
-    full_address: `${address}, Houston, TX 77002`,
-    role: 'owner' as const,
-});
 
 const customer: Modules.Customers.Data.CustomerData = {
     uuid: CUSTOMER,
@@ -113,11 +113,7 @@ const customer: Modules.Customers.Data.CustomerData = {
     cell_phone: '+13055550101',
     home_phone: null,
     occupation: 'Teacher',
-    properties: [
-        linkedProperty(PROPERTY, '12 Oak Street'),
-        linkedProperty('0192f0c0-0000-7000-8000-000000000003', '88 Pine Avenue'),
-    ],
-    created_by: 'Ada Admin',
+    properties_count: 2,
     created_at: '2026-12-01T12:00:00+00:00',
     updated_at: null,
     deleted_at: null,
@@ -133,27 +129,22 @@ const property: Modules.Customers.Data.PropertyData = {
     country: 'US',
     latitude: null,
     longitude: null,
-    full_address: '12 Oak Street, Unit 4, Houston, TX 77002',
-    customers: [
-        {
-            uuid: CUSTOMER,
-            first_name: 'Maria',
-            last_name: 'Gomez',
-            full_name: 'Maria Gomez',
-            role: 'owner',
-        },
-    ],
-    created_by: null,
+    customers_count: 1,
     created_at: null,
     updated_at: null,
     deleted_at: null,
 };
 
-const roles = [
-    { value: 'owner', label: 'Owner' },
-    { value: 'co_owner', label: 'Co-owner' },
-    { value: 'additional_signer', label: 'Additional signer' },
-];
+const signer = (uuid: string, name: string, role: string): Signer => ({
+    customer_uuid: uuid,
+    full_name: name,
+    role,
+    role_label: role,
+});
+
+const owner = signer(CUSTOMER, 'Maria Gomez', 'owner');
+const coOwner = signer('co-1', 'John Perez', 'co-owner');
+const extra = signer('add-1', 'Ana Ruiz', 'additional-signer');
 
 const listAbilities = {
     canCreate: true,
@@ -172,8 +163,9 @@ const listFilters = {
     sort: '-created_at',
     page: 1,
     perPage: 15,
-    date_from: null,
-    date_to: null,
+    createdFrom: null,
+    createdTo: null,
+    timezone: null,
 };
 
 const render = async (page: Component, props: Record<string, unknown>) => {
@@ -199,42 +191,58 @@ const hrefs = (wrapper: Awaited<ReturnType<typeof render>>) =>
 
 const customerShow = (overrides: Record<string, unknown> = {}) =>
     render(CustomerShow, {
-        customer: { data: customer },
-        roles,
+        customer: {
+            data: customer,
+            properties: [
+                {
+                    property_uuid: PROPERTY,
+                    address: '12 Oak Street',
+                    address2: null,
+                    city: 'Houston',
+                    state: 'TX',
+                    zip_code: '77002',
+                    role: 'owner',
+                    role_label: 'Owner',
+                },
+            ],
+        },
         canUpdate: true,
         canDelete: true,
         canRestore: false,
-        canLinkProperties: true,
         canCreateProperty: true,
         ...overrides,
     });
 
-const propertyShow = (overrides: Record<string, unknown> = {}) =>
+const propertyShow = (signers: Signer[], overrides: Record<string, unknown> = {}) =>
     render(PropertyShow, {
-        property: { data: property },
-        roles,
+        property: { data: property, customers: signers },
         canUpdate: true,
         canDelete: true,
         canRestore: false,
-        canLinkCustomers: true,
         ...overrides,
     });
+
+const pickFirstResult = async (): Promise<void> => {
+    await flushPromises();
+    await body().find('input[type="radio"]').setValue(true);
+    await body().find('form').trigger('submit');
+    await flushPromises();
+};
 
 describe('lists', () => {
     const customerList = (overrides: Record<string, unknown> = {}) =>
         render(CustomerIndex, {
             customers: { data: [customer], current_page: 1, per_page: 15, total: 1 },
-            filters: { ...listFilters, property: null },
+            filters: listFilters,
             ...listAbilities,
             ...overrides,
         });
 
-    it('shows the first property of a customer and how many more there are', async () => {
+    it('counts the properties of a customer', async () => {
         const wrapper = await customerList();
 
-        expect(wrapper.text()).toContain('12 Oak Street, Houston, TX 77002');
-        expect(wrapper.text()).toContain('+1');
-        expect(wrapper.text()).not.toContain('88 Pine Avenue');
+        expect(wrapper.text()).toContain('Maria Gomez');
+        expect(wrapper.text()).toContain('2');
         expect(hrefs(wrapper)).toContain(`/customers/${CUSTOMER}`);
         expect(await a11yViolations(wrapper.element as HTMLElement)).toEqual([]);
     });
@@ -246,33 +254,27 @@ describe('lists', () => {
         expect(hrefs(wrapper)).not.toContain(`/customers/${CUSTOMER}`);
     });
 
-    it('names a property by its owner', async () => {
+    it('lists an address with its unit and how many sign for it', async () => {
         const wrapper = await render(PropertyIndex, {
             properties: { data: [property], current_page: 1, per_page: 15, total: 1 },
-            filters: {
-                ...listFilters,
-                state: null,
-                city: null,
-                zip_code: null,
-                customer: null,
-            },
+            filters: { ...listFilters, state: null, country: null, customer: null },
             ...listAbilities,
         });
 
         expect(wrapper.text()).toContain('12 Oak Street, Unit 4');
-        expect(wrapper.text()).toContain('Maria Gomez');
         expect(await a11yViolations(wrapper.element as HTMLElement)).toEqual([]);
     });
 });
 
 describe('customer file', () => {
-    it('links to a property only for someone who may open it', async () => {
+    it('lists the properties and offers a new one, without addresses it may not show', async () => {
         const without = await customerShow();
 
+        expect(without.text()).toContain('Your role cannot view property records.');
         expect(hrefs(without)).not.toContain(`/properties/${PROPERTY}`);
         without.unmount();
 
-        permissions.push('VIEW_PROPERTIES');
+        held.push('VIEW_PROPERTY');
         const wrapper = await customerShow();
 
         expect(hrefs(wrapper)).toContain(`/properties/${PROPERTY}`);
@@ -286,12 +288,10 @@ describe('customer file', () => {
             canUpdate: false,
             canDelete: false,
             canRestore: true,
-            canLinkProperties: false,
             canCreateProperty: false,
         });
 
         expect(button('Delete')).toBeUndefined();
-        expect(button('Link existing')).toBeUndefined();
         expect(hrefs(wrapper)).not.toContain(`/customers/${CUSTOMER}/edit`);
 
         await button('Restore')?.trigger('click');
@@ -302,77 +302,127 @@ describe('customer file', () => {
             expect.anything(),
         );
     });
-
-    it('searches the server and links the chosen property with its role', async () => {
-        requestJson.mockResolvedValue({
-            options: [{ uuid: 'free-1', label: '5 Elm Road, Dallas, TX 75001', detail: null }],
-        });
-        await customerShow();
-
-        await button('Link existing')?.trigger('click');
-        await flushPromises();
-
-        expect(requestJson).toHaveBeenCalledWith(
-            `/customers/${CUSTOMER}/property-options`,
-            expect.anything(),
-        );
-
-        await body().find('input[type="radio"]').setValue(true);
-        await body().find('form').trigger('submit');
-
-        expect(put).toHaveBeenCalledWith(
-            `/customers/${CUSTOMER}/properties/free-1`,
-            expect.anything(),
-        );
-        expect(submitted).toEqual([{ role: 'owner' }]);
-    });
-
-    it('asks to choose before it links', async () => {
-        await customerShow();
-
-        await button('Link existing')?.trigger('click');
-        await flushPromises();
-        await body().find('form').trigger('submit');
-        await flushPromises();
-
-        expect(put).not.toHaveBeenCalled();
-        expect(body().text()).toContain('Choose one from the list.');
-    });
 });
 
-describe('property file', () => {
+describe('signers of a property', () => {
+    it('draws the three places and fills the taken ones', async () => {
+        const wrapper = await propertyShow([owner]);
+
+        expect(wrapper.text()).toContain('Signers (1 of 3)');
+        expect(button('Add co-owner')).toBeDefined();
+        expect(button('Add additional signer')).toBeDefined();
+        expect(await a11yViolations(wrapper.element as HTMLElement)).toEqual([]);
+    });
+
+    it('offers no change without the permission to update', async () => {
+        await propertyShow([owner, coOwner], { canUpdate: false });
+
+        expect(button('Add additional signer')).toBeUndefined();
+        expect(button('Change owner')).toBeUndefined();
+    });
+
+    it('adds a signer to an empty place, never offering someone already on it', async () => {
+        requestJson.mockResolvedValue([
+            { value: CUSTOMER, label: 'Maria Gomez' },
+            { value: 'free-1', label: 'Luis Vega' },
+        ]);
+        await propertyShow([owner]);
+
+        await button('Add co-owner')?.trigger('click');
+        await flushPromises();
+
+        expect(requestJson).toHaveBeenCalledWith('/customers/options', expect.anything());
+        expect(body().findAll('input[type="radio"]')).toHaveLength(1);
+
+        await pickFirstResult();
+
+        expect(routerPut).toHaveBeenCalledWith(
+            `/properties/${PROPERTY}/customers/free-1`,
+            { role: 'co-owner' },
+            expect.anything(),
+        );
+    });
+
+    it('says where the current owner goes before replacing them', async () => {
+        await propertyShow([owner, coOwner]);
+
+        await button('Change owner')?.trigger('click');
+        await flushPromises();
+
+        expect(body().text()).toContain('Maria Gomez moves to additional signer.');
+    });
+
+    it('blocks a new owner when all three places are taken', async () => {
+        const wrapper = await propertyShow([owner, coOwner, extra]);
+
+        expect(button('Change owner')?.attributes('disabled')).toBeDefined();
+        expect(wrapper.text()).toContain('remove a signer first');
+    });
+
+    it('debounces the search and abandons the requests nobody waits for', async () => {
+        const signals: AbortSignal[] = [];
+        requestJson.mockImplementation((_path, options) => {
+            if (options?.signal) {
+                signals.push(options.signal);
+            }
+
+            return new Promise(() => undefined);
+        });
+        const settle = () => new Promise((resolve) => window.setTimeout(resolve, 300));
+        await propertyShow([owner]);
+
+        await button('Add co-owner')?.trigger('click');
+        await flushPromises();
+        const search = body().find('input[name="search"]');
+
+        await search.setValue('l');
+        await search.setValue('lu');
+        await settle();
+        await search.setValue('luis');
+        await settle();
+
+        expect(requestJson.mock.calls.map(([path]) => path)).toEqual([
+            '/customers/options',
+            '/customers/options?search=lu',
+            '/customers/options?search=luis',
+        ]);
+        expect(signals.map((signal) => signal.aborted)).toEqual([true, true, false]);
+
+        await button('Cancel')?.trigger('click');
+        await settle();
+
+        expect(signals.every((signal) => signal.aborted)).toBe(true);
+    });
+
+    it('shows why the server refused', async () => {
+        routerPut.mockImplementation((_url, _data, options) =>
+            options.onError?.({ role: 'This property already has a co-owner.' }),
+        );
+        requestJson.mockResolvedValue([{ value: 'free-1', label: 'Luis Vega' }]);
+        await propertyShow([owner]);
+
+        await button('Add co-owner')?.trigger('click');
+        await pickFirstResult();
+
+        expect(body().text()).toContain('This property already has a co-owner.');
+    });
+
     it('opens directions in a new tab without giving it the window', async () => {
-        const wrapper = await propertyShow();
+        const wrapper = await propertyShow([owner]);
         const directions = wrapper.find('a[target="_blank"]');
 
         expect(directions.attributes('href')).toBe(
             'https://www.google.com/maps/search/?api=1&query=12%20Oak%20Street%2C%20Unit%204%2C%20Houston%2C%20TX%2077002',
         );
         expect(directions.attributes('rel')).toBe('noopener noreferrer');
-        expect(await a11yViolations(wrapper.element as HTMLElement)).toEqual([]);
-    });
-
-    it('offers the next person the co-owner role and links through the customer', async () => {
-        requestJson.mockResolvedValue({
-            options: [{ uuid: 'other-1', label: 'John Perez', detail: 'john@example.com' }],
-        });
-        await propertyShow();
-
-        await button('Link existing')?.trigger('click');
-        await flushPromises();
-        await body().find('input[type="radio"]').setValue(true);
-        await body().find('form').trigger('submit');
-
-        expect(put).toHaveBeenCalledWith(
-            `/customers/other-1/properties/${PROPERTY}`,
-            expect.anything(),
-        );
-        expect(submitted).toEqual([{ role: 'co_owner' }]);
     });
 });
 
 describe('forms', () => {
-    it('does not post a customer with no name and no way to reach them', async () => {
+    const newProperty = (initialCustomer: { value: string; label: string } | null) =>
+        render(PropertyCreate, { initialCustomer, googleMapsApiKey: '' });
+
+    it('does not post a customer with no name and no email', async () => {
         const wrapper = await render(CustomerCreate, {});
 
         await wrapper.find('form').trigger('submit');
@@ -380,33 +430,53 @@ describe('forms', () => {
 
         expect(post).not.toHaveBeenCalled();
         expect(wrapper.text()).toContain('Enter the first name.');
-        expect(wrapper.text()).toContain('Add an email or a phone number.');
+        expect(wrapper.text()).toContain('Enter an email address.');
     });
 
-    it('registers a property for the customer it came from', async () => {
-        const wrapper = await render(PropertyCreate, {
-            roles,
-            customer: { uuid: CUSTOMER, label: 'Maria Gomez', detail: null },
-            googleMapsApiKey: '',
-        });
+    it('gives a new property three places and no way to add a fourth', async () => {
+        const wrapper = await newProperty({ value: CUSTOMER, label: 'Maria Gomez' });
 
-        expect(wrapper.text()).toContain('For Maria Gomez');
+        expect(wrapper.text()).toContain('2 of 3 places free');
+        expect(wrapper.findAll('[data-field="customers"] > li')).toHaveLength(3);
+    });
+
+    it('asks for the owner before it creates a property', async () => {
+        const wrapper = await newProperty(null);
+
         await wrapper.find('input[name="address"]').setValue('5 Elm Road');
-        await wrapper.find('input[name="city"]').setValue('Dallas');
-        await wrapper.find('input[name="zip_code"]').setValue('75001');
         await wrapper.find('form').trigger('submit');
         await flushPromises();
 
-        // The state is still missing.
         expect(post).not.toHaveBeenCalled();
-        expect(wrapper.text()).toContain('Choose the state.');
+        expect(wrapper.text()).toContain('Choose the owner of this property.');
+    });
+
+    it('creates a property with the customer it came from as owner', async () => {
+        const wrapper = await newProperty({ value: CUSTOMER, label: 'Maria Gomez' });
+
+        await wrapper.find('input[name="address"]').setValue('5 Elm Road');
+        await wrapper.find('form').trigger('submit');
+        await flushPromises();
+
+        expect(post).toHaveBeenCalledWith('/properties', expect.anything());
+        expect(submitted[0]).toMatchObject({
+            address: '5 Elm Road',
+            customers: [{ customer_uuid: CUSTOMER, role: 'owner' }],
+        });
+    });
+
+    it('sends only the address when a property is edited', async () => {
+        const wrapper = await render(PropertyEdit, { property, googleMapsApiKey: '' });
+
+        await wrapper.find('form').trigger('submit');
+        await flushPromises();
+
+        expect(put).toHaveBeenCalledWith(`/properties/${PROPERTY}`, expect.anything());
+        expect(submitted[0]).not.toHaveProperty('customers');
     });
 
     it('drops the unit only when another address is picked', async () => {
-        const wrapper = await render(PropertyEdit, {
-            property: { data: property },
-            googleMapsApiKey: '',
-        });
+        const wrapper = await render(PropertyEdit, { property, googleMapsApiKey: '' });
         const pick = async (address: string, zip_code: string) => {
             wrapper.findComponent(AddressAutocompleteField).vm.$emit('addressSelect', {
                 address,
@@ -429,61 +499,52 @@ describe('forms', () => {
         await pick('900 Main Street', '77002');
         expect(unit()).toBe('');
     });
-
-    it('keeps a unit typed before the first pick on a new property', async () => {
-        const wrapper = await render(PropertyCreate, {
-            roles,
-            customer: null,
-            googleMapsApiKey: '',
-        });
-
-        await wrapper.find('input[name="address_2"]').setValue('Apt 2');
-        wrapper.findComponent(AddressAutocompleteField).vm.$emit('addressSelect', {
-            address: '900 Main Street',
-            formatted_address: '900 Main Street',
-            zip_code: '77002',
-            city: 'Houston',
-            state: 'TX',
-            country: 'United States',
-            latitude: 29.7,
-            longitude: -95.3,
-        });
-        await flushPromises();
-
-        expect((wrapper.find('input[name="address_2"]').element as HTMLInputElement).value).toBe(
-            'Apt 2',
-        );
-    });
 });
 
 describe('pure rules', () => {
     it('keeps a stored value from changing the scheme or adding a mail header', () => {
         expect(mailtoHref('a?bcc=x@example.com')).toBe('mailto:a%3Fbcc%3Dx@example.com');
         expect(telHref('+1 (305) 555-0101')).toBe('tel:+13055550101');
-        expect(
-            directionsHref({ full_address: 'ignored', latitude: 29.7, longitude: -95.3 }),
-        ).toContain('query=29.7%2C-95.3');
+        expect(directionsHref({ ...property, latitude: '29.7', longitude: '-95.3' })).toContain(
+            'query=29.7%2C-95.3',
+        );
         expect(initials('maria', null)).toBe('M');
     });
 
-    it('accepts one way to be reached', () => {
+    it('writes an address with whatever part of it is on file', () => {
+        expect(fullAddress({ ...property, address2: null, city: null, zip_code: null })).toBe(
+            '12 Oak Street, TX',
+        );
+    });
+
+    it('requires an email for a customer', () => {
         const values = { ...customerFormValues(), first_name: 'Ana' };
 
         expect(customerSchema.safeParse(values).success).toBe(false);
-        expect(customerSchema.safeParse({ ...values, home_phone: '+13055550101' }).success).toBe(
+        expect(customerSchema.safeParse({ ...values, email: 'ana@example.com' }).success).toBe(
             true,
         );
     });
 
-    it('reads a ZIP or a ZIP+4 and nothing else', () => {
-        const values = {
-            ...propertyFormValues(),
-            address: '1 A Street',
-            city: 'Miami',
-            state: 'FL',
-        };
+    it('reads a ZIP the server accepts and keeps coordinates to seven decimals', () => {
+        const values = { ...propertyFormValues(), address: '1 A Street' };
 
         expect(propertySchema.safeParse({ ...values, zip_code: '33101-1234' }).success).toBe(true);
-        expect(propertySchema.safeParse({ ...values, zip_code: '3310' }).success).toBe(false);
+        expect(propertySchema.safeParse({ ...values, zip_code: '33101*' }).success).toBe(false);
+        expect(newPropertySchema.safeParse(values).success).toBe(false);
+        expect(coordinateText(29.760426701234)).toBe('29.7604267');
+    });
+
+    it('sends the previous owner to the place the new one leaves, or the first free one', () => {
+        expect(placeForPreviousOwner([owner], null)).toBe('co-owner');
+        expect(placeForPreviousOwner([owner, extra], 'add-1')).toBe('additional-signer');
+        expect(placeForPreviousOwner([owner, coOwner], null)).toBe('additional-signer');
+        expect(placeForPreviousOwner([owner, coOwner, extra], null)).toBeNull();
+    });
+
+    it('lists both people of an imported record that shares a role', () => {
+        const places = signersByRole([owner, coOwner, signer('co-2', 'Eva Cruz', 'co-owner')]);
+
+        expect(places.map((place) => place.holders.length)).toEqual([1, 2, 0]);
     });
 });

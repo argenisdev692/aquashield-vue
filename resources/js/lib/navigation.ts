@@ -124,7 +124,7 @@ export const PRIMARY_NAV: readonly NavItem[] = [
         icon: House,
         keywords: 'properties addresses homes buildings street zip city',
         section: 'workspace',
-        permission: 'VIEW_ANY_PROPERTIES',
+        permission: 'VIEW_ANY_PROPERTY',
     },
     {
         label: 'Contact inbox',

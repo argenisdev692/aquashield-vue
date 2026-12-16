@@ -21,6 +21,7 @@ import { formatDateTime } from '@/lib/date';
 import { useStableRowActions } from '@/lib/row-actions';
 import { tableDefaultsFrom, tableErrorFrom } from '@/lib/table';
 import { useRecordActions } from '@/Modules/Customers/composables/useRecordActions';
+import { fullAddress, streetLine } from '@/Modules/Customers/contact';
 import { US_STATE_OPTIONS } from '@/Modules/Customers/states';
 
 defineOptions({ layout: AppLayout, inheritAttrs: false });
@@ -62,11 +63,12 @@ const columns: SimpleColumn<Property>[] = [
     { accessorKey: 'state', header: 'State', hideBelow: 'sm', className: MUTED },
     { accessorKey: 'zip_code', header: 'ZIP', hideBelow: 'md', className: `tabular-nums ${MUTED}` },
     {
-        accessorKey: 'customers',
-        header: 'Customers',
+        accessorKey: 'customers_count',
+        header: 'Signers',
         sortable: false,
+        align: 'right',
         hideBelow: 'md',
-        className: `max-w-60 ${MUTED}`,
+        className: `tabular-nums ${MUTED}`,
     },
     {
         accessorKey: 'created_at',
@@ -85,9 +87,15 @@ const filterDefs: CrudFilterDef[] = [
         placeholder: 'All states',
         options: US_STATE_OPTIONS,
     },
-    { key: 'city', label: 'City', type: 'text', placeholder: 'City' },
-    { key: 'zip_code', label: 'ZIP code', type: 'text', placeholder: 'ZIP' },
-    { key: 'created', label: 'Created', type: 'date-range', presets: true, timeZone: 'UTC' },
+    {
+        key: 'created',
+        label: 'Created',
+        type: 'date-range',
+        fromKey: 'created_from',
+        toKey: 'created_to',
+        presets: true,
+        timeZone: 'UTC',
+    },
     {
         key: 'trashed',
         label: 'Records',
@@ -133,14 +141,10 @@ const subtitle = computed(() => {
 
 const filterError = computed(
     () =>
-        ['state', 'city', 'zip_code', 'date_from', 'date_to', 'trashed']
+        ['state', 'created_from', 'created_to', 'trashed']
             .map((key) => errors?.[key])
             .find(Boolean) ?? null,
 );
-
-/* The owner stands for the property; without one, whoever comes first. */
-const mainCustomer = (row: Property): Modules.Customers.Data.LinkedCustomerData | undefined =>
-    row.customers.find((customer) => customer.role === 'owner') ?? row.customers[0];
 
 const actionsFor = (row: Property): DataTableRowAction[] => {
     const live = row.deleted_at === null;
@@ -158,7 +162,7 @@ const actionsFor = (row: Property): DataTableRowAction[] => {
                       label: 'Delete',
                       icon: Trash2,
                       destructive: true,
-                      onSelect: () => askDelete({ uuid: row.uuid, name: row.full_address }),
+                      onSelect: () => askDelete({ uuid: row.uuid, name: fullAddress(row) }),
                   },
               ]
             : []),
@@ -168,8 +172,7 @@ const actionsOf = useStableRowActions(() => properties.data, actionsFor);
 
 const rowState = (row: Property): 'default' | 'deleted' =>
     row.deleted_at === null ? 'default' : 'deleted';
-const selectionLabel = (row: Property): string => row.full_address;
-const street = (row: Property): string => [row.address, row.address2].filter(Boolean).join(', ');
+const selectionLabel = (row: Property): string => fullAddress(row);
 </script>
 
 <template>
@@ -228,22 +231,16 @@ const street = (row: Property): string => [row.address, row.address2].filter(Boo
                     :href="`/properties/${row.uuid}`"
                     class="text-surface-900 dark:text-surface-0 hover:text-aq-accent-text focus-visible:outline-aq-focus font-medium wrap-break-word transition-colors duration-150 focus-visible:outline-2 motion-reduce:transition-none"
                 >
-                    {{ street(row) }}
+                    {{ streetLine(row) }}
                 </Link>
                 <span v-else class="text-surface-900 dark:text-surface-0 font-medium">
-                    {{ street(row) }}
+                    {{ streetLine(row) }}
                 </span>
                 <Tag v-if="row.deleted_at !== null" variant="destructive">Deleted</Tag>
             </span>
         </template>
-        <template #cell-customers="{ row }">
-            <span v-if="mainCustomer(row)" class="flex min-w-0 items-center gap-2">
-                <span class="truncate">{{ mainCustomer(row)?.full_name }}</span>
-                <Tag v-if="row.customers.length > 1" variant="outline">
-                    +{{ row.customers.length - 1 }}
-                </Tag>
-            </span>
-            <NotSet v-else />
+        <template #cell-customers_count="{ row }">
+            {{ row.customers_count ?? 0 }}
         </template>
         <template #cell-created_at="{ row }">
             <template v-if="formatDateTime(row.created_at)">
@@ -253,7 +250,7 @@ const street = (row: Property): string => [row.address, row.address2].filter(Boo
         </template>
         <template #rowActions="{ row }">
             <DataTableRowActions
-                :label="`Actions for ${row.full_address}`"
+                :label="`Actions for ${fullAddress(row)}`"
                 :actions="actionsOf(row)"
             />
         </template>

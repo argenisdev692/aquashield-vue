@@ -4,10 +4,25 @@ declare(strict_types=1);
 
 namespace Modules\Customers\Http\Requests;
 
-final class StorePropertyRequest extends PropertyRequest
+use Illuminate\Foundation\Http\FormRequest;
+use Modules\Customers\Support\PropertyValidation;
+use Shared\Domain\Enums\Permission;
+
+final class StorePropertyRequest extends FormRequest
 {
-    protected function creating(): bool
+    public function authorize(): bool
     {
-        return true;
+        return $this->user()?->can(Permission::CreateProperty->value) ?? false;
+    }
+
+    /** @return array<string, array<int, mixed>> */
+    public function rules(): array
+    {
+        return [...PropertyValidation::rules(), ...PropertyValidation::customersRules()];
+    }
+
+    protected function prepareForValidation(): void
+    {
+        $this->merge(PropertyValidation::normalize($this->only(PropertyValidation::inputKeys())));
     }
 }

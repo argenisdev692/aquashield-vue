@@ -20,8 +20,9 @@ use Shared\Support\ExportLimit;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
- * CSV, XLSX and PDF of the property list, for the web and the API. It reads the same filter contract and the same
- * query as the list, so it can never drop a filter.
+ * CSV, XLSX and PDF of the property list, for the web and the API. It reads the
+ * same filter contract as the list, so it can never drop a filter, and the
+ * route carries `EXPORT_PROPERTY`: an export of personal data (a home address tied to a person) is its own right.
  */
 final readonly class PropertyExportController
 {
@@ -33,19 +34,18 @@ final readonly class PropertyExportController
     #[PathParameter('format', description: 'csv, xlsx or pdf.', type: 'string', example: 'csv')]
     #[Parameter('query', 'search', type: 'string')]
     #[Parameter('query', 'state', type: 'string')]
-    #[Parameter('query', 'city', type: 'string')]
-    #[Parameter('query', 'zip_code', type: 'string')]
+    #[Parameter('query', 'country', type: 'string')]
     #[Parameter('query', 'customer', type: 'string', format: 'uuid')]
-    #[Parameter('query', 'date_from', type: 'string', format: 'date')]
-    #[Parameter('query', 'date_to', type: 'string', format: 'date')]
+    #[Parameter('query', 'created_from', type: 'string', format: 'date')]
+    #[Parameter('query', 'created_to', type: 'string', format: 'date')]
+    #[Parameter('query', 'timezone', type: 'string', description: 'IANA zone of the two dates; UTC when omitted.')]
     #[Parameter('query', 'trashed', type: 'boolean', default: false)]
-    #[Parameter('query', 'sort', type: 'string', default: '-created_at')]
+    #[Parameter('query', 'sort', type: 'string', default: 'address')]
     #[OpenApiResponse(200, 'CSV export', mediaType: 'text/csv', type: 'string', format: 'binary')]
     #[OpenApiResponse(200, 'XLSX export', mediaType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', type: 'string', format: 'binary')]
     #[OpenApiResponse(200, 'PDF export', mediaType: 'application/pdf', type: 'string', format: 'binary')]
     #[OpenApiResponse(403, 'Forbidden', type: 'array{message: string}')]
-    // `errors` is absent when the row cap is what refused the export: that answer carries only a message.
-    #[OpenApiResponse(422, 'Validation error or export limit exceeded', type: 'array{message: string, errors?: array<string, list<string>>}')]
+    #[OpenApiResponse(422, 'Validation error or export limit exceeded', type: 'array{message: string, errors: array<string, list<string>>}')]
     public function __invoke(Request $request, string $format): StreamedResponse|Response
     {
         $actor = $request->user();
@@ -55,21 +55,19 @@ final readonly class PropertyExportController
         }
 
         $filters = PropertyFilterData::forTableQuery($request->query());
-        $query = Property::query()->listFor($filters)->withExportRelations();
+        $query = Property::query()->matching($filters);
 
         $count = (clone $query)->toBase()->getCountForPagination();
-        // The limit also caps the stream, so a row added meanwhile cannot push past it.
         $limit = ExportLimit::ensureWithin($count, $format);
-        $properties = ['format' => $format, 'rows' => $count];
-        // Written before the first byte: a download cut off halfway still delivered personal data.
+
+        $properties = ['format' => $format, 'rows' => $count, 'has_search' => $filters->search !== null && $filters->search !== ''];
+
+        // Before the first byte: a client that drops the download near the end has
+        // still received almost everything, and the completion entry never comes.
         $this->audit->log('property.export_started', null, $properties, $actor, 'properties');
 
         $transformer = new PropertyExportTransformer;
-        $rows = $this->withCompletionAudit(
-            $transformer->rows($query->limit($limit)),
-            $properties,
-            $actor,
-        );
+        $rows = $this->withCompletionAudit($transformer->rows($query, $limit), $properties, $actor);
         $filename = 'properties.'.$format;
 
         if ($format === 'pdf') {
@@ -84,10 +82,12 @@ final readonly class PropertyExportController
     }
 
     /**
-     * The completion entry, written once every row was produced. A start entry without it is a download that was cut off.
+     * `property.exported` is the completion entry: written once every row was
+     * produced, so it never claims a file nobody received. The start entry
+     * (`property.export_started`) covers the download that never finishes.
      *
      * @param iterable<int, array<string, string|int|float>> $rows
-     * @param array<string, string|int> $properties
+     * @param array<string, string|int|bool> $properties
      * @return Generator<int, array<string, string|int|float>>
      */
     private function withCompletionAudit(iterable $rows, array $properties, User $actor): Generator

@@ -5,105 +5,114 @@ declare(strict_types=1);
 namespace Modules\Customers\Http\Controllers;
 
 use App\Models\User;
+use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Inertia\Response as InertiaResponse;
+use Modules\Customers\Actions\LinkCustomerToPropertyAction;
+use Modules\Customers\Actions\RestorePropertiesAction;
 use Modules\Customers\Actions\SavePropertyAction;
-use Modules\Customers\Data\LinkOptionData;
+use Modules\Customers\Actions\UnlinkCustomerFromPropertyAction;
 use Modules\Customers\Data\PropertyCollectionData;
+use Modules\Customers\Data\PropertyData;
 use Modules\Customers\Data\PropertyDetailData;
 use Modules\Customers\Data\PropertyFilterData;
 use Modules\Customers\Enums\PropertyRole;
 use Modules\Customers\Http\Requests\BulkDeletePropertiesRequest;
 use Modules\Customers\Http\Requests\BulkRestorePropertiesRequest;
+use Modules\Customers\Http\Requests\LinkCustomerRequest;
 use Modules\Customers\Http\Requests\StorePropertyRequest;
 use Modules\Customers\Http\Requests\UpdatePropertyRequest;
 use Modules\Customers\Models\Customer;
 use Modules\Customers\Models\Property;
 use Shared\Application\DTOs\BulkUuidsData;
+use Shared\Application\DTOs\SelectOptionData;
 use Shared\Domain\Enums\Permission;
 
-/** Inertia transport of the properties. Every route sits behind its permission; properties are office-wide. */
 final readonly class PropertyController
 {
     public function index(Request $request): InertiaResponse
     {
-        $actor = $this->actor($request);
         $filters = PropertyFilterData::forTableQuery($request->query());
+        $actor = $this->actor($request);
 
         $page = Property::query()
-            ->listFor($filters)
-            ->withListRelations()
+            ->matching($filters)
+            ->withCustomersCount()
             ->paginate($filters->perPage, ['*'], 'page', $filters->page);
 
         return inertia('Properties/Index', [
             'properties' => PropertyCollectionData::fromPaginator($page),
             'filters' => $filters,
-            'canCreate' => $this->can($actor, Permission::CreateProperty),
-            'canView' => $this->can($actor, Permission::ViewProperty),
-            'canUpdate' => $this->can($actor, Permission::UpdateProperty),
-            'canDelete' => $this->can($actor, Permission::DeleteProperty),
-            'canRestore' => $this->can($actor, Permission::RestoreProperty),
-            'canBulkDelete' => $this->can($actor, Permission::BulkDeleteProperty),
-            'canBulkRestore' => $this->can($actor, Permission::BulkRestoreProperty),
-            'canExport' => $this->can($actor, Permission::ExportProperty),
+            'canCreate' => $actor->can(Permission::CreateProperty->value),
+            'canView' => $actor->can(Permission::ViewProperty->value),
+            'canUpdate' => $actor->can(Permission::UpdateProperty->value),
+            'canDelete' => $actor->can(Permission::DeleteProperty->value),
+            'canRestore' => $actor->can(Permission::RestoreProperty->value),
+            'canBulkDelete' => $actor->can(Permission::BulkDeleteProperty->value),
+            'canBulkRestore' => $actor->can(Permission::BulkRestoreProperty->value),
+            'canExport' => $actor->can(Permission::ExportProperty->value),
         ]);
     }
 
-    /** `?customer={uuid}` registers the property for that customer, from their page. */
+    /**
+     * `?customer=<uuid>` starts the form from a customer's file: that person is
+     * pre-filled as the first owner, by name only (what the picker would show a
+     * user who can create a property).
+     */
     public function create(Request $request): InertiaResponse
     {
         return inertia('Properties/Create', [
             'roles' => PropertyRole::options(),
-            'customer' => $this->customerToLink($this->actor($request), $request->query('customer')),
-            'googleMapsApiKey' => $this->mapsKey(),
+            'initialCustomer' => $this->initialCustomer($request->query('customer')),
+            // Browser key, restricted by HTTP referrer in Google Cloud. Public by design.
+            'googleMapsApiKey' => (string) config('services.google.maps_key', ''),
         ]);
     }
 
-    public function store(StorePropertyRequest $request, SavePropertyAction $save): RedirectResponse
-    {
-        $actor = $this->actor($request);
-        $customerUuid = $request->customerUuid();
-        $property = $save->execute($actor, $request->fields(), customerUuid: $customerUuid, role: $request->role());
-
-        // Added from a customer's page: they go back to it, with the new property on it.
-        $redirect = $customerUuid !== null && $this->can($actor, Permission::ViewCustomer)
-            ? to_route('customers.show', ['uuid' => $customerUuid])
-            : to_route('properties.show', ['uuid' => $property->uuid]);
-
-        return $redirect->with('status', 'Property created.');
-    }
-
-    /** Includes deleted properties: the screen offers to restore them. */
+    /** Includes deleted records: the screen offers to restore them. */
     public function show(Request $request, string $uuid): InertiaResponse
     {
+        $property = $this->detail($uuid);
         $actor = $this->actor($request);
-        $property = Property::query()->findByUuid($uuid, withTrashed: true);
-        $active = $property->deleted_at === null;
+        $deleted = $property->deleted_at !== null;
 
         return inertia('Properties/Show', [
             'property' => PropertyDetailData::fromModel($property),
             'roles' => PropertyRole::options(),
-            'canUpdate' => $active && $this->can($actor, Permission::UpdateProperty),
-            'canDelete' => $active && $this->can($actor, Permission::DeleteProperty),
-            'canRestore' => ! $active && $this->can($actor, Permission::RestoreProperty),
-            // Linking is a change of the customer, made from the customer's side.
-            'canLinkCustomers' => $active && $this->can($actor, Permission::UpdateCustomer) && $this->can($actor, Permission::ViewAnyCustomer),
+            'canUpdate' => ! $deleted && $actor->can(Permission::UpdateProperty->value),
+            'canDelete' => ! $deleted && $actor->can(Permission::DeleteProperty->value),
+            'canRestore' => $deleted && $actor->can(Permission::RestoreProperty->value),
         ]);
     }
 
     public function edit(string $uuid): InertiaResponse
     {
+        $property = Property::query()->where('uuid', $uuid)->firstOrFail();
+
         return inertia('Properties/Edit', [
-            'property' => PropertyDetailData::fromModel(Property::query()->findByUuid($uuid)),
-            'googleMapsApiKey' => $this->mapsKey(),
+            // The form edits the address only, so the people are not sent with it.
+            'property' => PropertyData::fromModel($property),
+            'roles' => PropertyRole::options(),
+            'googleMapsApiKey' => (string) config('services.google.maps_key', ''),
         ]);
+    }
+
+    public function store(StorePropertyRequest $request, SavePropertyAction $save): RedirectResponse
+    {
+        $property = $save->execute(
+            $request->safe()->except('customers'),
+            customers: $request->validated('customers'),
+            actorId: $this->actor($request)->id,
+        );
+
+        return to_route('properties.show', ['uuid' => $property->uuid])->with('status', 'Property created.');
     }
 
     public function update(UpdatePropertyRequest $request, SavePropertyAction $save, string $uuid): RedirectResponse
     {
-        $property = $save->execute($this->actor($request), $request->fields(), $uuid);
+        $property = $save->execute($request->validated(), $uuid);
 
         return to_route('properties.show', ['uuid' => $property->uuid])->with('status', 'Property updated.');
     }
@@ -117,9 +126,9 @@ final readonly class PropertyController
         return back()->with('status', 'Property deleted.');
     }
 
-    public function restore(string $uuid): RedirectResponse
+    public function restore(RestorePropertiesAction $restore, string $uuid): RedirectResponse
     {
-        if (Property::query()->restoreEach([$uuid]) === 0) {
+        if ($restore->execute([$uuid]) === 0) {
             abort(404);
         }
 
@@ -133,36 +142,51 @@ final readonly class PropertyController
         return back()->with('status', $this->summary($affected, 'deleted'));
     }
 
-    public function bulkRestore(BulkRestorePropertiesRequest $request): RedirectResponse
+    public function bulkRestore(BulkRestorePropertiesRequest $request, RestorePropertiesAction $restore): RedirectResponse
     {
-        $affected = Property::query()->restoreEach(BulkUuidsData::from($request->validated())->uuids);
+        $affected = $restore->execute(BulkUuidsData::from($request->validated())->uuids);
 
         return back()->with('status', $this->summary($affected, 'restored'));
     }
 
-    /** Null without the right to link, or to read who is being linked. */
-    private function customerToLink(User $actor, mixed $uuid): ?LinkOptionData
+    /** Puts the customer on the property, or changes the role it holds there. */
+    public function link(
+        LinkCustomerRequest $request,
+        LinkCustomerToPropertyAction $link,
+        string $uuid,
+        string $customerUuid,
+    ): RedirectResponse {
+        $link->execute($uuid, $customerUuid, PropertyRole::from($request->validated('role')));
+
+        return back()->with('status', 'Customer linked.');
+    }
+
+    public function unlink(UnlinkCustomerFromPropertyAction $unlink, string $uuid, string $customerUuid): RedirectResponse
+    {
+        $unlink->execute($uuid, $customerUuid);
+
+        return back()->with('status', 'Customer removed from the property.');
+    }
+
+    private function detail(string $uuid): Property
+    {
+        return Property::query()
+            ->withCustomers()
+            ->withoutGlobalScope(SoftDeletingScope::class)
+            ->where('uuid', $uuid)
+            ->firstOrFail();
+    }
+
+    /** An active customer by uuid, as a picker option; anything else starts the form empty. */
+    private function initialCustomer(mixed $uuid): ?SelectOptionData
     {
         if (! is_string($uuid) || ! Str::isUuid($uuid)) {
             return null;
         }
 
-        if (! $this->can($actor, Permission::UpdateCustomer) || ! $this->can($actor, Permission::ViewCustomer)) {
-            return null;
-        }
+        $customer = Customer::query()->where('uuid', $uuid)->first(['uuid', 'first_name', 'last_name']);
 
-        return LinkOptionData::fromCustomer(Customer::query()->findByUuid($uuid));
-    }
-
-    /** The browser key of Google Places: public by design, restricted by referrer in the console. */
-    private function mapsKey(): string
-    {
-        return (string) config('services.google.maps_key', '');
-    }
-
-    private function can(User $actor, Permission $permission): bool
-    {
-        return $actor->can($permission->value);
+        return $customer === null ? null : new SelectOptionData($customer->uuid, $customer->fullName());
     }
 
     private function actor(Request $request): User

@@ -6,6 +6,7 @@ use App\Http\Middleware\EnforceIdleSession;
 use App\Http\Middleware\EnsureAccountIsActive;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\RefuseIneligibleTwoFactorChallenge;
+use App\Http\Middleware\RequireAdminSecondFactor;
 use App\Http\Middleware\ThrottleAuthRoutes;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -75,6 +76,9 @@ $app = Application::configure(basePath: dirname(__DIR__))
             // Account suspension is immediate: an existing session is
             // terminated before the page is built, not on the next login.
             EnsureAccountIsActive::class,
+            // Administrators enrol two-factor before anything else, when
+            // `AUTH_REQUIRE_ADMIN_MFA` is on.
+            RequireAdminSecondFactor::class,
             // Fortify owns the password-confirm/change/reset routes, so their
             // rate limits are applied by route name here rather than in a route
             // file.

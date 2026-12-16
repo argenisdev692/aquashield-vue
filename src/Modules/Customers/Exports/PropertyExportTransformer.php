@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Modules\Customers\Exports;
 
-use Modules\Customers\Models\Customer;
 use Modules\Customers\Models\Property;
 use Modules\Customers\Queries\PropertyBuilder;
 use Shared\Support\SpreadsheetCell;
@@ -17,30 +16,34 @@ final readonly class PropertyExportTransformer
     /** @return list<string> */
     public function headers(): array
     {
-        return ['Address', 'Unit', 'City', 'State', 'Zip code', 'Country', 'Customers', 'Created at'];
+        return ['Address', 'Unit', 'City', 'State', 'ZIP code', 'Country', 'Customers', 'Created at'];
     }
 
     /**
-     * Chunked, with the relations loaded once per chunk.
+     * Chunked, with the customer count loaded once per chunk. The stream stops
+     * at `$limit`, so a row added after the count cannot push past the ceiling.
      *
+     * @param PropertyBuilder<Property> $query
      * @return iterable<int, array<string, string|int|float>>
      */
-    public function rows(PropertyBuilder $query): iterable
+    public function rows(PropertyBuilder $query, int $limit): iterable
     {
+        $written = 0;
+
         /** @var Property $property */
-        foreach ($query->lazy(self::CHUNK) as $property) {
+        foreach ($query->withCustomersCount()->lazy(self::CHUNK) as $property) {
+            if ($written++ >= $limit) {
+                return;
+            }
+
             yield [
                 'address' => SpreadsheetCell::sanitise($property->address),
-                'unit' => SpreadsheetCell::sanitise($property->address_2),
+                'address_2' => SpreadsheetCell::sanitise($property->address_2),
                 'city' => SpreadsheetCell::sanitise($property->city),
                 'state' => SpreadsheetCell::sanitise($property->state),
                 'zip_code' => SpreadsheetCell::sanitise($property->zip_code),
                 'country' => SpreadsheetCell::sanitise($property->country),
-                'customers' => SpreadsheetCell::sanitise(
-                    $property->customers
-                        ->map(static fn (Customer $customer): string => $customer->fullName().' ('.$customer->link->role->label().')')
-                        ->implode('; '),
-                ),
+                'customers' => (int) $property->customers_count,
                 'created_at' => SpreadsheetCell::sanitise($property->created_at),
             ];
         }

@@ -22,8 +22,7 @@ class CustomerFactory extends Factory
      *     email: string,
      *     cell_phone: string,
      *     home_phone: null,
-     *     occupation: string,
-     *     created_by_id: null
+     *     occupation: string
      * }
      */
     public function definition(): array
@@ -32,10 +31,9 @@ class CustomerFactory extends Factory
             'first_name' => fake()->firstName(),
             'last_name' => fake()->lastName(),
             'email' => fake()->unique()->safeEmail(),
-            'cell_phone' => '+1305'.fake()->unique()->numerify('#######'),
+            'cell_phone' => '+1'.fake()->numerify('713#######'),
             'home_phone' => null,
             'occupation' => fake()->jobTitle(),
-            'created_by_id' => null,
         ];
     }
 }

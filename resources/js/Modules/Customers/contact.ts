@@ -9,15 +9,32 @@ export const mailtoHref = (email: string): string =>
 
 export const telHref = (phone: string): string => `tel:${phone.replace(/[^\d+]/g, '')}`;
 
+type Address = Pick<
+    Modules.Customers.Data.PropertyData,
+    'address' | 'address2' | 'city' | 'state' | 'zip_code'
+>;
+
+const joined = (parts: readonly (string | null)[], separator: string): string =>
+    parts.filter(Boolean).join(separator);
+
+/** Street and unit. */
+export const streetLine = (property: Address): string =>
+    joined([property.address, property.address2], ', ');
+
+/** "Houston, TX 77002", or whatever part of it is on file. */
+export const cityLine = (property: Pick<Address, 'city' | 'state' | 'zip_code'>): string =>
+    joined([property.city, joined([property.state, property.zip_code], ' ')], ', ');
+
+export const fullAddress = (property: Address): string =>
+    joined([streetLine(property), cityLine(property)], ', ');
+
 /** Coordinates when the property has them, otherwise the written address. */
-export function directionsHref(property: {
-    full_address: string;
-    latitude: number | null;
-    longitude: number | null;
-}): string {
+export function directionsHref(
+    property: Address & { latitude: string | null; longitude: string | null },
+): string {
     const query =
         property.latitude === null || property.longitude === null
-            ? property.full_address
+            ? fullAddress(property)
             : `${property.latitude},${property.longitude}`;
 
     return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;

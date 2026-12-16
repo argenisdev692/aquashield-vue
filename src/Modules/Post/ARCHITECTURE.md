@@ -31,7 +31,7 @@ mode: PROGRESSIVE
 4. Eloquent lives only in Infrastructure and implements Application ports with DTO contracts.
 5. Public queries expose only published posts and due scheduled posts in active categories.
 6. Scheduled posts require a future timestamp; the scheduler and public query both enforce due publication.
-7. Generated and manual HTML passes through a strict allowlist sanitizer.
+7. Generated and manual HTML passes through a strict allowlist sanitizer. It parses as HTML5, like the browser, and emits only text and allowlisted elements. `posts:resanitize` reports stored bodies that the current rules would change and writes them with `--apply`.
 8. AI output never auto-publishes and never fabricates first-hand experience or citations by prompt instruction.
 9. Cover references must be managed `posts/...` assets owned by the current generation; arbitrary keys cannot be persisted or deleted.
 10. Every mutation flushes the shared public-content cache version.
@@ -62,4 +62,5 @@ mode: PROGRESSIVE
 - `Tests/Feature/PostGenerationLifecycleTest.php` — queued lifecycle, ownership, failure, completion.
 - `Tests/Feature/PostAiWebTest.php` — web AI surface, provider allowlist, evaluator separation, safe option props.
 - `Tests/Feature/PublishScheduledPostsCommandTest.php` — due-only publication.
+- `Tests/Feature/ResanitizePostContentCommandTest.php` — report-only default, trashed posts, bodies that would empty.
 - `tests/Architecture/ModuleComplexityTest.php` and `DesignSmellsTest.php` — mode, boundaries, orphan and pass-through checks.

@@ -4,40 +4,33 @@ declare(strict_types=1);
 
 namespace Modules\Customers\Data;
 
-use Modules\Customers\Models\Customer;
 use Modules\Customers\Models\Property;
 use Spatie\LaravelData\Attributes\MapOutputName;
 use Spatie\LaravelData\Data;
 use Spatie\LaravelData\Mappers\SnakeCaseMapper;
 
-/** One property with the customers linked to it. Numeric ids and the address fingerprint never leave the server. */
 #[MapOutputName(SnakeCaseMapper::class)]
 final class PropertyData extends Data
 {
-    /** @param list<LinkedCustomerData> $customers */
     public function __construct(
-        public readonly string $uuid,
-        public readonly string $address,
-        public readonly ?string $address2,
-        public readonly string $city,
-        public readonly string $state,
-        public readonly string $zipCode,
-        public readonly string $country,
-        public readonly ?float $latitude,
-        public readonly ?float $longitude,
-        public readonly string $fullAddress,
-        public readonly array $customers,
-        public readonly ?string $createdBy,
-        public readonly ?string $createdAt,
-        public readonly ?string $updatedAt,
-        public readonly ?string $deletedAt,
+        public string $uuid,
+        public string $address,
+        public ?string $address2,
+        public ?string $city,
+        public ?string $state,
+        public ?string $zipCode,
+        public string $country,
+        public ?string $latitude,
+        public ?string $longitude,
+        public ?int $customersCount,
+        public ?string $createdAt,
+        public ?string $updatedAt,
+        public ?string $deletedAt,
     ) {}
 
-    /** Needs the list relations loaded: see `PropertyBuilder::withListRelations()`. */
+    /** `customersCount` is filled by `PropertyBuilder::withCustomersCount()`; null otherwise. */
     public static function fromModel(Property $property): self
     {
-        $author = $property->user;
-
         return new self(
             uuid: $property->uuid,
             address: $property->address,
@@ -48,11 +41,7 @@ final class PropertyData extends Data
             country: $property->country,
             latitude: $property->latitude,
             longitude: $property->longitude,
-            fullAddress: $property->fullAddress(),
-            customers: array_values($property->customers
-                ->map(static fn (Customer $customer): LinkedCustomerData => LinkedCustomerData::fromModel($customer))
-                ->all()),
-            createdBy: $author?->name,
+            customersCount: array_key_exists('customers_count', $property->getAttributes()) ? (int) $property->getAttributes()['customers_count'] : null,
             createdAt: $property->created_at?->toIso8601String(),
             updatedAt: $property->updated_at?->toIso8601String(),
             deletedAt: $property->deleted_at?->toIso8601String(),

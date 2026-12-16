@@ -292,6 +292,14 @@ final class SecurityHeaders
             $policy .= '; upgrade-insecure-requests';
         }
 
+        // `CSP_REPORT_URI`: where browsers post the violations of this policy.
+        // `report-uri` is deprecated in CSP3 but every browser still sends it.
+        $reportUri = (string) config('csp.report_uri');
+
+        if ($reportUri !== '') {
+            $policy .= "; report-uri {$reportUri}";
+        }
+
         return $policy;
     }
 

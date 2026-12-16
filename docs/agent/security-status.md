@@ -12,7 +12,7 @@ compliance.
 | Login throttle 5/min       | `FortifyServiceProvider`                             |
 | OTP and passkeys throttled | `RateLimiter::for('two-factor' / 'passkeys')`        |
 | Audit v5 namespaces        | `Models\Concerns\LogsActivity`, `Support\LogOptions` |
-| CSP                        | `config/csp.php`, `CSP_ENABLED` default true         |
+| CSP                        | `SecurityHeaders` middleware, always on              |
 | Upload re-encode           | `intervention/image`                                 |
 | Single LLM bridge          | `laravel/ai` only                                    |
 
@@ -58,9 +58,20 @@ A passkey or Google signs in while the password lock is active: the lock is earn
 anyone can do that to any address. A locked account with two-factor gets 10 second-factor tries a day
 after Google, because wrong codes are not counted while locked.
 
+## XSS, CSP and supply chain (2026-12-16)
+
+| Control                                | Evidence                                                        |
+| -------------------------------------- | --------------------------------------------------------------- |
+| Post bodies sanitized as HTML5         | `DomPostContentSanitizer`; `posts:resanitize` found all clean   |
+| CSP violation reports                  | `CSP_REPORT_URI`; `SecurityHeadersTest`. No address is set here |
+| Secrets, SAST, image and daily audit   | `.github/workflows/security.yml`; not yet run on GitHub         |
+| Update pull requests                   | `.github/dependabot.yml`                                        |
+| Actions and images pinned by digest    | `ci.yml`, `security.yml`                                        |
+| Two-factor for administrators (opt-in) | `AUTH_REQUIRE_ADMIN_MFA`, off; `AdminSecondFactorTest`          |
+
 ## Open backlog (2026-11-28) — not closed
 
-- MFA/passkey not required for `SUPER_ADMIN` / `ADMIN`.
+- Two-factor for `SUPER_ADMIN` / `ADMIN` is built but off: set `AUTH_REQUIRE_ADMIN_MFA=true` after telling them.
 - Password length is capped at 15 (breach check added 2026-12-16).
 - API tokens carry every ability (`*`); no abilities are defined yet.
 - Profile photos are public objects; moving them needs the stored files moved.
