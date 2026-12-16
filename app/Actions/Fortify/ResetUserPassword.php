@@ -38,13 +38,19 @@ class ResetUserPassword implements ResetsUserPasswords
         ])->validate();
 
         /*
-         * A reset is the recovery path for a compromised credential, so every
-         * credential issued before it is untrusted: password, API tokens, web
-         * sessions, passkeys and TOTP. The account must re-enrol its factors.
+         * A reset is the recovery path for a compromised password: the password,
+         * API tokens and web sessions issued before it die with it. Passkeys and
+         * two-factor stay. They are not what the mailbox recovers, and removing
+         * them would let whoever controls the mailbox sign in with one factor.
          */
-        [$revokedPasskeys, $hadTwoFactor] = DB::transaction(function () use ($user, $input): array {
+        DB::transaction(function () use ($user, $input): void {
             $user->forceFill([
                 'password' => Hash::make($input['password']),
+                // The owner has just proved the mailbox and chosen a password, so
+                // neither a lock nor a temporary-password notice applies any more.
+                'failed_login_attempts' => 0,
+                'locked_until' => null,
+                'must_change_password' => false,
             ])->save();
 
             $user->tokens()->delete();
@@ -54,40 +60,12 @@ class ResetUserPassword implements ResetsUserPasswords
                     ->where('user_id', $user->getKey())
                     ->delete();
             }
-
-            $hadTwoFactor = $user->two_factor_secret !== null
-                || $user->two_factor_recovery_codes !== null
-                || $user->two_factor_confirmed_at !== null;
-
-            $revokedPasskeys = $user->passkeys()->count();
-
-            if ($revokedPasskeys > 0) {
-                $user->passkeys()->delete();
-            }
-
-            if ($hadTwoFactor) {
-                $user->forceFill([
-                    'two_factor_secret' => null,
-                    'two_factor_recovery_codes' => null,
-                    'two_factor_confirmed_at' => null,
-                ])->save();
-            }
-
-            return [$revokedPasskeys, $hadTwoFactor];
         }, attempts: 3);
 
-        $context = [
-            ...AuthRequestContext::properties(),
-            'passkeys_revoked' => (string) $revokedPasskeys,
-            'two_factor_disabled' => $hadTwoFactor ? 'yes' : 'no',
-        ];
+        $context = AuthRequestContext::properties();
 
         try {
             $this->audit->log('auth.password.changed', $user, $context, $user, 'auth');
-
-            if ($revokedPasskeys > 0 || $hadTwoFactor) {
-                $this->audit->log('auth.factors.revoked', $user, $context, $user, 'auth');
-            }
         } catch (Throwable $exception) {
             report($exception);
         }
@@ -98,14 +76,6 @@ class ResetUserPassword implements ResetsUserPasswords
             // The password is already reset; a queue outage must not turn a
             // successful reset into a 500.
             report($exception);
-        }
-
-        if ($revokedPasskeys > 0 || $hadTwoFactor) {
-            try {
-                SendSecurityAlert::forUser($user, SecurityEvent::FactorsRevoked, $context);
-            } catch (Throwable $exception) {
-                report($exception);
-            }
         }
     }
 }

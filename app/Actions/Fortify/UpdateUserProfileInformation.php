@@ -12,6 +12,7 @@ use App\Rules\Username;
 use App\Support\AuthRequestContext;
 use App\Support\UserProfileInput;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -108,10 +109,19 @@ class UpdateUserProfileInformation implements UpdatesUserProfileInformation
 
         if ($emailChanged) {
             $user->setAttribute('email_verified_at', null);
+            // The Google identity was linked through the old address.
+            $user->setAttribute('google_id', null);
         }
 
         try {
-            $user->save();
+            DB::transaction(function () use ($user, $emailChanged): void {
+                $user->save();
+
+                // A token issued under the old address must not outlive it.
+                if ($emailChanged) {
+                    $user->tokens()->delete();
+                }
+            });
         } catch (UniqueConstraintViolationException) {
             // The unique validator is a TOCTOU check; the database constraint is
             // the authority. Surface the race as a form error, not a 500.

@@ -2,8 +2,7 @@
 
 declare(strict_types=1);
 
-use App\Enums\SecurityEvent;
-use App\Jobs\SendSecurityAlert;
+use App\Models\Passkey;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -11,7 +10,6 @@ use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Laravel\Fortify\Actions\EnableTwoFactorAuthentication;
-use Laravel\Passkeys\Passkey;
 
 uses(RefreshDatabase::class);
 
@@ -47,7 +45,7 @@ it('revokes every session and API token after a successful password reset', func
         ->and($user->tokens()->count())->toBe(0);
 });
 
-it('revokes passkeys and disables two-factor after a password reset', function (): void {
+it('keeps passkeys and two-factor after a password reset', function (): void {
     Queue::fake();
 
     $user = User::factory()->create();
@@ -71,20 +69,47 @@ it('revokes passkeys and disables two-factor after a password reset', function (
         'password_confirmation' => 'newpass1',
     ])->assertRedirect('/login');
 
+    // Controlling the mailbox must not be enough to drop the second factor.
+    expect($user->passkeys()->count())->toBe(1)
+        ->and($user->refresh()->hasEnabledTwoFactorAuthentication())->toBeTrue();
+});
+
+it('answers a refused reset the same way for a known and an unknown address', function (): void {
+    $user = User::factory()->create();
+    $submit = fn (string $email) => [
+        'token' => 'not-a-real-token',
+        'email' => $email,
+        'password' => 'newpass1',
+        'password_confirmation' => 'newpass1',
+    ];
+
+    foreach ([$user->email, 'nobody@example.com'] as $email) {
+        $this->post('/reset-password', $submit($email))
+            ->assertSessionHasErrors(['email' => __('passwords.token')]);
+
+        $this->postJson('/reset-password', $submit($email))
+            ->assertStatus(422)
+            ->assertJsonPath('errors.email', [__('passwords.token')]);
+    }
+});
+
+it('lifts the lock and the temporary password notice after a password reset', function (): void {
+    Queue::fake();
+
+    $user = User::factory()->create([
+        'locked_until' => now()->addHour(),
+        'must_change_password' => true,
+    ]);
+
+    $this->post('/reset-password', [
+        'token' => Password::broker()->createToken($user),
+        'email' => $user->email,
+        'password' => 'newpass1',
+        'password_confirmation' => 'newpass1',
+    ])->assertRedirect('/login');
+
     $user->refresh();
 
-    expect($user->passkeys()->count())->toBe(0)
-        ->and($user->two_factor_secret)->toBeNull()
-        ->and($user->two_factor_recovery_codes)->toBeNull()
-        ->and($user->two_factor_confirmed_at)->toBeNull();
-
-    Queue::assertPushed(
-        SendSecurityAlert::class,
-        fn (SendSecurityAlert $job): bool => $job->event === SecurityEvent::FactorsRevoked,
-    );
-
-    expect(DB::table('activity_log')
-        ->where('event', 'auth.factors.revoked')
-        ->where('subject_id', $user->getKey())
-        ->exists())->toBeTrue();
+    expect($user->locked_until)->toBeNull()
+        ->and($user->must_change_password)->toBeFalse();
 });

@@ -4,18 +4,24 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Auth;
 
+use App\Data\Auth\OneTimePasswordSentData;
+use App\Data\Auth\SignInRedirectData;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\SendOneTimePasswordRequest;
 use App\Http\Requests\Auth\VerifyOneTimePasswordRequest;
 use App\Models\User;
-use App\Support\AccountLockout;
+use App\Support\AccountAccess;
+use App\Support\EmailCodeBudget;
+use Illuminate\Auth\Events\Failed;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
+use Illuminate\Support\Timebox;
 use Illuminate\Validation\ValidationException;
 use Inertia\Response;
+use Spatie\OneTimePasswords\Enums\ConsumeOneTimePasswordResult;
 use Throwable;
 
 /**
@@ -34,6 +40,18 @@ use Throwable;
  */
 final class OneTimePasswordLoginController extends Controller
 {
+    /**
+     * One answer for an unknown, inactive, locked, throttled or wrong-code
+     * attempt: anything more specific says which addresses exist.
+     */
+    private const string REFUSED = 'That code is invalid or has expired.';
+
+    /**
+     * Every refusal takes at least this long, so an unknown address is not
+     * answered sooner than a real one.
+     */
+    private const int REFUSAL_FLOOR_MICROSECONDS = 200_000;
+
     public function create(Request $request): Response
     {
         // `?reset=1` is the "use a different email" escape from the code step.
@@ -61,8 +79,11 @@ final class OneTimePasswordLoginController extends Controller
             // An invited or suspended account must not receive a sign-in code,
             // and neither must a password-locked one: sending the code would
             // let the e-mail transport bypass the durable lock. The neutral
-            // response stays identical either way.
-            if ($user instanceof User && $user->isActive() && ! AccountLockout::active($user)) {
+            // response stays identical either way. A spent wrong-code budget
+            // gets no code either: it would only be refused.
+            if ($user instanceof User
+                && AccountAccess::refusal($user, verifiedEmail: false) === null
+                && ! EmailCodeBudget::exhausted($user)) {
                 $user->sendOneTimePassword();
             }
         } catch (Throwable $exception) {
@@ -77,10 +98,7 @@ final class OneTimePasswordLoginController extends Controller
         $message = 'If that email is registered, a six-digit sign-in code is on its way. It expires in two minutes.';
 
         if ($request->expectsJson()) {
-            return response()->json([
-                'message' => $message,
-                'email' => $email,
-            ], 202);
+            return response()->json(new OneTimePasswordSentData($message, $email), 202);
         }
 
         return to_route('otp.login')->with('status', $message);
@@ -102,28 +120,37 @@ final class OneTimePasswordLoginController extends Controller
         }
 
         $user = User::query()->where('email', $email)->first();
+        $code = (string) $request->validated('code');
 
-        if ($user === null) {
-            return $this->verificationFailed($request, 'That code is invalid or has expired.');
-        }
+        // An unverified address is allowed through: receiving the code proves it.
+        $consumed = (new Timebox)->call(function (Timebox $timebox) use ($user, $code): bool {
+            if ($user === null
+                || AccountAccess::refusal($user, verifiedEmail: false) !== null
+                || EmailCodeBudget::exhausted($user)) {
+                return false;
+            }
 
-        if (! $user->isActive()) {
-            return $this->verificationFailed(
-                $request,
-                'This account is not active. Activate it from your invitation email or contact an administrator.',
-            );
-        }
+            $result = $user->consumeOneTimePassword($code);
 
-        // The durable password lock is account-wide. Use the same neutral
-        // failure as an invalid code so this route is not a status oracle.
-        if (AccountLockout::active($user)) {
-            return $this->verificationFailed($request, 'That code is invalid or has expired.');
-        }
+            if (! $result->isOk()) {
+                // Only a code that was really compared tells a guesser anything.
+                if ($result === ConsumeOneTimePasswordResult::IncorrectOneTimePassword) {
+                    EmailCodeBudget::recordFailure($user);
+                }
 
-        $result = $user->consumeOneTimePassword((string) $request->validated('code'));
+                return false;
+            }
 
-        if (! $result->isOk()) {
-            return $this->verificationFailed($request, $result->validationMessage());
+            EmailCodeBudget::clear($user);
+            $timebox->returnEarly();
+
+            return true;
+        }, self::REFUSAL_FLOOR_MICROSECONDS);
+
+        if ($user === null || ! $consumed) {
+            event(new Failed('web', $user, ['email' => $email]));
+
+            return $this->verificationFailed($request, self::REFUSED);
         }
 
         // Consuming a code delivered to the address proves ownership. This is
@@ -142,10 +169,7 @@ final class OneTimePasswordLoginController extends Controller
             ]);
 
             if ($request->expectsJson()) {
-                return response()->json([
-                    'two_factor' => true,
-                    'redirect' => route('two-factor.login'),
-                ]);
+                return response()->json(new SignInRedirectData(true, route('two-factor.login')));
             }
 
             return to_route('two-factor.login');
@@ -155,10 +179,7 @@ final class OneTimePasswordLoginController extends Controller
         $request->session()->regenerate();
 
         if ($request->expectsJson()) {
-            return response()->json([
-                'two_factor' => false,
-                'redirect' => '/dashboard',
-            ]);
+            return response()->json(new SignInRedirectData(false, '/dashboard'));
         }
 
         return redirect()->intended('/dashboard');

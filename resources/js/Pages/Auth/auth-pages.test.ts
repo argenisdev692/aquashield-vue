@@ -76,7 +76,6 @@ describe('auth pages', () => {
 
         expect(document.activeElement).toBe(emailInput().element);
         await emailInput().setValue('ada@example.com');
-        await click(wrapper, 'Sign-in options');
         await click(wrapper, 'Email me a sign-in code');
 
         expect(wrapper.find('h1').text()).toBe('Sign in with an email code');

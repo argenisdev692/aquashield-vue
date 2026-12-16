@@ -198,7 +198,7 @@ it('validates web mutation payloads and blocks suspended accounts', function ():
         ->post('/blog-categories/bulk-delete', ['uuids' => []])
         ->assertSessionHasErrors('uuids');
 
-    $actor->update(['status' => UserStatus::Suspended, 'suspended_at' => now()]);
+    $actor->forceFill(['status' => UserStatus::Suspended, 'suspended_at' => now()])->save();
     $this->actingAs($actor)
         ->get('/blog-categories')
         ->assertRedirect('/login')

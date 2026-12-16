@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use App\Http\Controllers\Auth\AuthenticatorLoginController;
 use App\Http\Controllers\Auth\GoogleController;
 use App\Http\Controllers\Auth\KeepSessionAliveController;
 use App\Http\Controllers\Auth\OneTimePasswordLoginController;
@@ -58,10 +57,6 @@ Route::middleware('guest')->group(function () {
     Route::post('/login/otp/verify', [OneTimePasswordLoginController::class, 'verify'])
         ->middleware('throttle:otp-verify')
         ->name('otp.verify');
-
-    Route::post('/login/authenticator', [AuthenticatorLoginController::class, 'store'])
-        ->middleware('throttle:authenticator-login')
-        ->name('login.authenticator');
 });
 
 /*

@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\URL;
 
@@ -144,4 +145,20 @@ it('rejects a password update with the wrong current password', function (): voi
     ])->assertSessionHasErrorsIn('updatePassword', 'current_password');
 
     expect(Hash::check('current1', $user->refresh()->password))->toBeTrue();
+});
+
+it('refuses a password found in a public breach when the check is on', function (): void {
+    config(['auth.hardening.password.check_breaches' => true]);
+    $hash = strtoupper(sha1('Passw0rd!'));
+    Http::preventStrayRequests();
+    Http::fake(['api.pwnedpasswords.com/*' => Http::response(substr($hash, 5).':42')]);
+
+    $user = User::factory()->create();
+
+    $this->post('/reset-password', [
+        'token' => Password::broker()->createToken($user),
+        'email' => $user->email,
+        'password' => 'Passw0rd!',
+        'password_confirmation' => 'Passw0rd!',
+    ])->assertSessionHasErrors('password');
 });

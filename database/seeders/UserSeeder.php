@@ -239,7 +239,6 @@ final class UserSeeder extends Seeder
                 $user = User::query()->create([
                     ...$userData,
                     'password' => $passwordHash,
-                    'uuid' => (string) Str::uuid7(),
                 ]);
             }
 
@@ -249,7 +248,7 @@ final class UserSeeder extends Seeder
             }
 
             if (empty($user->uuid)) {
-                $user->update(['uuid' => (string) Str::uuid7()]);
+                $user->forceFill(['uuid' => (string) Str::uuid7()])->save();
             }
 
             if (empty($user->username)) {

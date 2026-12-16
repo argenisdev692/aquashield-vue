@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Data\SavedViewData;
+use App\Data\SavedViewEnvelopeData;
+use App\Data\SavedViewListData;
 use App\Http\Requests\StoreSavedViewRequest;
 use App\Models\SavedView;
 use App\Models\User;
@@ -37,7 +39,9 @@ final readonly class SavedViewController
             ->orderBy('name')
             ->get();
 
-        return response()->json(['views' => SavedViewData::collect($views)->toArray()]);
+        return response()->json(new SavedViewListData(
+            $views->map(SavedViewData::fromModel(...))->values()->all(),
+        ));
     }
 
     public function store(StoreSavedViewRequest $request): JsonResponse
@@ -81,7 +85,7 @@ final readonly class SavedViewController
         $view->save();
 
         return response()->json(
-            ['view' => SavedViewData::fromModel($view)],
+            new SavedViewEnvelopeData(SavedViewData::fromModel($view)),
             $existing === null ? 201 : 200,
         );
     }

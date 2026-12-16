@@ -98,21 +98,21 @@ it('keeps an adjuster who was deactivated after the assignment', function (): vo
 });
 
 it('refuses a suspended or invited adjuster, and keeps one who was suspended afterwards', function (): void {
-    $this->rafael->update(['status' => UserStatus::Suspended]);
+    $this->rafael->forceFill(['status' => UserStatus::Suspended])->save();
 
     $this->actingAs($this->admin)
         ->putJson($this->url, ['public_adjuster_uuids' => [$this->rafael->uuid]])
         ->assertStatus(422)
         ->assertJsonValidationErrors('public_adjuster_uuids');
 
-    $this->michael->update(['status' => UserStatus::Invited]);
+    $this->michael->forceFill(['status' => UserStatus::Invited])->save();
 
     $this->putJson($this->url, ['public_adjuster_uuids' => [$this->michael->uuid]])->assertStatus(422);
 
-    $this->michael->update(['status' => UserStatus::Active]);
+    $this->michael->forceFill(['status' => UserStatus::Active])->save();
     $this->putJson($this->url, ['public_adjuster_uuids' => [$this->michael->uuid]])->assertOk();
 
-    $this->michael->update(['status' => UserStatus::Suspended]);
+    $this->michael->forceFill(['status' => UserStatus::Suspended])->save();
 
     $this->putJson($this->url, ['public_adjuster_uuids' => [$this->michael->uuid]])
         ->assertOk()

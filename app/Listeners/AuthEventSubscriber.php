@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Listeners;
 
 use App\Actions\Auth\ClearLoginFailuresAction;
+use App\Actions\Auth\RecordFailedLoginAction;
 use App\Enums\SecurityEvent;
 use App\Jobs\SendSecurityAlert;
 use App\Models\User;
@@ -38,6 +39,7 @@ final readonly class AuthEventSubscriber
     public function __construct(
         private AuditPort $auditPort,
         private ClearLoginFailuresAction $clearLoginFailures,
+        private RecordFailedLoginAction $recordFailedLogin,
     ) {}
 
     public function subscribe(Dispatcher $events): void
@@ -87,7 +89,8 @@ final readonly class AuthEventSubscriber
 
         $this->log('auth.failed', $event->user instanceof User ? $event->user : null, [
             'guard' => $event->guard,
-            'email' => is_string($email) ? $email : null,
+            // Only an address: people type their password into this field.
+            'email' => is_string($email) && filter_var($email, FILTER_VALIDATE_EMAIL) !== false ? $email : null,
         ], null);
     }
 
@@ -124,6 +127,14 @@ final readonly class AuthEventSubscriber
     public function handleTwoFactorFailed(TwoFactorAuthenticationFailed $event): void
     {
         $this->log('auth.2fa.failed', $event->user);
+
+        // A wrong second factor spends the same budget as a wrong password, or
+        // a six-digit code could be guessed for as long as the attacker likes.
+        try {
+            $this->recordFailedLogin->execute($event->user);
+        } catch (Throwable $exception) {
+            report($exception);
+        }
     }
 
     public function handleValidTwoFactorCode(ValidTwoFactorAuthenticationCodeProvided $event): void

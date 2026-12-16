@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 use App\Enums\SecurityEvent;
 use App\Jobs\SendSecurityAlert;
+use App\Models\Passkey;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Bus;
 use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Passkeys\Events\PasskeyDeleted;
 use Laravel\Passkeys\Events\PasskeyRegistered;
-use Laravel\Passkeys\Passkey;
 
 uses(RefreshDatabase::class);
 
@@ -134,4 +134,22 @@ it('alerts the owner when a passkey is removed', function (): void {
 
 it('requires authentication for passkey registration options', function (): void {
     $this->getJson('/user/passkeys/options')->assertUnauthorized();
+});
+
+it('removes a passkey by its uuid and never by its row id', function (): void {
+    Bus::fake();
+
+    $user = User::factory()->create();
+    $passkey = passkeyRecord($user);
+    $confirmed = ['auth.password_confirmed_at' => now()->getTimestamp()];
+
+    $this->actingAs($user)->withSession($confirmed)
+        ->deleteJson('/user/passkeys/'.$passkey->getKey())
+        ->assertNotFound();
+
+    $this->actingAs($user)->withSession($confirmed)
+        ->deleteJson('/user/passkeys/'.$passkey->uuid)
+        ->assertSuccessful();
+
+    expect($user->passkeys()->count())->toBe(0);
 });

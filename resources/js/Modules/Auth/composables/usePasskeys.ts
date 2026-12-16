@@ -93,7 +93,7 @@ const reloadSecurityProps = (): void => {
 export function usePasskeys() {
     const supported = isWebAuthnSupported();
     const adding = shallowRef(false);
-    const removingId = shallowRef<number | null>(null);
+    const removingId = shallowRef<string | null>(null);
     const confirming = shallowRef(false);
 
     // A late answer must not reload props for a page the visitor has left.
@@ -169,12 +169,12 @@ export function usePasskeys() {
         }
     };
 
-    const remove = async (id: number): Promise<void> => {
+    const remove = async (uuid: string): Promise<void> => {
         const controller = begin();
-        removingId.value = id;
+        removingId.value = uuid;
 
         try {
-            await requestJson(`/user/passkeys/${id}`, {
+            await requestJson(`/user/passkeys/${uuid}`, {
                 method: 'DELETE',
                 signal: controller.signal,
             });

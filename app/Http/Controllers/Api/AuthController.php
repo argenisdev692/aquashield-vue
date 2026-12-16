@@ -6,19 +6,18 @@ namespace App\Http\Controllers\Api;
 
 use App\Actions\Auth\ClearLoginFailuresAction;
 use App\Actions\Auth\RecordFailedLoginAction;
+use App\Actions\Auth\VerifyPasswordAction;
 use App\Data\Auth\AuthTokenData;
 use App\Data\Auth\UserData;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\Auth\LoginRequest;
 use App\Models\User;
 use App\Support\AccountAccess;
-use App\Support\AccountLockout;
 use App\Support\AuthRequestContext;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Laravel\Fortify\Contracts\TwoFactorAuthenticationProvider;
@@ -43,33 +42,19 @@ final class AuthController extends Controller
         private readonly AuditPort $audit,
         private readonly StoragePort $storage,
         private readonly RecordFailedLoginAction $recordFailedLogin,
+        private readonly VerifyPasswordAction $verifyPassword,
         private readonly ClearLoginFailuresAction $clearLoginFailures,
     ) {}
 
     public function login(LoginRequest $request): AuthTokenData
     {
         $email = Str::lower($request->string('email')->toString());
-        $user = User::query()->where('email', $email)->first();
+        $user = $this->verifyPassword->execute(
+            User::query()->where('email', $email)->first(),
+            $request->string('password')->toString(),
+        );
 
-        /*
-         * Same durable lock as the web transport. The API and the web share
-         * one user row, so an attacker cannot reset the budget by switching
-         * from the form to the token endpoint (or back).
-         */
-        if ($user instanceof User && AccountLockout::active($user)) {
-            $this->auditFailure($email);
-
-            throw ValidationException::withMessages([
-                'email' => AccountLockout::message($user),
-            ]);
-        }
-
-        if (! $user instanceof User
-            || ! Hash::check($request->string('password')->toString(), (string) $user->password)) {
-            if ($user instanceof User) {
-                $this->recordFailedLogin->execute($user);
-            }
-
+        if ($user === null) {
             $this->auditFailure($email);
 
             throw ValidationException::withMessages([
@@ -77,15 +62,15 @@ final class AuthController extends Controller
             ]);
         }
 
-        if (! $user->hasVerifiedEmail()) {
+        // The password was right, so the account state may be explained. The
+        // lock was already applied by the password check.
+        $refusal = AccountAccess::refusal($user, lockout: false);
+
+        if ($refusal !== null) {
             $this->auditFailure($email);
 
-            throw ValidationException::withMessages([
-                'email' => __('Your email address is not verified. Check your inbox for the verification link, then sign in again.'),
-            ]);
+            throw ValidationException::withMessages(['email' => $refusal]);
         }
-
-        AccountAccess::assertCanSignIn($user);
 
         $this->assertTwoFactor($user, $request);
 
@@ -125,15 +110,23 @@ final class AuthController extends Controller
 
         $user = $this->authenticatedUser($request);
         $current = $user->currentAccessToken();
-        $expiresAt = $this->expiryFor($user);
+        $signedInAt = $current->created_at ?? now();
+        // Refreshing renews the credential, not the sign-in: the chain ends a
+        // fixed time after the password was last presented.
+        $deadline = $signedInAt->copy()->addDays(max(1, (int) config('auth.hardening.api_token.max_lifetime_days', 30)));
+        $expiresAt = $this->expiryFor($user)->min($deadline);
 
-        $newToken = DB::transaction(function () use ($user, $current, $expiresAt) {
+        $newToken = DB::transaction(function () use ($user, $current, $expiresAt, $signedInAt) {
             $name = (string) $current->name;
             $abilities = $current->abilities === null ? ['*'] : (array) $current->abilities;
 
             $current->delete();
 
-            return $user->createToken($name, $abilities, $expiresAt);
+            $token = $user->createToken($name, $abilities, $expiresAt);
+            // The next refresh measures from the original sign-in.
+            $token->accessToken->forceFill(['created_at' => $signedInAt])->save();
+
+            return $token;
         });
 
         $this->audit('auth.api.refresh', $user, [
@@ -177,15 +170,11 @@ final class AuthController extends Controller
         $recoveryCode = trim($request->string('recovery_code')->toString());
 
         if ($recoveryCode !== '') {
-            if (in_array($recoveryCode, $user->recoveryCodes(), true)) {
-                $user->replaceRecoveryCode($recoveryCode);
-
+            if ($this->consumeRecoveryCode($user, $recoveryCode)) {
                 return;
             }
 
-            throw ValidationException::withMessages([
-                'recovery_code' => __('The provided two factor recovery code was invalid.'),
-            ]);
+            $this->refuseSecondFactor($user, 'recovery_code', __('The provided two factor recovery code was invalid.'));
         }
 
         $code = trim($request->string('two_factor_code')->toString());
@@ -199,10 +188,40 @@ final class AuthController extends Controller
         $secret = Fortify::currentEncrypter()->decrypt((string) $user->two_factor_secret);
 
         if (! $this->twoFactor->verify($secret, $code)) {
-            throw ValidationException::withMessages([
-                'two_factor_code' => __('The provided two factor authentication code was invalid.'),
-            ]);
+            $this->refuseSecondFactor($user, 'two_factor_code', __('The provided two factor authentication code was invalid.'));
         }
+    }
+
+    /**
+     * The row lock makes a code single-use even when two requests present it at
+     * the same moment.
+     */
+    private function consumeRecoveryCode(User $user, string $recoveryCode): bool
+    {
+        return DB::transaction(function () use ($user, $recoveryCode): bool {
+            $locked = User::query()->whereKey($user->getKey())->lockForUpdate()->firstOrFail();
+
+            if (! in_array($recoveryCode, $locked->recoveryCodes(), true)) {
+                return false;
+            }
+
+            $locked->replaceRecoveryCode($recoveryCode);
+
+            return true;
+        });
+    }
+
+    /**
+     * A wrong second factor spends the same budget as a wrong password.
+     *
+     * @throws ValidationException
+     */
+    private function refuseSecondFactor(User $user, string $field, string $message): never
+    {
+        $this->recordFailedLogin->execute($user);
+        $this->auditFailure((string) $user->email);
+
+        throw ValidationException::withMessages([$field => $message]);
     }
 
     private function expiryFor(User $user): Carbon

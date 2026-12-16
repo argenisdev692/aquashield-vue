@@ -66,6 +66,10 @@ final readonly class UpdateUserAction
              */
             if ($previousEmail !== $locked->email) {
                 $locked->email_verified_at = null;
+                // The Google identity was linked through the old address.
+                $locked->google_id = null;
+                // A token issued under the old address must not outlive it.
+                $locked->tokens()->delete();
 
                 if ($locked->isInvited()) {
                     $locked->invitation_sent_at = now();

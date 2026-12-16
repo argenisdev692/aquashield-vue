@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Data\Auth;
 
-use Laravel\Passkeys\Passkey;
+use App\Models\Passkey;
 use Spatie\LaravelData\Attributes\MapOutputName;
 use Spatie\LaravelData\Data;
 use Spatie\LaravelData\Mappers\SnakeCaseMapper;
@@ -20,7 +20,7 @@ use Spatie\LaravelData\Mappers\SnakeCaseMapper;
 final class PasskeyData extends Data
 {
     public function __construct(
-        public readonly int $id,
+        public readonly string $uuid,
         public readonly string $name,
         public readonly ?string $authenticator,
         public readonly ?string $createdAt,
@@ -30,7 +30,7 @@ final class PasskeyData extends Data
     public static function fromModel(Passkey $passkey): self
     {
         return new self(
-            id: (int) $passkey->getKey(),
+            uuid: $passkey->uuid,
             name: (string) $passkey->name,
             authenticator: $passkey->authenticator,
             createdAt: $passkey->created_at?->toIso8601String(),

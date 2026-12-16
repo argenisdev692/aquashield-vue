@@ -46,7 +46,6 @@ final class UserData extends Data
         public readonly ?float $latitude,
         public readonly ?float $longitude,
         public readonly bool $termsAndConditions,
-        public readonly ?int $registeredById,
         public readonly bool $twoFactorEnabled,
         public readonly array $permissions,
     ) {}
@@ -97,7 +96,6 @@ final class UserData extends Data
             latitude: $user->latitude !== null ? (float) $user->latitude : null,
             longitude: $user->longitude !== null ? (float) $user->longitude : null,
             termsAndConditions: (bool) $user->terms_and_conditions,
-            registeredById: $user->registered_by_id,
             twoFactorEnabled: $user->hasEnabledTwoFactorAuthentication(),
             permissions: $permissions,
         );

@@ -233,17 +233,14 @@ use Spatie\Permission\Traits\HasRoles;
  *
  * @mixin \Eloquent
  */
+// Profile fields only. Lifecycle, identity and access columns are written
+// explicitly (`forceFill` or property assignment) by the code that owns them.
 #[Fillable([
     'first_name',
     'last_name',
     'username',
     'email',
     'password',
-    'status',
-    'invitation_sent_at',
-    'activated_at',
-    'suspended_at',
-    'must_change_password',
     'phone',
     'date_of_birth',
     'address',
@@ -253,14 +250,9 @@ use Spatie\Permission\Traits\HasRoles;
     'state',
     'country',
     'gender',
-    'profile_photo_path',
     'latitude',
     'longitude',
     'terms_and_conditions',
-    'google_id',
-    'uuid',
-    'registered_by_id',
-    'passkey_prompt_dismissed_at',
 ])]
 #[Hidden([
     'password',

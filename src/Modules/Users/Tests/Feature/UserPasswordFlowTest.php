@@ -177,6 +177,7 @@ it('clears verification and notifies the old address when an administrator chang
     $target = User::factory()->create([
         'email' => 'old@gmail.com',
     ]);
+    $target->createToken('phone');
 
     $this->actingAs($this->admin)
         ->putJson('/users/'.$target->uuid, [
@@ -187,7 +188,8 @@ it('clears verification and notifies the old address when an administrator chang
         ->assertJsonPath('email', 'new@gmail.com')
         ->assertJsonPath('email_verified', false);
 
-    expect($target->refresh()->email_verified_at)->toBeNull();
+    expect($target->refresh()->email_verified_at)->toBeNull()
+        ->and($target->tokens()->count())->toBe(0);
 
     Queue::assertPushed(
         SendEmailVerificationJob::class,
@@ -205,6 +207,7 @@ it('keeps verification untouched when the email does not change', function (): v
     Queue::fake();
 
     $target = User::factory()->create();
+    $target->createToken('phone');
 
     $this->actingAs($this->admin)
         ->putJson('/users/'.$target->uuid, [
@@ -213,6 +216,8 @@ it('keeps verification untouched when the email does not change', function (): v
         ])
         ->assertOk()
         ->assertJsonPath('email_verified', true);
+
+    expect($target->tokens()->count())->toBe(1);
 
     expect($target->refresh()->email_verified_at)->not->toBeNull();
 

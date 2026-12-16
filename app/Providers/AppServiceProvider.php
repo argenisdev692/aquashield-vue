@@ -12,7 +12,9 @@ use Dedoc\Scramble\Support\Generator\OpenApi;
 use Dedoc\Scramble\Support\Generator\Response as ScrambleResponse;
 use GuzzleHttp\Client as GuzzleClient;
 use Illuminate\Console\Events\CommandStarting;
+use Illuminate\Contracts\Validation\UncompromisedVerifier;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\Client\Factory as HttpFactory;
 use Illuminate\Mail\Transport\ResendTransport;
 use Illuminate\Queue\Events\JobFailed;
 use Illuminate\Queue\Events\QueueBusy;
@@ -23,6 +25,7 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Validation\NotPwnedVerifier;
 use Resend\Client as ResendClient;
 use Resend\Contracts\Client as ResendClientContract;
 use Resend\Laravel\Exceptions\ApiKeyIsMissing;
@@ -42,6 +45,13 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        // The default waits 30 seconds for the breach API. `extend`, because the
+        // validation provider is deferred and would overwrite a plain binding.
+        $this->app->extend(
+            UncompromisedVerifier::class,
+            static fn (UncompromisedVerifier $verifier, $app): UncompromisedVerifier => new NotPwnedVerifier($app->make(HttpFactory::class), 5),
+        );
+
         /*
          * The Resend SDK's default client is `new GuzzleClient()` with no
          * timeout, which means an unbounded HTTP call. Rebind the singleton
@@ -157,8 +167,6 @@ class AppServiceProvider extends ServiceProvider
 
         // A local shell must not wipe a hosted database just because .env
         // points at it.
-        if ($this->app->runningInConsole()) {
-            Event::listen(CommandStarting::class, GuardDestructiveCommandsOnRemoteDatabase::class);
-        }
+        Event::listen(CommandStarting::class, GuardDestructiveCommandsOnRemoteDatabase::class);
     }
 }

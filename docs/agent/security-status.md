@@ -25,20 +25,54 @@ compliance.
 | OTP lockout parity                       | `OneTimePasswordLoginController` checks `AccountLockout`  |
 | E-mail change re-auth                    | `current_password:web`, audited, old address alerted      |
 | Password change revocation               | Sanctum tokens deleted, other sessions evicted            |
-| Password reset                           | tokens, passkeys and TOTP revoked; owner alerted          |
+| Password reset                           | tokens and sessions revoked; passkeys and TOTP kept       |
 | Fortify route throttles                  | `ThrottleAuthRoutes`; OTP per-IP ceiling                  |
 | Company domain allowlist                 | `AllowedEmailDomain`, `AUTH_ALLOWED_EMAIL_DOMAINS`        |
+
+## Authentication audit fixes (2026-12-16)
+
+| Control                                  | Evidence                                                      |
+| ---------------------------------------- | ------------------------------------------------------------- |
+| No single-factor authenticator sign-in   | route removed; `SignInHardeningTest`                          |
+| One account gate for every transport     | `AccountAccess::refusal`                                      |
+| Wrong second factors count to the lock   | `AuthController`, `AuthEventSubscriber`, challenge middleware |
+| No "remember me" past the idle policy    | `EnforceIdleSession` refuses cookie-restored sessions         |
+| No account enumeration on sign-in/reset  | neutral answers; queued, encrypted mail                       |
+| Google unlinked when the e-mail changes  | profile and admin update actions                              |
+| Passkeys expose `uuid`, not the row id   | `App\Models\Passkey`                                          |
+| API sign-in ends after 30 days           | `auth.hardening.api_token.max_lifetime_days`                  |
+| Auth listeners registered once           | `withEvents(discover: false)`; they ran twice before          |
+| Web session ends 8 hours after sign-in   | `auth.hardening.session.max_lifetime_hours`                   |
+| Breached passwords refused in production | `auth.hardening.password.check_breaches`                      |
+| Lifecycle columns not mass assignable    | `User` `#[Fillable]`                                          |
+| Daily ceiling on wrong e-mail codes      | `EmailCodeBudget`, `OneTimePasswordTest`                      |
+| One answer to a refused password reset   | `PasswordResetRefusedResponse`, `PasswordResetSecurityTest`   |
+| API tokens revoked when e-mail changes   | profile and admin update actions                              |
+| Google sign-in passes the password lock  | `GoogleController`, challenge middleware, `GoogleAuthTest`    |
+
+The e-mail code ceiling is 10 wrong codes per account in 24 hours, kept in the cache. It restarts each
+day and a cache flush clears it, so it does not meet the NIST SP 800-63B-4 limit of 100 consecutive
+failures.
+
+A passkey or Google signs in while the password lock is active: the lock is earned by guessing, and
+anyone can do that to any address. A locked account with two-factor gets 10 second-factor tries a day
+after Google, because wrong codes are not counted while locked.
 
 ## Open backlog (2026-11-28) — not closed
 
 - MFA/passkey not required for `SUPER_ADMIN` / `ADMIN`.
-- Password policy 8–15 with no compromised-password check.
+- Password length is capped at 15 (breach check added 2026-12-16).
+- API tokens carry every ability (`*`); no abilities are defined yet.
+- Profile photos are public objects; moving them needs the stored files moved.
 - User PII plaintext at rest (deferred by product decision).
 - Production HTTP uses `php artisan serve`.
 - PostgreSQL `sslmode` defaults to `prefer`.
 - `TRUSTED_PROXIES` defaults to `*`.
 
 ## Frontend session and delivery (2026-12-05)
+
+`9d5df38` had removed `UNATTENDED_ROUTES` and `Inertia::clearHistory()`; both were restored on
+2026-12-16 and `IdleSessionTest` now covers them.
 
 | Control                            | Evidence                                                   |
 | ---------------------------------- | ---------------------------------------------------------- |

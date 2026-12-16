@@ -3,12 +3,12 @@
 declare(strict_types=1);
 
 use App\Models\User;
-use App\Support\AccountLockout;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Validation\ValidationException;
 use Laravel\Passkeys\Contracts\PasskeyUser;
 use Laravel\Passkeys\Passkey;
 use Laravel\Passkeys\Passkeys;
+use Modules\Users\Enums\UserStatus;
 
 uses(RefreshDatabase::class);
 
@@ -49,11 +49,19 @@ it('implements the passkey user contract', function (): void {
     expect(User::factory()->create())->toBeInstanceOf(PasskeyUser::class);
 });
 
-it('refuses a passkey for a locked account', function (): void {
+it('lets the owner in with a passkey while the password lock is active', function (): void {
+    // The lock is earned by guessing passwords, which anyone can do to any
+    // address. A passkey cannot be guessed, so it stays a way in.
     $user = User::factory()->create(['locked_until' => now()->addHour()]);
 
+    expect(Passkeys::allowsLogin(request(), passkeyFor($user)))->toBeTrue();
+});
+
+it('refuses a passkey for a suspended account', function (): void {
+    $user = User::factory()->create(['status' => UserStatus::Suspended]);
+
     expect(fn () => Passkeys::allowsLogin(request(), passkeyFor($user)))
-        ->toThrow(ValidationException::class, AccountLockout::message($user));
+        ->toThrow(ValidationException::class);
 });
 
 it('refuses a passkey for an unverified account', function (): void {

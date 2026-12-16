@@ -161,6 +161,28 @@ return [
             'duration_minutes' => (int) env('AUTH_LOCKOUT_MINUTES', 60),
         ],
 
+        // Wrong e-mail codes accepted per account before the code method pauses.
+        // It never locks the password or passkeys.
+        'email_code' => [
+            'max_failures_per_day' => (int) env('AUTH_EMAIL_CODE_MAX_FAILURES_PER_DAY', 10),
+        ],
+
+        // A web session ends this long after sign-in, however busy it is.
+        'session' => [
+            'max_lifetime_hours' => (int) env('AUTH_SESSION_MAX_LIFETIME_HOURS', 8),
+        ],
+
+        // Refuse passwords found in public breaches. It calls the Pwned Passwords
+        // range API, so it is on by default only in production.
+        'password' => [
+            'check_breaches' => (bool) env('AUTH_CHECK_BREACHED_PASSWORDS', env('APP_ENV') === 'production'),
+        ],
+
+        // How long one sign-in can be kept alive through token refreshes.
+        'api_token' => [
+            'max_lifetime_days' => (int) env('AUTH_API_TOKEN_MAX_LIFETIME_DAYS', 30),
+        ],
+
         'idle' => [
             'warn_after_minutes' => (int) env('AUTH_IDLE_WARN_MINUTES', 5),
             'grace_seconds' => (int) env('AUTH_IDLE_GRACE_SECONDS', 60),

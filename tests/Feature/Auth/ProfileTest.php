@@ -35,7 +35,7 @@ it('renders the account screen with an allowlisted user shape', function (): voi
             ->where('user.name', 'Ada Lovelace')
             ->where('user.email', 'ada@example.com')
             ->where('user.email_verified', true)
-            ->where('user.registered_by_id', null)
+            ->missing('user.registered_by_id')
             ->where('user.profile_photo_url', null)
             ->where('twoFactorEnabled', false)
             ->where('twoFactorConfirmed', false)
@@ -175,6 +175,34 @@ it('audits an email change and alerts the old address', function (): void {
         ->where('event', 'user.email.changed')
         ->where('subject_id', $user->getKey())
         ->exists())->toBeTrue();
+});
+
+it('revokes API tokens when the email changes', function (): void {
+    Queue::fake();
+
+    $user = User::factory()->create(['email' => 'old@gmail.com']);
+    $user->createToken('phone');
+
+    $this->actingAs($user)
+        ->put('/user/profile-information', [
+            'first_name' => 'Ada',
+            'email' => 'new@gmail.com',
+            'current_password' => 'password',
+        ])
+        ->assertSessionHasNoErrors();
+
+    expect($user->tokens()->count())->toBe(0);
+});
+
+it('keeps API tokens when the profile changes but the email does not', function (): void {
+    $user = User::factory()->create(['email' => 'ada@gmail.com']);
+    $user->createToken('phone');
+
+    $this->actingAs($user)
+        ->put('/user/profile-information', ['first_name' => 'Ada', 'email' => 'ada@gmail.com'])
+        ->assertSessionHasNoErrors();
+
+    expect($user->tokens()->count())->toBe(1);
 });
 
 it('does not require the current password when the email is unchanged', function (): void {

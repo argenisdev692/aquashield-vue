@@ -228,6 +228,77 @@ it('throttles repeated verification attempts by session and IP', function (): vo
     $this->post('/login/otp/verify', ['code' => '000000'])->assertStatus(429);
 });
 
+/**
+ * Sends `$rounds` codes and answers each with five wrong guesses, waiting out
+ * the per-minute limiters in between.
+ */
+function guessWrongEmailCodes(User $user, int $rounds): void
+{
+    foreach (range(1, $rounds) as $round) {
+        test()->post('/login/otp', ['email' => $user->email]);
+        $wrong = issuedOtpCode($user) === '000000' ? '111111' : '000000';
+
+        foreach (range(1, 5) as $attempt) {
+            test()->post('/login/otp/verify', ['code' => $wrong])->assertSessionHasErrors('code');
+        }
+
+        test()->travel(2)->minutes();
+    }
+}
+
+it('stops accepting email codes for a day after ten wrong ones', function (): void {
+    Notification::fake();
+
+    $user = User::factory()->create();
+    guessWrongEmailCodes($user, rounds: 2);
+
+    // No new code is sent, and even a live one is refused.
+    $this->post('/login/otp', ['email' => $user->email])->assertRedirect('/login/otp');
+    Notification::assertSentToTimes($user, OneTimePasswordNotification::class, 2);
+
+    $code = $user->createOneTimePassword()->password;
+
+    $this->post('/login/otp/verify', ['code' => $code])->assertSessionHasErrors('code');
+    $this->assertGuest();
+
+    // Only the code method is paused: the password still signs in.
+    expect($user->refresh()->locked_until)->toBeNull();
+
+    $this->post('/login', ['email' => $user->email, 'password' => 'password'])
+        ->assertRedirect('/dashboard');
+});
+
+it('accepts email codes again once the day has passed', function (): void {
+    Notification::fake();
+
+    $user = User::factory()->create();
+    guessWrongEmailCodes($user, rounds: 2);
+    $this->travel(24)->hours();
+
+    $this->post('/login/otp', ['email' => $user->email]);
+
+    $this->post('/login/otp/verify', ['code' => issuedOtpCode($user)])
+        ->assertRedirect('/dashboard');
+});
+
+it('restarts the wrong-code count after a successful email code', function (): void {
+    Notification::fake();
+
+    $user = User::factory()->create();
+    guessWrongEmailCodes($user, rounds: 1);
+
+    $this->post('/login/otp', ['email' => $user->email]);
+    $this->post('/login/otp/verify', ['code' => issuedOtpCode($user)])->assertRedirect('/dashboard');
+    $this->post('/logout');
+    $this->travel(2)->minutes();
+
+    guessWrongEmailCodes($user, rounds: 1);
+    $this->post('/login/otp', ['email' => $user->email]);
+
+    $this->post('/login/otp/verify', ['code' => issuedOtpCode($user)])
+        ->assertRedirect('/dashboard');
+});
+
 it('supports the JSON email-code flow used by the login tabs', function (): void {
     Notification::fake();
 

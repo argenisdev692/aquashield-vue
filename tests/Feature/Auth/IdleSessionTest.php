@@ -2,8 +2,10 @@
 
 declare(strict_types=1);
 
+use App\Http\Middleware\EnforceIdleSession;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Route;
 use Inertia\Testing\AssertableInertia as Assert;
 
 uses(RefreshDatabase::class);
@@ -79,4 +81,34 @@ it('refreshes the server timestamp through the keep-alive route', function (): v
     expect((int) session('auth.last_activity_at'))->toBeGreaterThan($stale);
 
     $this->assertAuthenticatedAs($user);
+});
+
+it('drops the client history when it signs an idle session out', function (): void {
+    $this->actingAs(User::factory()->create())
+        ->withSession(['auth.last_activity_at' => now()->subHour()->getTimestamp()])
+        ->get('/settings/profile')
+        ->assertRedirect(route('login'));
+
+    expect($this->get('/login')->viewData('page')['clearHistory'] ?? false)->toBeTrue();
+});
+
+it('ends a session at its time limit however active it has been', function (): void {
+    config(['auth.hardening.session.max_lifetime_hours' => 2]);
+
+    $this->actingAs(User::factory()->create())
+        ->withSession([
+            'auth.started_at' => now()->subHours(3)->getTimestamp(),
+            'auth.last_activity_at' => now()->getTimestamp(),
+        ])
+        ->get('/settings/profile')
+        ->assertRedirect(route('login'))
+        ->assertSessionHas('status', 'Your session reached its time limit. Sign in again to continue.');
+
+    $this->assertGuest();
+});
+
+it('names only routes that exist as unattended', function (): void {
+    foreach (EnforceIdleSession::UNATTENDED_ROUTES as $name) {
+        expect(Route::has($name))->toBeTrue($name);
+    }
 });

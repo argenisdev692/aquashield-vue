@@ -14,8 +14,8 @@ trait PasswordValidationRules
      *
      * Deliberately explicit instead of Password::default(): the default is
      * environment-dependent (and production adds `uncompromised()`), which
-     * would make registration, reset and profile updates disagree. This trait
-     * is the single server-side source of the rule; the frontend schema mirrors
+     * would make reset, change and activation disagree. This trait adds the
+     * breach check by config and is the single server-side source of the rule; the frontend schema mirrors
      * it in `resources/js/lib/auth.ts` because the browser needs the same hint.
      *
      * A fifteen-character ceiling is a product decision, not an OWASP
@@ -36,6 +36,8 @@ trait PasswordValidationRules
      */
     protected function passwordRule(): Password
     {
-        return Password::min(8)->max(15);
+        $rule = Password::min(8)->max(15);
+
+        return config('auth.hardening.password.check_breaches') ? $rule->uncompromised() : $rule;
     }
 }

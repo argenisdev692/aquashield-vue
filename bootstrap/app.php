@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Http\Middleware\EnforceIdleSession;
 use App\Http\Middleware\EnsureAccountIsActive;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\RefuseIneligibleTwoFactorChallenge;
 use App\Http\Middleware\ThrottleAuthRoutes;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -50,6 +51,10 @@ $app = Application::configure(basePath: dirname(__DIR__))
         channels: __DIR__.'/../routes/channels.php',
         health: '/up',
     )
+    // Listeners are registered explicitly. Discovery also picked up the
+    // `handle*` methods of the auth subscriber, so every auth event was audited
+    // and e-mailed twice.
+    ->withEvents(discover: false)
     ->withMiddleware(function (Middleware $middleware): void {
         // Correlation id before any other middleware so an early failure still
         // has a request id in the log context; successful responses echo it.
@@ -74,6 +79,9 @@ $app = Application::configure(basePath: dirname(__DIR__))
             // rate limits are applied by route name here rather than in a route
             // file.
             ThrottleAuthRoutes::class,
+            // Fortify's two-factor challenge never re-reads the account, so a
+            // lock or suspension applied after the first factor is enforced here.
+            RefuseIneligibleTwoFactorChallenge::class,
             // Invalidates every other web session when the password hash
             // changes, including with Redis/array sessions where the reset
             // action cannot delete session rows directly.

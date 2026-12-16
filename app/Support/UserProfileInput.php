@@ -10,7 +10,7 @@ use Shared\Application\Rules\PersonName;
 /**
  * Canonical normalisation for user profile input.
  *
- * The Fortify registration/profile actions and the Users module's admin
+ * The Fortify profile action and the Users module's admin
  * requests all accept the same snake_case payload. Normalising it in one place
  * keeps the wire rules identical: e-mail and username are lower-cased and
  * trimmed, optional text becomes null (not ""), and date/latitude/longitude

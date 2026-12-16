@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Settings;
 
+use App\Data\Auth\PasskeyPromptDismissalData;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
@@ -28,7 +29,7 @@ final class PasskeyPromptController extends Controller
         $user->forceFill(['passkey_prompt_dismissed_at' => now()])->save();
 
         if ($request->expectsJson()) {
-            return response()->json(['dismissed' => true]);
+            return response()->json(new PasskeyPromptDismissalData(true));
         }
 
         return back();

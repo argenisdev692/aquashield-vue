@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use App\Actions\Fortify\CreateNewUser;
 use App\Actions\Fortify\UpdateUserProfileInformation;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -11,24 +10,23 @@ use Illuminate\Validation\ValidationException;
 uses(RefreshDatabase::class);
 
 /**
- * @return array<string, string>
+ * Saves a username through the profile form, the self-service path that owns it.
  */
-function usernamePayload(string $username, string $email = 'username@example.com'): array
+function saveUsername(string $username): User
 {
-    return [
+    $user = User::factory()->create();
+
+    app(UpdateUserProfileInformation::class)->update($user, [
         'first_name' => 'Test',
-        'last_name' => 'User',
+        'email' => $user->email,
         'username' => $username,
-        'email' => $email,
-        'password' => '12345678',
-        'password_confirmation' => '12345678',
-    ];
+    ]);
+
+    return $user->refresh();
 }
 
 it('accepts and normalizes a valid username', function (string $username, string $expected): void {
-    $user = app(CreateNewUser::class)->create(usernamePayload($username));
-
-    expect($user->username)->toBe($expected);
+    expect(saveUsername($username)->username)->toBe($expected);
 })->with([
     'three characters' => ['abc', 'abc'],
     'dot separator' => ['a.b', 'a.b'],
@@ -40,8 +38,7 @@ it('accepts and normalizes a valid username', function (string $username, string
 ]);
 
 it('rejects an invalid username', function (string $username): void {
-    expect(fn () => app(CreateNewUser::class)->create(usernamePayload($username)))
-        ->toThrow(ValidationException::class);
+    expect(fn () => saveUsername($username))->toThrow(ValidationException::class);
 })->with([
     'too short' => ['ab'],
     'too long' => ['abcdefghijklmnopqrstu'],
@@ -63,8 +60,7 @@ it('rejects an invalid username', function (string $username): void {
 it('rejects a username already owned by another user', function (): void {
     User::factory()->create(['username' => 'johndoe']);
 
-    expect(fn () => app(CreateNewUser::class)->create(usernamePayload('JohnDoe')))
-        ->toThrow(ValidationException::class);
+    expect(fn () => saveUsername('JohnDoe'))->toThrow(ValidationException::class);
 });
 
 it('allows the current user to keep their username on update', function (): void {
@@ -83,7 +79,5 @@ it('allows the current user to keep their username on update', function (): void
 });
 
 it('treats an empty username as optional', function (): void {
-    $user = app(CreateNewUser::class)->create(usernamePayload(''));
-
-    expect($user->username)->toBeNull();
+    expect(saveUsername('')->username)->toBeNull();
 });

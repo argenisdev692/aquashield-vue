@@ -141,7 +141,7 @@ it('rejects invalid list filters and create payloads with 422', function (): voi
 
 it('blocks suspended accounts even when they hold the permission', function (): void {
     $user = blogCategoryApiActor([BlogCategoryPermissions::ViewAny]);
-    $user->update(['status' => UserStatus::Suspended, 'suspended_at' => now()]);
+    $user->forceFill(['status' => UserStatus::Suspended, 'suspended_at' => now()])->save();
 
     $this->getJson('/api/blog-categories')->assertForbidden();
 });

@@ -10,6 +10,12 @@ declare namespace App {
             readonly per_page: number;
             readonly filters: Record<string, string | string[]>;
         };
+        export type SavedViewEnvelopeData = {
+            readonly view: App.Data.SavedViewData;
+        };
+        export type SavedViewListData = {
+            readonly views: App.Data.SavedViewData[];
+        };
         namespace Auth {
             export type AuthTokenData = {
                 readonly token: string;
@@ -23,15 +29,29 @@ declare namespace App {
                 readonly keepAliveEndpoint: string;
                 readonly logoutEndpoint: string;
             };
+            export type OneTimePasswordSentData = {
+                readonly message: string;
+                readonly email: string;
+            };
             export type PasskeyData = {
-                readonly id: number;
+                readonly uuid: string;
                 readonly name: string;
                 readonly authenticator: string | null;
                 readonly created_at: string | null;
                 readonly last_used_at: string | null;
             };
+            export type PasskeyPromptDismissalData = {
+                readonly dismissed: boolean;
+            };
             export type ProfilePhotoData = {
                 readonly profile_photo_url: string | null;
+            };
+            export type SignInRedirectData = {
+                readonly two_factor: boolean;
+                readonly redirect: string;
+            };
+            export type StatusMessageData = {
+                readonly message: string;
             };
             export type UserData = {
                 readonly uuid: string;
@@ -54,7 +74,6 @@ declare namespace App {
                 readonly latitude: number | null;
                 readonly longitude: number | null;
                 readonly terms_and_conditions: boolean;
-                readonly registered_by_id: number | null;
                 readonly two_factor_enabled: boolean;
                 readonly permissions: string[];
             };
@@ -69,8 +88,7 @@ declare namespace App {
             | 'auth.account_locked'
             | 'email.changed'
             | 'passkey.registered'
-            | 'passkey.deleted'
-            | 'auth.factors_revoked';
+            | 'passkey.deleted';
     }
 }
 declare namespace Illuminate {

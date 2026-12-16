@@ -5,16 +5,16 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Http\Middleware\RefuseIneligibleTwoFactorChallenge;
 use App\Models\User;
 use App\Support\AccountAccess;
 use App\Support\AccountLockout;
 use GuzzleHttp\Client;
+use Illuminate\Auth\Events\Failed;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
-use Illuminate\Validation\ValidationException;
-use Laravel\Fortify\TwoFactorAuthenticatable;
 use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\AbstractProvider;
 use Laravel\Socialite\Two\User as SocialiteUser;
@@ -44,8 +44,9 @@ use Throwable;
  *    verified local e-mail. Unknown Google identities are refused; there is no
  *    auto-provisioning, and a Google-verified address never promotes an
  *    unverified local row.
- * 5. Google is not an exception to the account lifecycle or the durable
- *    password lockout; both are checked before the session is created.
+ * 5. Google is not an exception to the account lifecycle. It is exempt from the
+ *    password lock, as passkeys are: it cannot be guessed, and the lock must not
+ *    let a stranger shut the owner out.
  */
 class GoogleController extends Controller
 {
@@ -97,13 +98,13 @@ class GoogleController extends Controller
         $email = $googleUser->getEmail();
 
         if ($email === null || ($googleUser->getRaw()['email_verified'] ?? false) !== true) {
-            return $this->signInFailed();
+            return $this->signInFailed($email);
         }
 
         // Every other auth path lowercases before lookup (Fortify's
-        // lowercase_usernames, OTP, API, authenticator). Google is the one
-        // provider that can return mixed-case addresses, so normalise here too
-        // or the same account becomes two rows on a case-sensitive collation.
+        // lowercase_usernames, OTP and the API). Google is the one provider that
+        // can return mixed-case addresses, so normalise here too or the same
+        // account becomes two rows on a case-sensitive collation.
         $email = Str::lower($email);
 
         $googleId = (string) $googleUser->getId();
@@ -117,36 +118,22 @@ class GoogleController extends Controller
         // no auto-provisioning: an unknown Google identity is refused, and a
         // known address linked to a different Google subject is never re-linked.
         if ($user === null) {
-            return $this->signInFailed();
+            return $this->signInFailed($email);
         }
 
         if ($user->google_id !== null && $user->google_id !== $googleId) {
-            return $this->signInFailed();
+            return $this->signInFailed($email, $user);
         }
 
-        // Google is a separate credential, but the account lifecycle and the
-        // durable lockout are account-wide. Without these checks, Google is a
-        // way around a password lock or a suspension.
-        try {
-            AccountAccess::assertCanSignIn($user);
-        } catch (ValidationException) {
-            return $this->signInFailed();
-        }
-
-        if (AccountLockout::active($user)) {
-            return $this->signInFailed();
-        }
-
-        // The local account must already have proved ownership of its address.
-        // A Google-verified address does NOT promote an unverified local row:
-        // the account owner may have registered with an address they do not
-        // control. Verification happens through the app's own email flow.
-        if (! $user->hasVerifiedEmail()) {
-            return $this->signInFailed();
+        // The lifecycle and the verified address are account-wide. A
+        // Google-verified address does NOT promote an unverified local row: the
+        // owner may have registered an address they do not control.
+        if (AccountAccess::refusal($user, lockout: false) !== null) {
+            return $this->signInFailed($email, $user);
         }
 
         if ($user->google_id === null) {
-            $user->update(['google_id' => $googleId]);
+            $user->forceFill(['google_id' => $googleId])->save();
             $linked = true;
         }
 
@@ -154,12 +141,19 @@ class GoogleController extends Controller
             $this->auditAccountLink($user);
         }
 
-        if ($user->two_factor_secret !== null
-            && in_array(TwoFactorAuthenticatable::class, class_uses_recursive($user), true)) {
+        if ($user->hasEnabledTwoFactorAuthentication()) {
             $request->session()->put([
                 'login.id' => $user->getKey(),
                 'login.remember' => false,
             ]);
+
+            // Only a lock that already exists is passed: one earned by wrong
+            // codes during this challenge still ends it.
+            if (AccountLockout::active($user)) {
+                $request->session()->put(RefuseIneligibleTwoFactorChallenge::GOOGLE_PAST_LOCK, $user->getKey());
+            } else {
+                $request->session()->forget(RefuseIneligibleTwoFactorChallenge::GOOGLE_PAST_LOCK);
+            }
 
             return redirect()->route('two-factor.login');
         }
@@ -201,10 +195,13 @@ class GoogleController extends Controller
 
     /**
      * One neutral message for every failure mode — the visitor retries or
-     * falls back to the password form; nothing internal is echoed back.
+     * falls back to the password form; nothing internal is echoed back. The
+     * refusal is audited like any other failed sign-in.
      */
-    private function signInFailed(): RedirectResponse
+    private function signInFailed(?string $email = null, ?User $user = null): RedirectResponse
     {
+        event(new Failed('web', $user, ['email' => $email]));
+
         return redirect()
             ->route('login')
             ->with('status', 'Google sign-in could not be completed. Please try again or sign in with your email and password.');

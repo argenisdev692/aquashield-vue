@@ -4,22 +4,24 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
-use App\Actions\Auth\RecordFailedLoginAction;
-use App\Actions\Fortify\CreateNewUser;
+use App\Actions\Auth\VerifyPasswordAction;
 use App\Actions\Fortify\ResetUserPassword;
 use App\Actions\Fortify\UpdateUserPassword;
 use App\Actions\Fortify\UpdateUserProfileInformation;
+use App\Http\Responses\PasswordResetLinkRequestedResponse;
+use App\Http\Responses\PasswordResetRefusedResponse;
+use App\Models\Passkey;
 use App\Models\User;
 use App\Support\AccountAccess;
-use App\Support\AccountLockout;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
-use Illuminate\Validation\ValidationException;
 use Laravel\Fortify\Actions\RedirectIfTwoFactorAuthenticatable;
+use Laravel\Fortify\Contracts\FailedPasswordResetLinkRequestResponse;
+use Laravel\Fortify\Contracts\FailedPasswordResetResponse;
+use Laravel\Fortify\Contracts\SuccessfulPasswordResetLinkRequestResponse;
 use Laravel\Fortify\Features;
 use Laravel\Fortify\Fortify;
 use Laravel\Passkeys\Contracts\PasskeyUser;
@@ -32,7 +34,13 @@ class FortifyServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // Set before any provider boots: the package binds its route parameter
+        // to whatever model is configured at that point.
+        Passkeys::usePasskeyModel(Passkey::class);
+
+        $this->app->bind(FailedPasswordResetLinkRequestResponse::class, PasswordResetLinkRequestedResponse::class);
+        $this->app->bind(SuccessfulPasswordResetLinkRequestResponse::class, PasswordResetLinkRequestedResponse::class);
+        $this->app->bind(FailedPasswordResetResponse::class, PasswordResetRefusedResponse::class);
     }
 
     /**
@@ -40,49 +48,25 @@ class FortifyServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        Fortify::createUsersUsing(CreateNewUser::class);
         Fortify::updateUserProfileInformationUsing(UpdateUserProfileInformation::class);
         Fortify::updateUserPasswordsUsing(UpdateUserPassword::class);
         Fortify::resetUserPasswordsUsing(ResetUserPassword::class);
         Fortify::redirectUserForTwoFactorAuthenticationUsing(RedirectIfTwoFactorAuthenticatable::class);
 
         /*
-         * Password sign-in is the only transport where Fortify owns the
-         * credential check, so this is where the verified-email gate belongs.
-         * Returning null preserves Fortify's normal `auth.failed` path and its
-         * Failed event; an unverified account gets a dedicated 422 on `email`,
-         * which the login screen renders as an alert.
+         * Password sign-in is the only web transport where Fortify owns the
+         * credential check. An unknown account, a locked one and a wrong password
+         * all take Fortify's `auth.failed` path; the account state is explained
+         * only to someone who proved the password.
          */
         Fortify::authenticateUsing(function (Request $request): ?User {
-            $email = Str::lower((string) $request->input('email'));
-            $user = User::query()->where('email', $email)->first();
+            $user = app(VerifyPasswordAction::class)->execute(
+                User::query()->where('email', self::submittedEmail($request))->first(),
+                (string) $request->input('password'),
+            );
 
-            if (! $user instanceof User) {
+            if ($user === null) {
                 return null;
-            }
-
-            /*
-             * The durable lock is checked before the password: a locked account
-             * rejects even the correct credential for the rest of the hour.
-             * This is deliberately separate from the 5/min route limiter —
-             * the limiter bounds a burst, this bounds the account.
-             */
-            if (AccountLockout::active($user)) {
-                throw ValidationException::withMessages([
-                    'email' => AccountLockout::message($user),
-                ]);
-            }
-
-            if (! Hash::check((string) $request->input('password'), (string) $user->password)) {
-                app(RecordFailedLoginAction::class)->execute($user);
-
-                return null;
-            }
-
-            if (! $user->hasVerifiedEmail()) {
-                throw ValidationException::withMessages([
-                    'email' => __('Your email address is not verified. Check your inbox for the verification link, then sign in again.'),
-                ]);
             }
 
             AccountAccess::assertCanSignIn($user);
@@ -120,7 +104,7 @@ class FortifyServiceProvider extends ServiceProvider
         Fortify::twoFactorChallengeView(fn () => inertia('Auth/TwoFactorChallenge'));
 
         RateLimiter::for('login', function (Request $request) {
-            $throttleKey = Str::transliterate(Str::lower($request->input(Fortify::username())).'|'.$request->ip());
+            $throttleKey = Str::transliterate(self::submittedEmail($request).'|'.$request->ip());
 
             return [
                 Limit::perMinute(5)->by($throttleKey),
@@ -137,10 +121,16 @@ class FortifyServiceProvider extends ServiceProvider
 
         RateLimiter::for('passkeys', function (Request $request) {
             $credentialId = $request->input('credential.id');
+            $subject = is_string($credentialId) && $credentialId !== ''
+                ? $credentialId
+                : $request->session()->getId();
 
-            return Limit::perMinute(10)->by(
-                ($credentialId ?: $request->session()->getId()).'|'.$request->ip()
-            );
+            return [
+                Limit::perMinute(10)->by($subject.'|'.$request->ip()),
+                // The credential id is chosen by the client, so it cannot be the
+                // only bound.
+                Limit::perMinute(30)->by('passkeys-ip:'.$request->ip()),
+            ];
         });
 
         /*
@@ -152,29 +142,16 @@ class FortifyServiceProvider extends ServiceProvider
         config(['passkeys.redirect' => '/dashboard']);
 
         /*
-         * Passkey sign-in never reaches `authenticateUsing`, so the two gates
-         * that protect the password transport are repeated here. Without this,
-         * a passkey would be a way around the durable lockout — and around the
-         * verified-email gate, since an unverified account can still enrol one.
+         * Passkey sign-in never reaches `authenticateUsing`, so the account gate
+         * is repeated here. The password lock is not applied: a passkey cannot be
+         * guessed, and the lock must not let a stranger shut the owner out.
          */
         Passkeys::authorizeLoginUsing(function (Request $request, PasskeyUser $user): bool {
             if (! $user instanceof User) {
                 return false;
             }
 
-            if (AccountLockout::active($user)) {
-                throw ValidationException::withMessages([
-                    'credential' => AccountLockout::message($user),
-                ]);
-            }
-
-            if (! $user->hasVerifiedEmail()) {
-                throw ValidationException::withMessages([
-                    'credential' => __('Your email address is not verified. Check your inbox for the verification link, then sign in again.'),
-                ]);
-            }
-
-            AccountAccess::assertCanSignIn($user);
+            AccountAccess::assertCanSignIn($user, field: 'credential', lockout: false);
 
             return true;
         });
@@ -188,7 +165,7 @@ class FortifyServiceProvider extends ServiceProvider
          * throttle is the abuse control, not enumeration.
          */
         RateLimiter::for('otp-send', function (Request $request) {
-            $email = Str::lower((string) $request->input('email'));
+            $email = self::submittedEmail($request);
 
             return [
                 Limit::perMinute(3)->by($email.'|'.$request->ip()),
@@ -199,26 +176,21 @@ class FortifyServiceProvider extends ServiceProvider
         });
 
         RateLimiter::for('otp-verify', function (Request $request) {
-            // IP, not session id: a session id can rotate between the two
-            // steps, and the per-user attempt budget is already enforced by
-            // the package. The route throttle is the outer bound.
-            return Limit::perMinute(5)->by($request->ip());
+            // Staff may share one office address, so the tight budget follows the
+            // e-mail being verified and the address only has a wider ceiling. The
+            // package enforces its own per-account budget.
+            $email = $request->session()->get('otp.email');
+
+            return [
+                Limit::perMinute(5)->by('otp-verify:'.(is_string($email) ? $email : '').'|'.$request->ip()),
+                Limit::perMinute(30)->by('otp-verify-ip:'.$request->ip()),
+            ];
         });
 
-        /*
-         * Passwordless TOTP entry (email + authenticator code) and the API
-         * token surface. The web and API credentials are different transports,
-         * so each gets its own bucket; sharing one would let an API client
-         * exhaust a user's web login budget.
-         */
-        RateLimiter::for('authenticator-login', function (Request $request) {
-            $email = Str::lower((string) $request->input('email'));
-
-            return Limit::perMinute(5)->by($email.'|'.$request->ip());
-        });
-
+        // The web and API credentials are different transports, so each gets its
+        // own bucket: an API client cannot exhaust a user's web login budget.
         RateLimiter::for('api-login', function (Request $request) {
-            $email = Str::lower((string) $request->input('email'));
+            $email = self::submittedEmail($request);
 
             return [
                 Limit::perMinute(5)->by($email.'|'.$request->ip()),
@@ -233,5 +205,15 @@ class FortifyServiceProvider extends ServiceProvider
                 $user?->getAuthIdentifier() ?? $request->ip()
             );
         });
+    }
+
+    /**
+     * Limiters run before validation, so the input may still be any shape.
+     */
+    private static function submittedEmail(Request $request): string
+    {
+        $email = $request->input('email');
+
+        return is_string($email) ? Str::lower($email) : '';
     }
 }

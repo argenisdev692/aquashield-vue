@@ -9,6 +9,7 @@ use App\Jobs\SendSecurityAlert;
 use App\Models\User;
 use App\Support\AuthRequestContext;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
@@ -40,11 +41,6 @@ class UpdateUserPassword implements UpdatesUserPasswords
             'current_password.current_password' => __('The provided password does not match your current password.'),
         ])->validateWithBag('updatePassword');
 
-        $user->forceFill([
-            'password' => Hash::make($input['password']),
-            'must_change_password' => false,
-        ])->save();
-
         /*
          * A password change is a credential rotation: every API token and
          * every other web session must stop working. `logoutOtherDevices`
@@ -53,8 +49,15 @@ class UpdateUserPassword implements UpdatesUserPasswords
          * `AuthenticateSession` then evicts every session still carrying the
          * old hash.
          */
-        $user->tokens()->delete();
-        Auth::logoutOtherDevices($input['password']);
+        DB::transaction(function () use ($user, $input): void {
+            $user->forceFill([
+                'password' => Hash::make($input['password']),
+                'must_change_password' => false,
+            ])->save();
+
+            $user->tokens()->delete();
+            Auth::logoutOtherDevices($input['password']);
+        });
 
         $context = AuthRequestContext::properties();
 

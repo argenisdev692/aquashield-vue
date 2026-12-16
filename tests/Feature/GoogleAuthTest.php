@@ -5,10 +5,40 @@ declare(strict_types=1);
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Fortify\Actions\EnableTwoFactorAuthentication;
+use Laravel\Fortify\Fortify;
 use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\User as SocialiteUser;
+use PragmaRX\Google2FA\Google2FA;
 
 uses(RefreshDatabase::class);
+
+function fakeGoogleIdentity(string $id): void
+{
+    Socialite::shouldReceive('driver->user')->andReturn(
+        SocialiteUser::fake(['id' => $id, 'email' => 'ada@example.com'])
+            ->setRaw(['email_verified' => true]),
+    );
+}
+
+function lockedGoogleUserWithTwoFactor(): User
+{
+    $user = User::factory()->create(['email' => 'ada@example.com', 'google_id' => 'google-locked-2fa']);
+
+    app(EnableTwoFactorAuthentication::class)($user);
+    $user->forceFill(['two_factor_confirmed_at' => now(), 'locked_until' => now()->addHour()])->save();
+
+    fakeGoogleIdentity('google-locked-2fa');
+
+    return $user->refresh();
+}
+
+function currentAuthenticatorCode(User $user): string
+{
+    /** @var string $secret */
+    $secret = Fortify::currentEncrypter()->decrypt($user->two_factor_secret);
+
+    return (string) app(Google2FA::class)->getCurrentOtp($secret);
+}
 
 test('the google entry point redirects to google', function () {
     $this->get('/auth/google')->assertRedirectContains('accounts.google.com');
@@ -110,19 +140,51 @@ test('an unknown google identity is refused and never creates an account', funct
     $this->assertDatabaseMissing('users', ['email' => 'new-person@example.com']);
 });
 
-test('a locked google account is refused', function () {
-    User::factory()->create([
+// Google cannot be guessed, so a stranger failing passwords must not shut the owner out.
+test('a google identity signs in while the password lock is active', function () {
+    $user = User::factory()->create([
         'email' => 'ada@example.com',
         'google_id' => 'google-locked',
         'locked_until' => now()->addHour(),
     ]);
 
-    Socialite::shouldReceive('driver->user')->andReturn(
-        SocialiteUser::fake(['id' => 'google-locked', 'email' => 'ada@example.com'])
-            ->setRaw(['email_verified' => true]),
-    );
+    fakeGoogleIdentity('google-locked');
 
-    $this->get('/auth/google/callback')->assertRedirect('/login');
+    $this->get('/auth/google/callback')->assertRedirect('/dashboard');
+
+    $this->assertAuthenticatedAs($user);
+    expect($user->refresh()->locked_until)->toBeNull();
+});
+
+test('a locked account with two factor can finish a google sign-in', function () {
+    $user = lockedGoogleUserWithTwoFactor();
+
+    $this->get('/auth/google/callback')->assertRedirect('/two-factor-challenge');
+    $this->post('/two-factor-challenge', ['code' => currentAuthenticatorCode($user)])
+        ->assertRedirect('/dashboard');
+
+    $this->assertAuthenticatedAs($user);
+});
+
+// Wrong codes are not counted while locked, so these tries need their own ceiling.
+test('a locked account gets ten second-factor tries a day after google', function () {
+    $user = lockedGoogleUserWithTwoFactor();
+
+    foreach (range(1, 2) as $round) {
+        $this->get('/auth/google/callback');
+
+        foreach (range(1, 5) as $attempt) {
+            $this->post('/two-factor-challenge', ['code' => '000000']);
+        }
+
+        $this->travel(61)->seconds();
+    }
+
+    $this->get('/auth/google/callback');
+    $this->post('/two-factor-challenge', ['code' => currentAuthenticatorCode($user)])
+        ->assertRedirect(route('login'))
+        ->assertSessionHasErrors('email')
+        ->assertSessionMissing('login.id');
 
     $this->assertGuest();
 });

@@ -71,7 +71,6 @@ beforeEach(() => {
 const user = {
     uuid: 'user-1',
     terms_and_conditions: true,
-    registered_by_id: null,
     two_factor_enabled: false,
     permissions: [],
     name: 'Ada Lovelace',
@@ -212,14 +211,14 @@ describe('ConfirmPasswordDialog', () => {
 
 describe('PasskeySection', () => {
     const passkey = {
-        id: 1,
+        uuid: 'passkey-1',
         name: 'Work laptop',
         authenticator: null,
         created_at: null,
         last_used_at: null,
     };
 
-    const section = (remove: (id: number) => Promise<void>) =>
+    const section = (remove: (uuid: string) => Promise<void>) =>
         mount(PasskeySection, {
             attachTo: document.body,
             props: {
@@ -254,7 +253,7 @@ describe('PasskeySection', () => {
 
     it('asks for the password and then resumes the parked action', async () => {
         const remove = vi
-            .fn<(id: number) => Promise<void>>()
+            .fn<(uuid: string) => Promise<void>>()
             .mockRejectedValueOnce(new PasswordConfirmationRequiredError())
             .mockResolvedValue(undefined);
         const wrapper = section(remove);

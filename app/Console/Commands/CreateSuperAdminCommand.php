@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace App\Console\Commands;
 
+use App\Actions\Fortify\PasswordValidationRules;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
-use Illuminate\Validation\Rules\Password;
 use Modules\Users\Enums\UserStatus;
 use Shared\Domain\Enums\Role as RoleName;
 use Shared\Domain\Ports\AuditPort;
@@ -24,6 +24,8 @@ use Throwable;
  */
 final class CreateSuperAdminCommand extends Command
 {
+    use PasswordValidationRules;
+
     protected $signature = 'app:create-super-admin
         {--email= : Email address of the bootstrap administrator}
         {--first-name=Administrator : First name}
@@ -139,7 +141,7 @@ final class CreateSuperAdminCommand extends Command
 
         $validator = Validator::make(
             ['password' => $password],
-            ['password' => ['required', 'string', Password::min(8)->max(15)]],
+            ['password' => ['required', 'string', $this->passwordRule()]],
         );
 
         if ($validator->fails()) {

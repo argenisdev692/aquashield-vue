@@ -33,9 +33,9 @@ const { passkeys, adding, removingId, add, remove } = defineProps<{
     passkeys: Passkey[];
     supported: boolean;
     adding: boolean;
-    removingId: number | null;
+    removingId: string | null;
     add: (name: string) => Promise<void>;
-    remove: (id: number) => Promise<void>;
+    remove: (uuid: string) => Promise<void>;
     confirmPassword: (password: string) => Promise<void>;
     confirmWithPasskey: () => Promise<void>;
 }>();
@@ -113,7 +113,7 @@ const confirmRemove = (): void => {
     }
 
     void run(async () => {
-        await remove(current.id);
+        await remove(current.uuid);
         target.value = null;
         notice.value = 'Passkey removed.';
     });
@@ -190,7 +190,7 @@ const detail = (passkey: Passkey): string =>
                 <ul v-else class="flex flex-col gap-2">
                     <li
                         v-for="passkey in passkeys"
-                        :key="passkey.id"
+                        :key="passkey.uuid"
                         class="border-aq-shell-line flex flex-col gap-3 rounded-xl border p-3 sm:flex-row sm:items-center sm:justify-between"
                     >
                         <div class="min-w-0">
