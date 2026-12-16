@@ -69,6 +69,7 @@ export function useIdleSession(options: IdleSessionOptions): IdleSession {
 
     let lastActivity = Date.now();
     let lastHeartbeat = Date.now();
+    let heartbeatFailed = false;
     let published = 0;
     let warnedAt = 0;
     let deadline = 0;
@@ -132,8 +133,10 @@ export function useIdleSession(options: IdleSessionOptions): IdleSession {
 
         try {
             await post(options.keepAliveEndpoint);
+            heartbeatFailed = false;
         } catch {
-            // Transient: the next tick retries while the user remains active.
+            // Transient: retried after the next interval.
+            heartbeatFailed = true;
         }
     };
 
@@ -209,7 +212,11 @@ export function useIdleSession(options: IdleSessionOptions): IdleSession {
             // No heartbeat here. Every request restarts the server window, which
             // would extend the session without consent.
             openWarning(now);
-        } else if (now - lastHeartbeat >= HEARTBEAT_MS) {
+        } else if (
+            (lastActivity > lastHeartbeat || heartbeatFailed) &&
+            now - lastHeartbeat >= HEARTBEAT_MS
+        ) {
+            // Only after real activity: a beat restarts the server window.
             void heartbeat();
         }
     };

@@ -78,6 +78,9 @@ final class EnforceIdleSession
             Inertia::clearHistory();
 
             if ($request->header('X-Inertia') !== null) {
+                // The full visit that follows renders the sign-in page with the reason.
+                $session->flash('status', $reason);
+
                 return response()->noContent(409)->header('X-Inertia-Location', route('login'));
             }
 

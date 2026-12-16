@@ -144,7 +144,6 @@ const onSubmit = (): void => {
                 required
                 autofocus
                 autocomplete="new-password"
-                :maxlength="PASSWORD_MAX_LENGTH"
                 :hint="PASSWORD_HINT"
                 :model-value="form.password"
                 :error="errors.password"
@@ -195,7 +194,6 @@ const onSubmit = (): void => {
                 name="password_confirmation"
                 required
                 autocomplete="new-password"
-                :maxlength="PASSWORD_MAX_LENGTH"
                 :model-value="form.password_confirmation"
                 :error="errors.password_confirmation"
                 @update:model-value="setField('password_confirmation', $event)"

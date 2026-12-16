@@ -7,7 +7,10 @@ import { shallowRef } from 'vue';
 import { Head, router } from '@inertiajs/vue3';
 import AuthLayout from '@/layouts/AuthLayout.vue';
 import AppButton from '@/Components/Forms/AppButton.vue';
+import FormAlert from '@/Components/Forms/FormAlert.vue';
 import { useLogout } from '@/lib/auth';
+import { vAutofocus } from '@/lib/autofocus';
+import { useFormFailure } from '@/Modules/Auth/composables/useFormFailure';
 
 const { status = null, email = null } = defineProps<{
     status?: string | null;
@@ -16,6 +19,7 @@ const { status = null, email = null } = defineProps<{
 
 const resending = shallowRef(false);
 const logout = useLogout();
+const { failure, handlers } = useFormFailure();
 
 const resend = (): void => {
     if (resending.value) {
@@ -26,6 +30,7 @@ const resend = (): void => {
         '/email/verification-notification',
         {},
         {
+            ...handlers,
             preserveScroll: true,
             onStart: () => {
                 resending.value = true;
@@ -50,13 +55,15 @@ const resend = (): void => {
             A new verification link is on its way.
         </p>
 
-        <p class="text-aq-ink-muted text-sm leading-relaxed">
+        <!-- Focused on arrival, so a screen reader says what happens next. -->
+        <p v-autofocus="true" tabindex="-1" class="text-aq-ink-muted text-sm leading-relaxed">
             We sent a verification link to
             <span class="text-aq-ink font-semibold">{{ email ?? 'your inbox' }}</span
             >. Open it to activate your account, then come back to this tab.
         </p>
 
-        <form class="mt-5" @submit.prevent="resend">
+        <form class="mt-5 flex flex-col gap-3" @submit.prevent="resend">
+            <FormAlert :message="failure" />
             <AppButton type="submit" shine class="h-11 w-full" :loading="resending">
                 Resend verification email
             </AppButton>

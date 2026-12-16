@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import '@/test/observers';
+import { router } from '@inertiajs/vue3';
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Component } from 'vue';
@@ -7,8 +8,7 @@ import { a11yViolations } from '@/test/a11y';
 
 /**
  * The Fortify screens, mounted for real: each must render inside the auth shell
- * without structural accessibility violations, and the sign-in card must move
- * focus when it changes step.
+ * without structural accessibility violations.
  */
 vi.mock('@inertiajs/vue3', async (importOriginal) => ({
     ...(await importOriginal<typeof import('@inertiajs/vue3')>()),
@@ -39,14 +39,6 @@ const render = async (page: Component, props: Record<string, unknown> = {}) => {
     return wrapper;
 };
 
-const click = async (wrapper: Awaited<ReturnType<typeof render>>, label: string) => {
-    await wrapper
-        .findAll('button')
-        .find((button) => button.text() === label)!
-        .trigger('click');
-    await flushPromises();
-};
-
 const pages: [string, Component, Record<string, unknown>][] = [
     ['Login', Login, { canResetPassword: true }],
     ['ForgotPassword', ForgotPassword, { status: 'Sent.' }],
@@ -70,17 +62,13 @@ describe('auth pages', () => {
         15_000,
     );
 
-    it('focuses the first field and keeps the address across sign-in steps', async () => {
+    it('focuses the email field and links to the e-mail code page', async () => {
         const wrapper = await render(Login, { canResetPassword: true });
         const emailInput = () => wrapper.find<HTMLInputElement>('input[name="email"]');
 
         expect(document.activeElement).toBe(emailInput().element);
-        await emailInput().setValue('ada@example.com');
-        await click(wrapper, 'Email me a sign-in code');
-
-        expect(wrapper.find('h1').text()).toBe('Sign in with an email code');
-        expect(emailInput().element.value).toBe('ada@example.com');
-        expect(document.activeElement).toBe(emailInput().element);
+        const link = wrapper.findAll('a').find((a) => a.text() === 'Email me a sign-in code');
+        expect(link?.attributes('href')).toBe('/login/otp?reset=1');
     });
 
     it('shows each error once, beside its field, and focuses the first', async () => {
@@ -92,6 +80,54 @@ describe('auth pages', () => {
         expect(wrapper.text().split('Enter a valid email address')).toHaveLength(2);
         expect(wrapper.text()).not.toContain('Please fix');
         expect(document.activeElement).toBe(wrapper.find('input[name="email"]').element);
+    });
+
+    it('reports a pasted password that is too long instead of cutting it', async () => {
+        const wrapper = await render(ResetPassword, { token: 'token', email: 'ada@example.com' });
+        const password = wrapper.get('input[name="password"]');
+
+        // A `maxlength` would make the browser shorten a paste without saying so.
+        expect(password.attributes('maxlength')).toBeUndefined();
+        await password.setValue('a'.repeat(20));
+        await password.trigger('blur');
+        await flushPromises();
+
+        expect(wrapper.text()).toContain('Use at most 15 characters');
+    });
+
+    it('explains a rate limit by the form instead of opening the error page', async () => {
+        const visit = vi.spyOn(router, 'visit').mockImplementation(() => undefined);
+        const wrapper = await render(ForgotPassword);
+        await wrapper.get('input[name="email"]').setValue('ada@example.com');
+        await wrapper.get('form').trigger('submit');
+        await flushPromises();
+
+        const onHttpException = visit.mock.calls[0]![1]!.onHttpException!;
+        const response = { status: 429 } as Parameters<typeof onHttpException>[0];
+
+        expect(onHttpException(response)).toBe(false);
+        await flushPromises();
+        expect(wrapper.get('[data-form-alert]').text()).toContain('Too many attempts');
+        visit.mockRestore();
+    });
+
+    it('explains a refused code request on the step that has no code field', async () => {
+        const wrapper = await render(OtpLogin);
+        const { codeForm } = wrapper.vm as unknown as {
+            codeForm: { setError: (field: 'code', message: string) => void };
+        };
+
+        codeForm.setError('code', 'Request a new sign-in code first.');
+        await flushPromises();
+
+        expect(wrapper.get('[data-form-alert]').text()).toBe('Request a new sign-in code first.');
+    });
+
+    it('moves focus to the explanation on the verification page', async () => {
+        const wrapper = await render(VerifyEmail, { email: 'ada@example.com' });
+
+        expect(document.activeElement?.textContent).toContain('We sent a verification link');
+        expect(document.activeElement).toBe(wrapper.get('p[tabindex="-1"]').element);
     });
 
     it('says refused credentials once, above the form', async () => {

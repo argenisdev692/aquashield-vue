@@ -18,7 +18,9 @@ import {
     DialogTitle,
 } from '@/Components/ui/dialog';
 import { useZodForm } from '@/lib/forms';
+import { userMessage } from '@/lib/http';
 import { isWebAuthnSupported } from '@/lib/webauthn';
+import { PasskeyError } from '@/Modules/Auth/composables/usePasskeys';
 import { passwordGateSchema } from '@/Modules/Auth/schemas/password';
 
 const { confirmPassword, confirmWithPasskey = undefined } = defineProps<{
@@ -68,8 +70,9 @@ const run = async (
     try {
         await action();
     } catch (caught) {
+        // Only app errors carry copy a user can read; a dropped request does not.
         failure.value =
-            caught instanceof Error && caught.message !== '' ? caught.message : fallback;
+            caught instanceof PasskeyError ? caught.message : userMessage(caught, fallback);
 
         return;
     } finally {

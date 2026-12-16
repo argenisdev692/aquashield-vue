@@ -80,6 +80,26 @@ describe('useTwoFactorSettings', () => {
         expect(twoFactor.qrDataUrl.value).toBeNull();
     });
 
+    it('reads the setup key on request and forgets it once confirmed', async () => {
+        requestJson.mockImplementation((path) =>
+            Promise.resolve(
+                path === '/user/two-factor-secret-key'
+                    ? { secretKey: 'JBSWY3DPEHPK3PXP' }
+                    : { svg: '<svg></svg>' },
+            ),
+        );
+        const confirmed = shallowRef(false);
+        const twoFactor = run(shallowRef(true), confirmed);
+
+        expect(twoFactor.setupKey.value).toBeNull();
+        await twoFactor.loadSetupKey();
+        expect(twoFactor.setupKey.value).toBe('JBSWY3DPEHPK3PXP');
+
+        confirmed.value = true;
+        await nextTick();
+        expect(twoFactor.setupKey.value).toBeNull();
+    });
+
     it('forgets the recovery codes when two-factor is turned off', async () => {
         requestJson.mockResolvedValueOnce(['code-1']);
         const enabled = shallowRef(true);

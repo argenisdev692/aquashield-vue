@@ -146,6 +146,27 @@ describe('Settings/Profile', () => {
     });
 });
 
+describe('two-factor setup', () => {
+    it('offers the setup key as text to someone who cannot scan', async () => {
+        requestJson.mockImplementation((url) =>
+            Promise.resolve(
+                url === '/user/two-factor-secret-key'
+                    ? { secretKey: 'JBSWY3DPEHPK3PXP' }
+                    : { svg: '<svg></svg>' },
+            ),
+        );
+        window.location.hash = '#security';
+        mount(Profile, { attachTo: document.body, props: { ...props, twoFactorEnabled: true } });
+        await flushPromises();
+
+        byText('Can’t scan? Show setup key').click();
+        await flushPromises();
+
+        expect(document.body.textContent).toContain('JBSWY3DPEHPK3PXP');
+        expect(await a11yViolations(document.body)).toEqual([]);
+    });
+});
+
 describe('profile photo removal', () => {
     it('announces the removal of a saved photo, which the model alone cannot', async () => {
         const wrapper = mount(AvatarCropperField, {
@@ -201,11 +222,21 @@ describe('ConfirmPasswordDialog', () => {
     });
 
     it('stays open and explains a rejected password', async () => {
-        const wrapper = await open(() => Promise.reject(new Error('The password is incorrect.')));
+        const wrapper = await open(() =>
+            Promise.reject(new HttpRequestError('The password is incorrect.', 422)),
+        );
         await send();
 
         expect(document.body.textContent).toContain('The password is incorrect.');
         expect(wrapper.emitted('confirmed')).toBeUndefined();
+    });
+
+    it('never shows the text of a failed request', async () => {
+        await open(() => Promise.reject(new TypeError('Failed to fetch')));
+        await send();
+
+        expect(document.body.textContent).toContain('The password could not be confirmed.');
+        expect(document.body.textContent).not.toContain('Failed to fetch');
     });
 });
 

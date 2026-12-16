@@ -18,7 +18,7 @@ import {
 import { useTheme } from '@/lib/theme';
 
 export function useAppCommands(currentPath: ComputedRef<string>): ComputedRef<Command[]> {
-    const page = usePage<{ canManageStaff?: boolean; canManageAccess?: boolean }>();
+    const page = usePage();
     const { isDark, toggleTheme } = useTheme();
     const logout = useLogout();
 

@@ -1,5 +1,5 @@
 import { onScopeDispose, readonly, shallowRef } from 'vue';
-import { xsrfToken, userMessage } from '@/lib/http';
+import { HttpRequestError, requestJson, userMessage } from '@/lib/http';
 import { isWebAuthnSupported, parseVerificationOptions, serialiseAssertion } from '@/lib/webauthn';
 
 /**
@@ -38,31 +38,23 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
     typeof value === 'object' && value !== null;
 
 const NETWORK_ERROR = 'The network request failed. Check your connection and try again.';
+const REFUSED = 'The passkey could not be verified. Try again.';
 
-const errorMessage = (payload: unknown, status: number): string => {
-    /*
-     * A 5xx body can carry an exception message (and, with APP_DEBUG, paths or
-     * SQL). `lib/http.ts` never surfaces it; this transport must not either.
-     */
-    if (status < 500 && isRecord(payload)) {
-        const errors = payload.errors;
-
-        if (isRecord(errors)) {
-            for (const value of Object.values(errors)) {
-                if (Array.isArray(value) && typeof value[0] === 'string') {
-                    return value[0];
-                }
-            }
-        }
-
-        if (typeof payload.message === 'string' && payload.message !== '') {
-            return payload.message;
-        }
+/** A 422 names its field; a 5xx never prints what the server said. */
+const failureMessage = (cause: unknown): string => {
+    if (!(cause instanceof HttpRequestError)) {
+        return NETWORK_ERROR;
     }
 
-    return status === 429
-        ? 'Too many attempts. Wait a minute and try again.'
-        : 'The passkey could not be verified. Try again.';
+    if (cause.status === 429) {
+        return 'Too many attempts. Wait a minute and try again.';
+    }
+
+    if (cause.status >= 500) {
+        return REFUSED;
+    }
+
+    return Object.values(cause.fieldErrors)[0] ?? cause.message;
 };
 
 /** A DOMException name is the only reliable signal a browser gives us here. */
@@ -80,7 +72,7 @@ const describe = (error: unknown): string => {
         }
     }
 
-    return userMessage(error, 'The passkey could not be verified. Try again.');
+    return userMessage(error, REFUSED);
 };
 
 /**
@@ -136,34 +128,20 @@ export function usePasskeyLogin() {
     };
 
     const loadOptions = async (signal?: AbortSignal): Promise<OptionsResult> => {
-        let response: Response;
+        let payload: unknown;
 
         // The challenge is small; a hung request must not disable the button
         // forever. Cancellation (unmount / explicit button) still wins.
-        const timeout = AbortSignal.timeout(15_000);
-        const requestSignal = signal === undefined ? timeout : AbortSignal.any([signal, timeout]);
-
         try {
-            response = await fetch('/passkeys/login/options', {
-                credentials: 'same-origin',
-                headers: {
-                    Accept: 'application/json',
-                    'X-Requested-With': 'XMLHttpRequest',
-                },
-                signal: requestSignal,
-            });
-        } catch {
+            payload = await requestJson('/passkeys/login/options', { signal, timeoutMs: 15_000 });
+        } catch (caught) {
             // The caller decides whether a failed challenge is worth showing:
             // an explicit button deserves copy, an ambient autofill attempt
             // does not.
-            return { ok: false, message: NETWORK_ERROR };
+            return { ok: false, message: failureMessage(caught) };
         }
 
-        if (!response.ok) {
-            return { ok: false, message: errorMessage(null, response.status) };
-        }
-
-        const publicKey = parseVerificationOptions(await response.json().catch(() => null));
+        const publicKey = parseVerificationOptions(payload);
 
         if (publicKey === null) {
             return { ok: false, message: 'The server returned an unexpected passkey challenge.' };
@@ -197,40 +175,24 @@ export function usePasskeyLogin() {
             return null;
         }
 
-        let response: Response;
-
-        // Same outer bound as the challenge request; the explicit signal
-        // cancels the POST when the card moves on.
-        const timeout = AbortSignal.timeout(30_000);
-        const requestSignal = signal === undefined ? timeout : AbortSignal.any([signal, timeout]);
+        let payload: unknown;
 
         try {
-            response = await fetch('/passkeys/login', {
+            /*
+             * The POST is part of the ceremony: unmounting or stepping back
+             * from the card must not leave an authentication request in flight
+             * that the page will ignore.
+             */
+            payload = await requestJson('/passkeys/login', {
                 method: 'POST',
-                credentials: 'same-origin',
-                headers: {
-                    Accept: 'application/json',
-                    'Content-Type': 'application/json',
-                    'X-Requested-With': 'XMLHttpRequest',
-                    'X-XSRF-TOKEN': xsrfToken(),
-                },
-                body: JSON.stringify({
-                    credential: serialised,
-                    remember: false,
-                }),
-                /*
-                 * The POST is part of the ceremony: unmounting or stepping
-                 * back from the card must not leave an authentication request
-                 * in flight that the page will ignore.
-                 */
-                signal: requestSignal,
+                body: { credential: serialised, remember: false },
+                signal,
+                timeoutMs: 30_000,
             });
-        } catch {
-            if (signal?.aborted) {
-                return null;
+        } catch (caught) {
+            if (!signal?.aborted) {
+                setError(failureMessage(caught));
             }
-
-            setError(NETWORK_ERROR);
 
             return null;
         }
@@ -239,10 +201,8 @@ export function usePasskeyLogin() {
             return null;
         }
 
-        const payload: unknown = await response.json().catch(() => null);
-
-        if (!response.ok || !isRecord(payload) || typeof payload.redirect !== 'string') {
-            setError(errorMessage(payload, response.status));
+        if (!isRecord(payload) || typeof payload.redirect !== 'string') {
+            setError(REFUSED);
 
             return null;
         }

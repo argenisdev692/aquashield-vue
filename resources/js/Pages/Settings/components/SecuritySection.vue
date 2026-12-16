@@ -51,6 +51,9 @@ const {
     recoveryLoading,
     recoveryError,
     actionPending,
+    setupKey,
+    setupKeyLoading,
+    loadSetupKey,
     enable,
     disable,
     confirm,
@@ -144,24 +147,40 @@ const onRetryQr = (): void => {
     }
 };
 
-const copied = shallowRef(false);
+const onShowSetupKey = (): void => void run(loadSetupKey);
+
+const copied = shallowRef<'codes' | 'key' | null>(null);
 const { start: resetCopied } = useTimeoutFn(
     () => {
-        copied.value = false;
+        copied.value = null;
     },
     2000,
     { immediate: false },
 );
 
-const copyCodes = async (): Promise<void> => {
+const copy = async (what: 'codes' | 'key', text: string, refusal: string): Promise<void> => {
     try {
-        await navigator.clipboard.writeText((recoveryCodes.value ?? []).join('\n'));
-        copied.value = true;
+        await navigator.clipboard.writeText(text);
+        copied.value = what;
         resetCopied();
     } catch {
-        failure.value = 'The recovery codes could not be copied. Select them and copy manually.';
+        failure.value = refusal;
     }
 };
+
+const copyCodes = (): Promise<void> =>
+    copy(
+        'codes',
+        (recoveryCodes.value ?? []).join('\n'),
+        'The recovery codes could not be copied. Select them and copy manually.',
+    );
+
+const copySetupKey = (): Promise<void> =>
+    copy(
+        'key',
+        setupKey.value ?? '',
+        'The setup key could not be copied. Select it and copy manually.',
+    );
 
 const downloadCodes = (): void => {
     const text = `${(recoveryCodes.value ?? []).join('\n')}\n`;
@@ -292,6 +311,29 @@ const status = computed<{ variant: TagVariant; short: string; long: string }>(()
                     <p class="text-surface-600 dark:text-surface-300 text-center text-xs">
                         Scan with your authenticator app.
                     </p>
+                    <Button
+                        v-if="setupKey === null"
+                        variant="ghost"
+                        size="sm"
+                        :disabled="setupKeyLoading"
+                        @click="onShowSetupKey"
+                    >
+                        {{ setupKeyLoading ? 'Loading key…' : 'Can’t scan? Show setup key' }}
+                    </Button>
+                    <div v-else class="flex w-full flex-col items-center gap-2">
+                        <p class="text-surface-600 dark:text-surface-300 text-center text-xs">
+                            Or type this key into the app:
+                        </p>
+                        <code
+                            class="border-aq-shell-line bg-surface-0 text-surface-800 dark:bg-surface-950/50 dark:text-surface-100 block w-full rounded-lg border px-2 py-1.5 text-center font-mono text-xs break-all select-all"
+                        >
+                            {{ setupKey }}
+                        </code>
+                        <Button variant="outline" size="sm" @click="copySetupKey">
+                            <Copy class="size-4" aria-hidden="true" />
+                            {{ copied === 'key' ? 'Copied' : 'Copy key' }}
+                        </Button>
+                    </div>
                 </div>
 
                 <form class="flex flex-col gap-4" novalidate @submit.prevent="onConfirmCode">
@@ -380,7 +422,7 @@ const status = computed<{ variant: TagVariant; short: string; long: string }>(()
                     <template v-else>
                         <Button variant="outline" @click="copyCodes">
                             <Copy class="size-4" aria-hidden="true" />
-                            {{ copied ? 'Copied' : 'Copy all' }}
+                            {{ copied === 'codes' ? 'Copied' : 'Copy all' }}
                         </Button>
                         <Button variant="outline" @click="downloadCodes">
                             <Download class="size-4" aria-hidden="true" />

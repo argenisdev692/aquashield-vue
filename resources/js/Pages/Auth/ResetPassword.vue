@@ -2,10 +2,12 @@
 import { Head } from '@inertiajs/vue3';
 import AuthLayout from '@/layouts/AuthLayout.vue';
 import AppButton from '@/Components/Forms/AppButton.vue';
+import FormAlert from '@/Components/Forms/FormAlert.vue';
 import PasswordField from '@/Components/Forms/PasswordField.vue';
 import TextField from '@/Components/Forms/TextField.vue';
-import { PASSWORD_HINT, PASSWORD_MAX_LENGTH } from '@/lib/auth';
+import { PASSWORD_HINT } from '@/lib/auth';
 import { useFocusFirstInvalid, useZodForm } from '@/lib/forms';
+import { useFormFailure } from '@/Modules/Auth/composables/useFormFailure';
 import { resetPasswordSchema } from '@/Modules/Auth/schemas/password';
 
 const { email = null, token } = defineProps<{ email?: string | null; token: string }>();
@@ -15,10 +17,12 @@ const { form, errors, submit, submitAttempts, touch, clearError } = useZodForm({
     schema: resetPasswordSchema,
 });
 useFocusFirstInvalid(submitAttempts, errors);
+const { failure, handlers } = useFormFailure();
 
 const reset = (): void =>
     submit(() =>
         form.post('/reset-password', {
+            ...handlers,
             onFinish: () => form.reset('password', 'password_confirmation'),
         }),
     );
@@ -29,6 +33,7 @@ const reset = (): void =>
         <Head title="Reset password" />
 
         <form class="flex flex-col gap-4" novalidate @submit.prevent="reset">
+            <FormAlert :message="failure" />
             <TextField
                 v-model="form.email"
                 label="Email"
@@ -47,7 +52,6 @@ const reset = (): void =>
                 autocomplete="new-password"
                 required
                 :hint="PASSWORD_HINT"
-                :maxlength="PASSWORD_MAX_LENGTH"
                 :error="errors.password"
                 @update:model-value="clearError('password')"
                 @blur="touch('password')"
@@ -58,7 +62,6 @@ const reset = (): void =>
                 name="password_confirmation"
                 autocomplete="new-password"
                 required
-                :maxlength="PASSWORD_MAX_LENGTH"
                 :error="errors.password_confirmation"
                 @update:model-value="clearError('password_confirmation')"
                 @blur="touch('password_confirmation')"

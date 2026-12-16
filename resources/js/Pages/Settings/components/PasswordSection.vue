@@ -3,7 +3,7 @@
 import { computed } from 'vue';
 import FormErrorSummary from '@/Components/Forms/FormErrorSummary.vue';
 import PasswordField from '@/Components/Forms/PasswordField.vue';
-import { PASSWORD_HINT, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '@/lib/auth';
+import { PASSWORD_HINT, PASSWORD_MIN_LENGTH } from '@/lib/auth';
 import type { FormErrorMap } from '@/lib/forms';
 import { cn } from '@/lib/utils';
 import type { UpdatePasswordForm } from '@/Modules/Users/schemas/profileSettings';
@@ -79,7 +79,6 @@ const barTone = (step: number): string => {
             required
             autocomplete="new-password"
             :minlength="PASSWORD_MIN_LENGTH"
-            :maxlength="PASSWORD_MAX_LENGTH"
             :hint="PASSWORD_HINT"
             :model-value="values.password"
             :error="errors.password"
@@ -109,7 +108,6 @@ const barTone = (step: number): string => {
             required
             autocomplete="new-password"
             :minlength="PASSWORD_MIN_LENGTH"
-            :maxlength="PASSWORD_MAX_LENGTH"
             :model-value="values.password_confirmation"
             :error="errors.password_confirmation"
             @update:model-value="emit('change', 'password_confirmation', $event)"

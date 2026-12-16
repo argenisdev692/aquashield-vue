@@ -49,6 +49,7 @@ export const userMessage = (cause: unknown, fallback: string): string =>
 
 export interface JsonRequestOptions {
     method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+    /** Sent as JSON, except `FormData`, which the browser encodes itself. */
     body?: unknown;
     signal?: AbortSignal;
     /**
@@ -116,7 +117,12 @@ export async function requestJson(
         headers['X-XSRF-TOKEN'] = xsrfToken();
     }
 
-    if (options.body !== undefined) {
+    const body =
+        options.body === undefined || options.body instanceof FormData
+            ? options.body
+            : JSON.stringify(options.body);
+
+    if (typeof body === 'string') {
         headers['Content-Type'] = 'application/json';
     }
 
@@ -131,7 +137,7 @@ export async function requestJson(
             method,
             credentials: 'same-origin',
             headers,
-            body: options.body === undefined ? undefined : JSON.stringify(options.body),
+            body,
             signal,
         });
     } catch (caught) {

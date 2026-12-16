@@ -69,7 +69,6 @@ const masked = shallowRef(true);
                 class="text-surface-500 hover:text-surface-700 focus-visible:text-surface-700 focus-visible:outline-aq-focus dark:text-surface-300 dark:hover:text-surface-200 dark:focus-visible:text-surface-200 absolute inset-y-0 end-0 flex items-center rounded-e-md px-3 transition-colors duration-150 focus-visible:outline-2 focus-visible:-outline-offset-2 disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-none"
                 :disabled="disabled"
                 :aria-label="masked ? 'Show password' : 'Hide password'"
-                :aria-pressed="!masked"
                 @click="masked = !masked"
             >
                 <Eye v-if="masked" class="size-4" aria-hidden="true" />

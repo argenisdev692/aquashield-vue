@@ -13,7 +13,7 @@ import StickyFormBar from '@/Components/Forms/StickyFormBar.vue';
 import SwitchField from '@/Components/Forms/SwitchField.vue';
 import PageHeader from '@/Components/PageHeader.vue';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/Components/ui/card';
-import { PASSWORD_HINT, PASSWORD_MAX_LENGTH } from '@/lib/auth';
+import { PASSWORD_HINT } from '@/lib/auth';
 import { useFocusFirstInvalid, useUnsavedChangesWarning, useZodForm } from '@/lib/forms';
 import { useUserAvailability } from '@/Modules/Users/composables/useUserAvailability';
 import {
@@ -176,7 +176,6 @@ const onSubmit = (): void => {
                         name="temporary_password"
                         required
                         autocomplete="new-password"
-                        :maxlength="PASSWORD_MAX_LENGTH"
                         :hint="PASSWORD_HINT"
                         :model-value="form.temporary_password"
                         :error="errors.temporary_password"
@@ -188,7 +187,6 @@ const onSubmit = (): void => {
                         name="temporary_password_confirmation"
                         required
                         autocomplete="new-password"
-                        :maxlength="PASSWORD_MAX_LENGTH"
                         :model-value="form.temporary_password_confirmation"
                         :error="errors.temporary_password_confirmation"
                         @update:model-value="setField('temporary_password_confirmation', $event)"

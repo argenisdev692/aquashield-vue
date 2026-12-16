@@ -21,7 +21,7 @@ const SURFACE = {
     color: 'var(--foreground)',
 };
 
-const page = usePage<{ flash?: { status?: string | null; error?: string | null } }>();
+const page = usePage();
 const { isDark } = useTheme();
 
 // After mount, so the Toaster is already listening when the first flash is shown.

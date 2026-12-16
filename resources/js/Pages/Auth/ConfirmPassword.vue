@@ -3,9 +3,11 @@
 import { Head } from '@inertiajs/vue3';
 import AuthLayout from '@/layouts/AuthLayout.vue';
 import AppButton from '@/Components/Forms/AppButton.vue';
+import FormAlert from '@/Components/Forms/FormAlert.vue';
 import PasswordField from '@/Components/Forms/PasswordField.vue';
 import { useLogout } from '@/lib/auth';
 import { useFocusFirstInvalid, useZodForm } from '@/lib/forms';
+import { useFormFailure } from '@/Modules/Auth/composables/useFormFailure';
 import { confirmPasswordSchema } from '@/Modules/Auth/schemas/password';
 
 const { form, errors, submit, submitAttempts, touch, clearError } = useZodForm({
@@ -14,10 +16,12 @@ const { form, errors, submit, submitAttempts, touch, clearError } = useZodForm({
 });
 useFocusFirstInvalid(submitAttempts, errors);
 const logout = useLogout();
+const { failure, handlers } = useFormFailure();
 
 const confirm = (): void =>
     submit(() =>
         form.post('/user/confirm-password', {
+            ...handlers,
             preserveScroll: true,
             // Never leave the credential in the DOM after an attempt.
             onFinish: () => form.reset('password'),
@@ -34,6 +38,7 @@ const confirm = (): void =>
         <Head title="Confirm password" />
 
         <form class="flex flex-col gap-4" novalidate @submit.prevent="confirm">
+            <FormAlert :message="failure" />
             <PasswordField
                 v-model="form.password"
                 label="Password"

@@ -12,14 +12,4 @@ export const loginSchema = z.object({
     password: z.string().min(1, 'Enter your password'),
 });
 
-export const emailCodeSchema = z.object({
-    email: z.email('Enter a valid email address'),
-});
-
-export const signInCodeSchema = z.object({
-    code: z.string().regex(/^\d{6}$/, 'Enter the 6-digit code'),
-});
-
 export type LoginForm = z.infer<typeof loginSchema>;
-export type EmailCodeForm = z.infer<typeof emailCodeSchema>;
-export type SignInCodeForm = z.infer<typeof signInCodeSchema>;

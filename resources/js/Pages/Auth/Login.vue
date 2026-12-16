@@ -1,23 +1,21 @@
 <script setup lang="ts">
 /**
  * Sign in: password first, passkey directly under it (also offered through
- * WebAuthn autofill on the email field), then the e-mail code. An authenticator
- * app is a second factor only, so it has no entry here.
+ * WebAuthn autofill on the email field), then a link to the e-mail code page. An
+ * authenticator app is a second factor only, so it has no entry here.
  */
-import { computed, onBeforeUnmount, onWatcherCleanup, shallowRef, watch } from 'vue';
+import { onBeforeUnmount, onMounted } from 'vue';
 import { Head, Link, router } from '@inertiajs/vue3';
 import { KeyRound, Mail } from '@lucide/vue';
 import AuthLayout from '@/layouts/AuthLayout.vue';
 import AppButton from '@/Components/Forms/AppButton.vue';
 import FormAlert from '@/Components/Forms/FormAlert.vue';
-import OtpField from '@/Components/Forms/OtpField.vue';
 import PasswordField from '@/Components/Forms/PasswordField.vue';
 import TextField from '@/Components/Forms/TextField.vue';
 import { useFocusFirstInvalid, useZodForm } from '@/lib/forms';
-import { useEmailCodeLogin } from '@/Modules/Auth/composables/useEmailCodeLogin';
+import { useFormFailure } from '@/Modules/Auth/composables/useFormFailure';
 import { usePasskeyLogin } from '@/Modules/Auth/composables/usePasskeyLogin';
-import { emailCodeSchema, loginSchema, signInCodeSchema } from '@/Modules/Auth/schemas/login';
-import BackToSignIn from './components/BackToSignIn.vue';
+import { loginSchema } from '@/Modules/Auth/schemas/login';
 import GoogleButton from './components/GoogleButton.vue';
 import MethodOption from './components/MethodOption.vue';
 
@@ -30,10 +28,6 @@ const {
     status?: string | null;
     demoCredentials?: { email: string; password: string; name: string } | null;
 }>();
-
-type AuthStep = 'password' | 'email-code';
-
-const step = shallowRef<AuthStep>('password');
 
 const {
     form: loginForm,
@@ -49,55 +43,13 @@ const {
     },
     schema: loginSchema,
 });
-
-const {
-    step: emailCodeStep,
-    email: emailCodeEmail,
-    error: emailCodeError,
-    sending: emailCodeSending,
-    verifying: emailCodeVerifying,
-    send: sendEmailCode,
-    verify: verifyEmailCode,
-    reset: resetEmailCode,
-} = useEmailCodeLogin();
-
-const {
-    form: emailCodeForm,
-    errors: emailCodeErrors,
-    submit: submitEmailCode,
-    submitAttempts: emailCodeAttempts,
-    touch: touchEmailCode,
-    clearError: clearEmailCodeError,
-} = useZodForm({ initial: { email: demoCredentials?.email ?? '' }, schema: emailCodeSchema });
-
-const {
-    form: codeForm,
-    errors: codeErrors,
-    submit: submitCode,
-    submitAttempts: codeAttempts,
-    touch: touchCode,
-    clearError: clearCodeError,
-} = useZodForm({ initial: { code: '' }, schema: signInCodeSchema });
-
 useFocusFirstInvalid(loginAttempts, loginErrors);
-useFocusFirstInvalid(emailCodeAttempts, emailCodeErrors);
-useFocusFirstInvalid(codeAttempts, codeErrors);
 
-// One address for every transport, so it is never typed twice.
-const email = computed({
-    get: () => loginForm.email,
-    set: (value: string) => {
-        loginForm.email = value;
-        emailCodeForm.email = value;
-        clearLoginError('email');
-        clearEmailCodeError('email');
-    },
-});
+const { failure, handlers } = useFormFailure();
 
 const {
     authenticating: passkeyBusy,
     error: passkeyError,
-    clearError: clearPasskeyError,
     signIn: passkeySignIn,
     startAutofill,
     cancelAutofill,
@@ -115,82 +67,60 @@ const follow = (result: { redirect: string } | null): void => {
     }
 };
 
-// WebAuthn conditional UI runs on the password step only.
-watch(
-    step,
-    (current) => {
-        if (current !== 'password') {
-            return;
-        }
+/*
+ * WebAuthn conditional UI. A password attempt or the passkey button ends it, so
+ * both arm it again when they do not sign the visitor in.
+ */
+const armAutofill = (): void => {
+    if (mounted) {
+        void startAutofill().then(follow);
+    }
+};
+onMounted(armAutofill);
 
-        let active = true;
-        void startAutofill().then((result) => {
-            if (active) {
-                follow(result);
-            }
-        });
-        onWatcherCleanup(() => {
-            active = false;
-            cancelAutofill();
-        });
-    },
-    { immediate: true },
-);
-
-const login = (): void => {
-    cancelAutofill();
-    submitLogin(() =>
+const login = (): void =>
+    submitLogin(() => {
+        cancelAutofill();
         loginForm.post('/login', {
+            ...handlers,
             preserveScroll: true,
-            onFinish: () => loginForm.reset('password'),
-        }),
-    );
+            onFinish: () => {
+                loginForm.reset('password');
+
+                if (!loginForm.wasSuccessful) {
+                    armAutofill();
+                }
+            },
+        });
+    });
+
+const signInWithPasskey = async (): Promise<void> => {
+    const result = await passkeySignIn();
+
+    if (result === null) {
+        armAutofill();
+
+        return;
+    }
+
+    follow(result);
 };
 
 const fillDemo = (): void => {
     if (demoCredentials) {
-        email.value = demoCredentials.email;
+        loginForm.email = demoCredentials.email;
         loginForm.password = demoCredentials.password;
+        clearLoginError('email');
+        clearLoginError('password');
     }
 };
-
-const sendCode = (): void => submitEmailCode(() => void sendEmailCode(emailCodeForm.email));
-
-const verifyCode = (): void => submitCode(() => void verifyEmailCode(codeForm.code).then(follow));
-
-const startOver = (): void => {
-    resetEmailCode();
-    codeForm.reset('code');
-};
-
-const goTo = (next: AuthStep): void => {
-    startOver();
-    clearPasskeyError();
-    step.value = next;
-};
-
-const heading = computed(() => {
-    if (step.value === 'email-code') {
-        return emailCodeStep.value === 'email'
-            ? {
-                  title: 'Sign in with an email code',
-                  subtitle: 'We will send a six-digit code to your inbox',
-              }
-            : {
-                  title: 'Check your email',
-                  subtitle: `Enter the code sent to ${emailCodeEmail.value || email.value}`,
-              };
-    }
-
-    return { title: 'Sign in', subtitle: 'Access your account' };
-});
 
 const linkClass =
     'rounded-sm text-sm font-medium text-aq-accent transition-colors hover:text-aq-accent-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-aq-accent motion-reduce:transition-none';
 </script>
 
 <template>
-    <AuthLayout :title="heading.title" :subtitle="heading.subtitle" width="md" align="start">
+    <AuthLayout title="Sign in" subtitle="Access your account" width="md" align="start">
         <Head title="Sign in" />
 
         <p
@@ -201,162 +131,93 @@ const linkClass =
             {{ status }}
         </p>
 
-        <template v-if="step === 'password'">
+        <div
+            v-if="demoCredentials"
+            class="border-aq-line bg-aq-elevated/60 mb-4 rounded-xl border p-4"
+        >
             <div
-                v-if="demoCredentials"
-                class="border-aq-line bg-aq-elevated/60 mb-4 rounded-xl border p-4"
+                class="mb-2 flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3"
             >
-                <div
-                    class="mb-2 flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3"
+                <span class="text-aq-ink-muted text-xs font-semibold tracking-wide uppercase">
+                    Demo credentials
+                </span>
+                <button
+                    type="button"
+                    class="border-aq-line text-aq-accent hover:bg-aq-overlay/60 focus-visible:outline-aq-accent rounded-lg border px-3 py-1 text-xs font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 motion-reduce:transition-none"
+                    @click="fillDemo"
                 >
-                    <span class="text-aq-ink-muted text-xs font-semibold tracking-wide uppercase">
-                        Demo credentials
-                    </span>
-                    <button
-                        type="button"
-                        class="border-aq-line text-aq-accent hover:bg-aq-overlay/60 focus-visible:outline-aq-accent rounded-lg border px-3 py-1 text-xs font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 motion-reduce:transition-none"
-                        @click="fillDemo"
-                    >
-                        Fill demo credentials
-                    </button>
-                </div>
-                <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
-                    <dt class="text-aq-ink-muted">Email</dt>
-                    <dd class="text-aq-ink font-mono">{{ demoCredentials.email }}</dd>
-                    <dt class="text-aq-ink-muted">Password</dt>
-                    <dd class="text-aq-ink font-mono">{{ demoCredentials.password }}</dd>
-                    <dt class="text-aq-ink-muted">Name</dt>
-                    <dd class="text-aq-ink font-mono">{{ demoCredentials.name }}</dd>
-                </dl>
-            </div>
-
-            <GoogleButton />
-
-            <div class="my-5 flex items-center gap-3" aria-hidden="true">
-                <span class="bg-aq-line h-px grow" />
-                <span class="text-aq-ink-muted text-xs tracking-wide">or</span>
-                <span class="bg-aq-line h-px grow" />
-            </div>
-
-            <form class="flex flex-col gap-4" novalidate @submit.prevent="login">
-                <!-- Refused credentials are about the attempt, not about the email field. -->
-                <FormAlert :message="loginForm.errors.email" />
-                <!-- Both tokens: `webauthn` alone would hide the field from password managers. -->
-                <TextField
-                    v-model="email"
-                    label="Email"
-                    name="email"
-                    type="email"
-                    autocomplete="username webauthn"
-                    required
-                    autofocus
-                    :error="loginForm.errors.email ? undefined : loginErrors.email"
-                    @blur="touchLogin('email')"
-                />
-                <PasswordField
-                    v-model="loginForm.password"
-                    label="Password"
-                    name="password"
-                    required
-                    :error="loginErrors.password"
-                    @update:model-value="clearLoginError('password')"
-                    @blur="touchLogin('password')"
-                />
-                <div v-if="canResetPassword" class="flex justify-end">
-                    <Link href="/forgot-password" :class="linkClass"> Forgot password? </Link>
-                </div>
-                <AppButton type="submit" shine class="h-11 w-full" :loading="loginForm.processing">
-                    Sign in
-                </AppButton>
-            </form>
-
-            <div class="border-aq-line my-5 border-t" aria-hidden="true" />
-
-            <button
-                type="button"
-                :disabled="passkeyBusy"
-                :aria-busy="passkeyBusy || undefined"
-                class="border-aq-line bg-aq-elevated/40 text-aq-ink hover:border-aq-line-strong hover:bg-aq-overlay/60 focus-visible:outline-aq-accent flex h-11 w-full items-center justify-center gap-2.5 rounded-xl border text-sm font-semibold transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-wait disabled:opacity-70 motion-reduce:transition-none"
-                @click="passkeySignIn().then(follow)"
-            >
-                <KeyRound aria-hidden="true" class="size-4 shrink-0" />
-                {{ passkeyBusy ? 'Waiting for your passkey…' : 'Sign in with a passkey' }}
-            </button>
-            <p
-                v-if="passkeyError"
-                role="alert"
-                class="text-aq-danger-strong mt-2 text-sm font-medium"
-            >
-                {{ passkeyError }}
-            </p>
-
-            <div class="mt-2">
-                <MethodOption
-                    :icon="Mail"
-                    label="Email me a sign-in code"
-                    @choose="goTo('email-code')"
-                />
-            </div>
-        </template>
-
-        <template v-else-if="step === 'email-code' && emailCodeStep === 'email'">
-            <BackToSignIn @back="goTo('password')" />
-            <form class="flex flex-col gap-4" novalidate @submit.prevent="sendCode">
-                <p
-                    v-if="emailCodeError"
-                    role="alert"
-                    class="text-aq-danger-strong text-sm font-medium"
-                >
-                    {{ emailCodeError }}
-                </p>
-                <TextField
-                    v-model="email"
-                    label="Email"
-                    name="email"
-                    type="email"
-                    autocomplete="username"
-                    required
-                    autofocus
-                    :error="emailCodeErrors.email"
-                    @blur="touchEmailCode('email')"
-                />
-                <AppButton type="submit" class="w-full" :loading="emailCodeSending">
-                    Send sign-in code
-                </AppButton>
-                <p class="text-aq-ink-muted text-xs leading-relaxed">
-                    The code expires in two minutes. If the address is registered, it arrives in a
-                    few seconds.
-                </p>
-            </form>
-        </template>
-
-        <template v-else-if="step === 'email-code'">
-            <BackToSignIn @back="goTo('password')" />
-            <form class="flex flex-col gap-4" novalidate @submit.prevent="verifyCode">
-                <p
-                    v-if="emailCodeError"
-                    role="alert"
-                    class="text-aq-danger-strong text-sm font-medium"
-                >
-                    {{ emailCodeError }}
-                </p>
-                <OtpField
-                    v-model="codeForm.code"
-                    label="Sign-in code"
-                    name="code"
-                    required
-                    autofocus
-                    :error="codeErrors.code"
-                    @update:model-value="clearCodeError('code')"
-                    @blur="touchCode('code')"
-                />
-                <AppButton type="submit" class="w-full" :loading="emailCodeVerifying">
-                    Verify and sign in
-                </AppButton>
-                <button type="button" :class="linkClass" @click="startOver">
-                    Use a different email
+                    Fill demo credentials
                 </button>
-            </form>
-        </template>
+            </div>
+            <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
+                <dt class="text-aq-ink-muted">Email</dt>
+                <dd class="text-aq-ink font-mono">{{ demoCredentials.email }}</dd>
+                <dt class="text-aq-ink-muted">Password</dt>
+                <dd class="text-aq-ink font-mono">{{ demoCredentials.password }}</dd>
+                <dt class="text-aq-ink-muted">Name</dt>
+                <dd class="text-aq-ink font-mono">{{ demoCredentials.name }}</dd>
+            </dl>
+        </div>
+
+        <GoogleButton />
+
+        <div class="my-5 flex items-center gap-3" aria-hidden="true">
+            <span class="bg-aq-line h-px grow" />
+            <span class="text-aq-ink-muted text-xs tracking-wide">or</span>
+            <span class="bg-aq-line h-px grow" />
+        </div>
+
+        <form class="flex flex-col gap-4" novalidate @submit.prevent="login">
+            <!-- Refused credentials are about the attempt, not about the email field. -->
+            <FormAlert :message="failure ?? loginForm.errors.email" />
+            <!-- Both tokens: `webauthn` alone would hide the field from password managers. -->
+            <TextField
+                v-model="loginForm.email"
+                label="Email"
+                name="email"
+                type="email"
+                autocomplete="username webauthn"
+                required
+                autofocus
+                :error="loginForm.errors.email ? undefined : loginErrors.email"
+                @update:model-value="clearLoginError('email')"
+                @blur="touchLogin('email')"
+            />
+            <PasswordField
+                v-model="loginForm.password"
+                label="Password"
+                name="password"
+                required
+                :error="loginErrors.password"
+                @update:model-value="clearLoginError('password')"
+                @blur="touchLogin('password')"
+            />
+            <div v-if="canResetPassword" class="flex justify-end">
+                <Link href="/forgot-password" :class="linkClass"> Forgot password? </Link>
+            </div>
+            <AppButton type="submit" shine class="h-11 w-full" :loading="loginForm.processing">
+                Sign in
+            </AppButton>
+        </form>
+
+        <div class="border-aq-line my-5 border-t" aria-hidden="true" />
+
+        <button
+            type="button"
+            :disabled="passkeyBusy"
+            :aria-busy="passkeyBusy || undefined"
+            class="border-aq-line bg-aq-elevated/40 text-aq-ink hover:border-aq-line-strong hover:bg-aq-overlay/60 focus-visible:outline-aq-accent flex h-11 w-full items-center justify-center gap-2.5 rounded-xl border text-sm font-semibold transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-wait disabled:opacity-70 motion-reduce:transition-none"
+            @click="signInWithPasskey"
+        >
+            <KeyRound aria-hidden="true" class="size-4 shrink-0" />
+            {{ passkeyBusy ? 'Waiting for your passkey…' : 'Sign in with a passkey' }}
+        </button>
+        <p v-if="passkeyError" role="alert" class="text-aq-danger-strong mt-2 text-sm font-medium">
+            {{ passkeyError }}
+        </p>
+
+        <div class="mt-2">
+            <MethodOption :icon="Mail" label="Email me a sign-in code" href="/login/otp?reset=1" />
+        </div>
     </AuthLayout>
 </template>

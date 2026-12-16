@@ -2,8 +2,10 @@
 import { Head, Link } from '@inertiajs/vue3';
 import AuthLayout from '@/layouts/AuthLayout.vue';
 import AppButton from '@/Components/Forms/AppButton.vue';
+import FormAlert from '@/Components/Forms/FormAlert.vue';
 import TextField from '@/Components/Forms/TextField.vue';
 import { useFocusFirstInvalid, useZodForm } from '@/lib/forms';
+import { useFormFailure } from '@/Modules/Auth/composables/useFormFailure';
 import { forgotPasswordSchema } from '@/Modules/Auth/schemas/password';
 
 const { status = null } = defineProps<{ status?: string | null }>();
@@ -14,7 +16,9 @@ const { form, errors, submit, submitAttempts, touch, clearError } = useZodForm({
 });
 useFocusFirstInvalid(submitAttempts, errors);
 
-const send = (): void => submit(() => form.post('/forgot-password'));
+const { failure, handlers } = useFormFailure();
+
+const send = (): void => submit(() => form.post('/forgot-password', handlers));
 </script>
 
 <template>
@@ -30,6 +34,7 @@ const send = (): void => submit(() => form.post('/forgot-password'));
         </p>
 
         <form class="flex flex-col gap-4" novalidate @submit.prevent="send">
+            <FormAlert :message="failure" />
             <TextField
                 v-model="form.email"
                 label="Email"

@@ -65,7 +65,7 @@ Route::middleware('guest')->group(function () {
  */
 Route::middleware('auth')->group(function (): void {
     /*
-     * Idle-session heartbeat. The React idle dialog posts here when the user
+     * Idle-session heartbeat. The Vue idle dialog posts here when the user
      * answers "Keep me signed in"; the route is throttled because a compromised
      * page should not be able to refresh the session in a tight loop.
      */
@@ -134,7 +134,7 @@ Route::middleware(['auth', 'throttle:60,1'])
 /*
     Cookie consent. Public and unauthenticated by necessity: the whole point is
     to ask someone who has never signed in. It carries no payload, so there is
-    nothing to validate, and CSRF is inherited from the `web` group - the React
+    nothing to validate, and CSRF is inherited from the `web` group - the Vue
     banner posts through Inertia's XHR client, which sends the XSRF header.
 
     The throttle is 30/min against a cookie a visitor sets once, so it only

@@ -172,7 +172,7 @@ it('lets the browser preview a chosen file without opening a remote image source
     preg_match('/img-src ([^;]+)/', $csp, $matches);
     $sources = preg_split('/\s+/', trim($matches[1] ?? '')) ?: [];
 
-    // `blob:` is the preview of an upload (`URL.createObjectURL`); `data:` the icons.
+    // `blob:` is the preview of an upload (`URL.createObjectURL`); `data:` the two-factor QR code.
     expect($sources)
         ->toContain('blob:')
         ->toContain('data:')

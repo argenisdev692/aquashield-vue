@@ -38,6 +38,19 @@ declare module '@inertiajs/core' {
              * `null` and mounts nothing.
              */
             authIdle: App.Data.Auth.IdleSessionData | null;
+
+            /** Null for guests, which is what tears down client state. */
+            user: App.Data.Auth.UserData | null;
+
+            /** Capabilities the shell hides destinations by; routes re-check them. */
+            canManageStaff: boolean;
+            canManageAccess: boolean;
+
+            /** The redirect-flashed message, shown once as a toast. */
+            flash: { status: string | null; error: string | null };
+
+            /** True while the passkey nudge is due; null for guests. */
+            passkeyPrompt: boolean | null;
         };
     }
 }

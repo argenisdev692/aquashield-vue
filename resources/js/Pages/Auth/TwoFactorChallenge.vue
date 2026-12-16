@@ -7,12 +7,15 @@ import { shallowRef } from 'vue';
 import { Head, Link } from '@inertiajs/vue3';
 import AuthLayout from '@/layouts/AuthLayout.vue';
 import AppButton from '@/Components/Forms/AppButton.vue';
+import FormAlert from '@/Components/Forms/FormAlert.vue';
 import OtpField from '@/Components/Forms/OtpField.vue';
 import TextField from '@/Components/Forms/TextField.vue';
 import { useFocusFirstInvalid, useZodForm } from '@/lib/forms';
+import { useFormFailure } from '@/Modules/Auth/composables/useFormFailure';
 import { recoveryCodeSchema, twoFactorCodeSchema } from '@/Modules/Auth/schemas/twoFactor';
 
 const mode = shallowRef<'code' | 'recovery'>('code');
+const { failure, clear: clearFailure, handlers } = useFormFailure();
 
 const {
     form: codeForm,
@@ -35,13 +38,16 @@ useFocusFirstInvalid(codeAttempts, codeErrors);
 useFocusFirstInvalid(recoveryAttempts, recoveryErrors);
 
 const verifyCode = (): void =>
-    submitCode(() => codeForm.post('/two-factor-challenge', { preserveScroll: true }));
+    submitCode(() => codeForm.post('/two-factor-challenge', { ...handlers, preserveScroll: true }));
 const verifyRecovery = (): void =>
-    submitRecovery(() => recoveryForm.post('/two-factor-challenge', { preserveScroll: true }));
+    submitRecovery(() =>
+        recoveryForm.post('/two-factor-challenge', { ...handlers, preserveScroll: true }),
+    );
 
 const switchMode = (): void => {
     codeForm.clearErrors();
     recoveryForm.clearErrors();
+    clearFailure();
     mode.value = mode.value === 'code' ? 'recovery' : 'code';
 };
 </script>
@@ -65,6 +71,7 @@ const switchMode = (): void => {
             novalidate
             @submit.prevent="verifyCode"
         >
+            <FormAlert :message="failure" />
             <OtpField
                 v-model="codeForm.code"
                 label="Authentication code"
@@ -81,6 +88,7 @@ const switchMode = (): void => {
         </form>
 
         <form v-else class="flex flex-col gap-4" novalidate @submit.prevent="verifyRecovery">
+            <FormAlert :message="failure" />
             <TextField
                 v-model="recoveryForm.recovery_code"
                 label="Recovery code"

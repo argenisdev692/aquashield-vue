@@ -4,7 +4,8 @@
  *
  * Paste, Backspace and arrow keys are handled so it works without a mouse.
  * Multi-character input (one-time-code autofill) is distributed across the
- * slots, and focusing a filled slot selects its digit. The submitted value is
+ * slots, and focusing a filled slot selects its digit. Clearing a slot clears
+ * the ones after it: the code has no gaps, so keeping them would shift them. The submitted value is
  * the hidden `name` input, so partial form keys never leak.
  */
 import { computed, nextTick, onMounted, useTemplateRef } from 'vue';
@@ -86,9 +87,7 @@ const distribute = (index: number, event: Event): void => {
             : typed;
 
     if (characters === '') {
-        const next = [...digits.value];
-        next[index] = '';
-        commit(next);
+        commit(digits.value.slice(0, index));
     } else {
         write(index, characters);
         focusAt(index + characters.length);
@@ -102,13 +101,14 @@ const distribute = (index: number, event: Event): void => {
 
 const onPaste = (index: number, event: ClipboardEvent): void => {
     event.preventDefault();
-    const pasted = (event.clipboardData?.getData('text') ?? '')
-        .replace(/\D/g, '')
-        .slice(0, length - index);
+    const clean = (event.clipboardData?.getData('text') ?? '').replace(/\D/g, '');
+    // A whole code replaces the whole field, wherever the caret was.
+    const start = clean.length >= length ? 0 : index;
+    const pasted = clean.slice(0, length - start);
 
     if (pasted !== '') {
-        write(index, pasted);
-        focusAt(index + pasted.length);
+        write(start, pasted);
+        focusAt(start + pasted.length);
     }
 };
 

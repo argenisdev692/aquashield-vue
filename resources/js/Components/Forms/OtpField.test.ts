@@ -63,6 +63,24 @@ describe('OtpField', () => {
         expect(values()).toEqual(['1', '2', '9', '4', '5', '6']);
     });
 
+    it('replaces the whole code when it is pasted into a later slot', async () => {
+        render('12');
+
+        await slots()[3]!.trigger('paste', { clipboardData: { getData: () => '654321' } });
+        await flushPromises();
+
+        expect(values()).toEqual(['6', '5', '4', '3', '2', '1']);
+    });
+
+    it('never shifts later digits into a cleared slot', async () => {
+        render('123456');
+
+        await slots()[2]!.setValue('');
+        await flushPromises();
+
+        expect(values()).toEqual(['1', '2', '', '', '', '']);
+    });
+
     it('clears the previous slot on Backspace from an empty slot', async () => {
         render('12');
 

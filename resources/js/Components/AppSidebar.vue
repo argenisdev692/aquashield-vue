@@ -20,7 +20,7 @@ const { currentPath, panelId } = defineProps<{
 
 const open = defineModel<boolean>('open', { required: true });
 
-const page = usePage<{ canManageStaff?: boolean; canManageAccess?: boolean }>();
+const page = usePage();
 const { collapsed, toggleCollapsed, isDesktop } = useSidebar();
 const railId = useId();
 

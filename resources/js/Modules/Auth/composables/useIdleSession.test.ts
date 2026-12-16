@@ -24,10 +24,10 @@ const fetchMock = vi.fn<() => Promise<{ status: number; ok: boolean }>>(() =>
     Promise.resolve({ status: 204, ok: true }),
 );
 
-const render = () =>
+const render = (warnAfterSeconds = 3) =>
     renderComposable(() =>
         useIdleSession({
-            warnAfterSeconds: 3,
+            warnAfterSeconds,
             graceSeconds: 2,
             keepAliveEndpoint: '/auth/keep-alive',
             logoutEndpoint: '/logout',
@@ -132,6 +132,38 @@ describe('useIdleSession', () => {
         vi.advanceTimersByTime(500);
 
         expect(result.visible.value).toBe(false);
+        unmount();
+    });
+
+    it('sends no heartbeat while nobody is using the page', async () => {
+        const { unmount } = render(300);
+
+        await vi.advanceTimersByTimeAsync(299_000);
+
+        expect(fetchMock).not.toHaveBeenCalled();
+        unmount();
+    });
+
+    it('beats once after activity, then stays quiet', async () => {
+        const { unmount } = render(300);
+
+        await vi.advanceTimersByTimeAsync(10_000);
+        window.dispatchEvent(new Event('pointerdown'));
+        await vi.advanceTimersByTimeAsync(240_000);
+
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+        unmount();
+    });
+
+    it('retries a failed heartbeat once per interval until one lands', async () => {
+        fetchMock.mockResolvedValueOnce({ status: 500, ok: false });
+        const { unmount } = render(300);
+
+        await vi.advanceTimersByTimeAsync(10_000);
+        window.dispatchEvent(new Event('pointerdown'));
+        await vi.advanceTimersByTimeAsync(240_000);
+
+        expect(fetchMock).toHaveBeenCalledTimes(2);
         unmount();
     });
 

@@ -21,6 +21,7 @@ import AppLayout from '@/layouts/AppLayout.vue';
 import AvatarCropperField from '@/Components/Forms/AvatarCropperField.vue';
 import DateField from '@/Components/Forms/DateField.vue';
 import FormActions from '@/Components/Forms/FormActions.vue';
+import FormAlert from '@/Components/Forms/FormAlert.vue';
 import FormErrorSummary from '@/Components/Forms/FormErrorSummary.vue';
 import PhoneField from '@/Components/Forms/PhoneField.vue';
 import SelectField from '@/Components/Forms/SelectField.vue';
@@ -35,6 +36,7 @@ import { todayLocalIso } from '@/lib/date';
 import { useUnsavedChangesWarning, useZodForm } from '@/lib/forms';
 import { useNavigationGuard } from '@/lib/leave-guard';
 import { usePasskeys } from '@/Modules/Auth/composables/usePasskeys';
+import { useFormFailure } from '@/Modules/Auth/composables/useFormFailure';
 import { useProfilePhotoUpload } from '@/Modules/Auth/composables/useProfilePhotoUpload';
 import { isGender } from '@/Modules/Users/schemas/profileFields';
 import {
@@ -127,6 +129,11 @@ const {
     schema: updatePasswordSchema,
 });
 
+/* One per form, so a refusal shows on the tab that was saved. */
+const detailsFailure = useFormFailure();
+const addressFailure = useFormFailure();
+const passwordFailure = useFormFailure();
+
 const isDirty = computed(() => details.isDirty || address.isDirty || password.isDirty);
 const guard = useNavigationGuard(isDirty);
 useUnsavedChangesWarning(isDirty);
@@ -134,6 +141,7 @@ useUnsavedChangesWarning(isDirty);
 const saveDetails = (): void =>
     submitDetails(() =>
         details.put('/user/profile-information', {
+            ...detailsFailure.handlers,
             preserveScroll: true,
             // The credential must not stay in the form for the next change.
             onSuccess: () => {
@@ -161,6 +169,7 @@ const saveAddress = (): void =>
                 ...data,
             }))
             .put('/user/profile-information', {
+                ...addressFailure.handlers,
                 preserveScroll: true,
                 onSuccess: () => address.defaults(),
             });
@@ -169,6 +178,7 @@ const saveAddress = (): void =>
 const savePassword = (): void =>
     submitPassword(() =>
         password.put('/user/password', {
+            ...passwordFailure.handlers,
             preserveScroll: true,
             onSuccess: () => {
                 password.reset();
@@ -380,6 +390,7 @@ const totp = computed(() => {
                         </template>
 
                         <form class="flex flex-col gap-4" novalidate @submit.prevent="saveDetails">
+                            <FormAlert :message="detailsFailure.failure.value" />
                             <FormErrorSummary
                                 :errors="detailErrors"
                                 :submit-attempts="detailAttempts"
@@ -485,6 +496,7 @@ const totp = computed(() => {
                 >
                     <template #icon><MapPin class="size-4" aria-hidden="true" /></template>
                     <form class="flex flex-col gap-5" novalidate @submit.prevent="saveAddress">
+                        <FormAlert :message="addressFailure.failure.value" />
                         <FormErrorSummary
                             :errors="addressErrors"
                             :submit-attempts="addressAttempts"
@@ -512,6 +524,7 @@ const totp = computed(() => {
                 >
                     <template #icon><KeyRound class="size-4" aria-hidden="true" /></template>
                     <form class="flex flex-col gap-5" novalidate @submit.prevent="savePassword">
+                        <FormAlert :message="passwordFailure.failure.value" />
                         <PasswordSection
                             :values="password"
                             :errors="passwordErrors"

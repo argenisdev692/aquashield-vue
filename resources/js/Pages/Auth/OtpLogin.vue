@@ -8,9 +8,11 @@ import { Head, Link } from '@inertiajs/vue3';
 import { ArrowLeft } from '@lucide/vue';
 import AuthLayout from '@/layouts/AuthLayout.vue';
 import AppButton from '@/Components/Forms/AppButton.vue';
+import FormAlert from '@/Components/Forms/FormAlert.vue';
 import OtpField from '@/Components/Forms/OtpField.vue';
 import TextField from '@/Components/Forms/TextField.vue';
 import { useFocusFirstInvalid, useZodForm } from '@/lib/forms';
+import { useFormFailure } from '@/Modules/Auth/composables/useFormFailure';
 import { otpCodeSchema, otpEmailSchema } from '@/Modules/Auth/schemas/otp';
 
 const { email = null, status = null } = defineProps<{
@@ -40,9 +42,12 @@ const {
 useFocusFirstInvalid(emailAttempts, emailErrors);
 useFocusFirstInvalid(codeAttempts, codeErrors);
 
-const send = (): void => submitEmail(() => emailForm.post('/login/otp', { preserveScroll: true }));
+const { failure, handlers } = useFormFailure();
+
+const send = (): void =>
+    submitEmail(() => emailForm.post('/login/otp', { ...handlers, preserveScroll: true }));
 const verify = (): void =>
-    submitCode(() => codeForm.post('/login/otp/verify', { preserveScroll: true }));
+    submitCode(() => codeForm.post('/login/otp/verify', { ...handlers, preserveScroll: true }));
 </script>
 
 <template>
@@ -75,6 +80,7 @@ const verify = (): void =>
         </Link>
 
         <form v-if="onCodeStep" class="flex flex-col gap-4" novalidate @submit.prevent="verify">
+            <FormAlert :message="failure" />
             <OtpField
                 v-model="codeForm.code"
                 label="Sign-in code"
@@ -98,6 +104,7 @@ const verify = (): void =>
         </form>
 
         <form v-else class="flex flex-col gap-4" novalidate @submit.prevent="send">
+            <FormAlert :message="failure ?? codeErrors.code" />
             <TextField
                 v-model="emailForm.email"
                 label="Email"

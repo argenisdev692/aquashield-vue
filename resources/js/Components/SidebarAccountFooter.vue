@@ -15,7 +15,7 @@ import { cn } from '@/lib/utils';
 
 const { collapsed = false } = defineProps<{ collapsed?: boolean }>();
 
-const page = usePage<{ user?: App.Data.Auth.UserData | null }>();
+const page = usePage();
 const user = computed(() => page.props.user ?? null);
 const logout = useLogout();
 

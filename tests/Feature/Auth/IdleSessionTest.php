@@ -62,7 +62,9 @@ it('responds to an Inertia request with the location protocol instead of a redir
         ->withHeaders(['X-Inertia' => 'true'])
         ->get('/dashboard')
         ->assertStatus(409)
-        ->assertHeader('X-Inertia-Location', route('login'));
+        ->assertHeader('X-Inertia-Location', route('login'))
+        // The full visit that follows tells the user why they are signed out.
+        ->assertSessionHas('status', 'Your session expired because it was idle. Sign in again to continue.');
 
     $this->assertGuest();
 });

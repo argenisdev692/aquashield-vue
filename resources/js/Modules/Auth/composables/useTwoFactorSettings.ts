@@ -2,7 +2,7 @@
  * Two-factor management for the account screen.
  *
  * Fortify owns every write and Inertia props own the enabled/confirmed flags.
- * The QR code and the recovery codes are secrets behind `password.confirm`, so
+ * The QR code, the setup key and the recovery codes are secrets behind `password.confirm`, so
  * they live in local refs that are cleared on purpose, never in a query cache.
  * A gate that has expired surfaces as `password-required`, which the screen
  * turns into a password dialog.
@@ -102,6 +102,23 @@ const fetchRecoveryCodes = async (signal: AbortSignal): Promise<string[]> => {
     return payload;
 };
 
+/** The QR code as text, for a reader or a device that cannot scan it. */
+const fetchSetupKey = async (signal: AbortSignal): Promise<string> => {
+    const payload = await requestJson('/user/two-factor-secret-key', { signal });
+
+    if (
+        typeof payload !== 'object' ||
+        payload === null ||
+        !('secretKey' in payload) ||
+        typeof payload.secretKey !== 'string' ||
+        payload.secretKey === ''
+    ) {
+        throw new TwoFactorError('The setup key response was not valid.');
+    }
+
+    return payload.secretKey;
+};
+
 /** One secret read: a newer call, a clear or leaving the page supersedes it. */
 function useSecret<T>(read: (signal: AbortSignal) => Promise<T>) {
     const data = shallowRef<T | null>(null);
@@ -154,6 +171,7 @@ export function useTwoFactorSettings(options: {
 }) {
     const qr = useSecret(fetchQr);
     const recovery = useSecret(fetchRecoveryCodes);
+    const setupKey = useSecret(fetchSetupKey);
     const actionPending = shallowRef(false);
 
     watch(
@@ -164,6 +182,7 @@ export function useTwoFactorSettings(options: {
                 qr.load().catch(() => undefined);
             } else {
                 qr.clear();
+                setupKey.clear();
             }
         },
         { immediate: true },
@@ -206,6 +225,9 @@ export function useTwoFactorSettings(options: {
         qrDataUrl: readonly(qr.data),
         qrLoading: readonly(qr.loading),
         qrError: qr.error,
+        setupKey: readonly(setupKey.data),
+        setupKeyLoading: readonly(setupKey.loading),
+        loadSetupKey: setupKey.load,
         recoveryCodes: recovery.data,
         recoveryLoading: readonly(recovery.loading),
         recoveryError: recovery.error,
@@ -219,6 +241,7 @@ export function useTwoFactorSettings(options: {
             act(async () => {
                 await post('/user/two-factor-authentication', undefined, 'DELETE');
                 qr.clear();
+                setupKey.clear();
                 recovery.clear();
                 reloadSecurityProps();
             }),
