@@ -4,7 +4,7 @@
 # node-only stage): @laravel/vite-plugin-wayfinder shells out to
 # `php artisan wayfinder:generate` on every build, so PHP + vendor/ have to
 # exist before `npm run build`. (A node:24 stage fails with "php: not found".)
-FROM ubuntu:24.04 AS app
+FROM ubuntu:26.04 AS app
 
 ARG PHP_VERSION=8.6
 ARG VITE_REVERB_APP_KEY
