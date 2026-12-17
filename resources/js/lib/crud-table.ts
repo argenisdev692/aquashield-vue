@@ -80,6 +80,7 @@ export interface CrudTable {
     setSort: (sort: TableSort | null) => void;
     /** Replace the whole view (used by a saved view). Always starts at page 1. */
     apply: (state: Partial<Omit<TableState, 'page'>>) => void;
+    /** Clears search and filters; keeps the sort and the page size. */
     reset: () => void;
     /** `exportUrl('csv')` → the current filters, without pagination. */
     exportUrl: (format: string) => string;
@@ -146,7 +147,7 @@ export function useCrudTable({ endpoint, defaults }: CrudTableOptions): CrudTabl
         },
     );
 
-    const visitUrl = (target: string, next: TableState, replace = false): void => {
+    const visit = (next: TableState, replace = false): void => {
         cancelPendingReload(endpoint);
         error.value = null;
         desired.value = next;
@@ -167,7 +168,7 @@ export function useCrudTable({ endpoint, defaults }: CrudTableOptions): CrudTabl
         };
 
         try {
-            router.visit(target, {
+            router.visit(buildTableUrl(endpoint, next), {
                 preserveScroll: true,
                 preserveState: true,
                 replace,
@@ -189,10 +190,6 @@ export function useCrudTable({ endpoint, defaults }: CrudTableOptions): CrudTabl
             finish();
             throw cause;
         }
-    };
-
-    const visit = (next: TableState, replace = false): void => {
-        visitUrl(buildTableUrl(endpoint, next), next, replace);
     };
 
     const commit = (patch: Partial<TableState>, replace = false): void => {
@@ -241,8 +238,12 @@ export function useCrudTable({ endpoint, defaults }: CrudTableOptions): CrudTabl
         });
     };
 
+    /*
+     * Order and page size are not filters, and `defaults` echoes the URL the
+     * screen was opened with, so it cannot say what a bare endpoint would return.
+     */
     const reset = (): void => {
-        visitUrl(endpoint, parseTableParams(endpoint, parseDefaults()), true);
+        commit({ search: '', filters: {}, page: 1 }, true);
     };
 
     const exportUrl = (format: string): string =>

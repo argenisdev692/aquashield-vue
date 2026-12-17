@@ -171,6 +171,23 @@ describe('DataTableKit selection', () => {
         expect(wrapper.text()).not.toContain('1 selected');
     });
 
+    it('can keep the selection while the same rows come back in the same state', async () => {
+        const wrapper = render({
+            canBulkDelete: true,
+            keepSelectionForSameRows: true,
+            rowState: (row: Row) => (row.deleted ? 'deleted' : 'default'),
+        });
+        await checkboxes(wrapper)[1]!.trigger('click');
+
+        await wrapper.setProps({ data: data.map((row) => ({ ...row })) } as never);
+        await flushPromises();
+        expect(wrapper.text()).toContain('1 selected');
+
+        await wrapper.setProps({ data: [{ ...data[0]!, deleted: true }, data[1]!] } as never);
+        await flushPromises();
+        expect(wrapper.text()).not.toContain('1 selected');
+    });
+
     it('sends only the rows the chosen bulk action applies to', async () => {
         const mixed: Row[] = [
             { uuid: '1', name: 'Ada' },

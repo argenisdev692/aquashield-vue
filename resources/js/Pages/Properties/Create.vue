@@ -6,10 +6,11 @@ import PropertyForm from '@/Modules/Customers/components/PropertyForm.vue';
 
 defineOptions({ layout: AppLayout, inheritAttrs: false });
 
-const { initialCustomer, googleMapsApiKey } = defineProps<{
+const { initialCustomer, googleMapsApiKey, canCreateCustomer } = defineProps<{
     /** The customer the form was started from: the first owner. */
     initialCustomer: Shared.Application.DTOs.SelectOptionData | null;
     googleMapsApiKey: string;
+    canCreateCustomer: boolean;
 }>();
 </script>
 
@@ -25,5 +26,6 @@ const { initialCustomer, googleMapsApiKey } = defineProps<{
         :key="initialCustomer?.value ?? 'new'"
         :initial-customer="initialCustomer"
         :google-maps-api-key="googleMapsApiKey"
+        :can-create-customer="canCreateCustomer"
     />
 </template>

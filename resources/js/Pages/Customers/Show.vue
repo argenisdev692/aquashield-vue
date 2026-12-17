@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /** The customer file: contact details and the properties they are linked to. */
 import { computed, defineAsyncComponent } from 'vue';
-import { Head, Link, usePage } from '@inertiajs/vue3';
+import { Head, Link } from '@inertiajs/vue3';
 import { ArrowLeft, Mail, Pencil, Phone, Plus, RotateCcw, Trash2 } from '@lucide/vue';
 import AppLayout from '@/layouts/AppLayout.vue';
 import CrudDialog from '@/Components/DataTable/CrudDialog.vue';
@@ -21,23 +21,20 @@ const PhoneText = defineAsyncComponent(() => import('@/Modules/Catalogs/componen
 
 defineOptions({ layout: AppLayout, inheritAttrs: false });
 
-const { customer, canUpdate, canDelete, canRestore, canCreateProperty } = defineProps<{
-    customer: Modules.Customers.Data.CustomerDetailData;
-    canUpdate: boolean;
-    canDelete: boolean;
-    canRestore: boolean;
-    canCreateProperty: boolean;
-}>();
+const { customer, canUpdate, canDelete, canRestore, canCreateProperty, canViewProperties } =
+    defineProps<{
+        customer: Modules.Customers.Data.CustomerDetailData;
+        canUpdate: boolean;
+        canDelete: boolean;
+        canRestore: boolean;
+        canCreateProperty: boolean;
+        /** The server sends no address to someone who may not view properties. */
+        canViewProperties: boolean;
+    }>();
 
-const page = usePage<{ authPermissions?: string[] }>();
 const record = computed(() => customer.data);
 const phone = computed(() => record.value.cell_phone ?? record.value.home_phone);
 const base = computed(() => `/customers/${record.value.uuid}`);
-
-/* The server sends no address to someone who may not view properties. */
-const canViewProperties = computed(
-    () => page.props.authPermissions?.includes('VIEW_PROPERTY') ?? false,
-);
 
 const {
     writing,

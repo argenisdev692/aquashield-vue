@@ -4,7 +4,7 @@ import AppLayout from '@/layouts/AppLayout.vue';
 import PageHeader from '@/Components/PageHeader.vue';
 import CustomerForm from '@/Modules/Customers/components/CustomerForm.vue';
 
-defineOptions({ layout: AppLayout });
+defineOptions({ layout: AppLayout, inheritAttrs: false });
 </script>
 
 <template>

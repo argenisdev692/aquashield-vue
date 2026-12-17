@@ -19,10 +19,11 @@ import { useCrudTable } from '@/lib/crud-table';
 import type { SimpleColumn } from '@/lib/data-table';
 import { formatDateTime } from '@/lib/date';
 import { useStableRowActions } from '@/lib/row-actions';
-import { tableDefaultsFrom, tableErrorFrom } from '@/lib/table';
+import { tableDefaultsFrom, tableErrorFrom, type TableFilters } from '@/lib/table';
 import { useRecordActions } from '@/Modules/Customers/composables/useRecordActions';
 import { cityLine, fullAddress } from '@/Modules/Customers/contact';
 import { US_STATE_OPTIONS } from '@/Modules/Customers/states';
+import { VIEWER_TIME_ZONE, withViewerZone } from '@/Modules/Customers/viewerZone';
 
 defineOptions({ layout: AppLayout, inheritAttrs: false });
 
@@ -59,7 +60,8 @@ const MUTED = 'text-surface-600 dark:text-surface-300';
 
 const columns: SimpleColumn<Property>[] = [
     { accessorKey: 'address', header: 'Address', hidable: false, className: 'min-w-48' },
-    { accessorKey: 'city', header: 'City', className: MUTED },
+    /* On a phone the address cell already carries the city line. */
+    { accessorKey: 'city', header: 'City', hideBelow: 'sm', className: MUTED },
     { accessorKey: 'state', header: 'State', hideBelow: 'sm', className: MUTED },
     { accessorKey: 'zip_code', header: 'ZIP', hideBelow: 'md', className: `tabular-nums ${MUTED}` },
     {
@@ -94,7 +96,7 @@ const filterDefs: CrudFilterDef[] = [
         fromKey: 'created_from',
         toKey: 'created_to',
         presets: true,
-        timeZone: 'UTC',
+        timeZone: VIEWER_TIME_ZONE,
     },
     {
         key: 'trashed',
@@ -116,6 +118,8 @@ const {
     exportUrl,
     kitProps,
 } = useCrudTable({ endpoint: '/properties', defaults: tableDefaultsFrom(filters) });
+
+const applyFilters = (patch: TableFilters): void => setFilters(withViewerZone(patch));
 
 const {
     writing,
@@ -199,6 +203,7 @@ const selectionLabel = (row: Property): string => fullAddress(row);
         :export-href="canExport ? exportUrl : undefined"
         :row-state="rowState"
         :selection-label="selectionLabel"
+        keep-selection-for-same-rows
         :can-bulk-delete="canBulkDelete"
         :can-bulk-restore="canBulkRestore"
         :empty-title="hasActiveFilters ? 'No properties match your filters' : 'No properties yet'"
@@ -225,7 +230,7 @@ const selectionLabel = (row: Property): string => fullAddress(row);
                 :defs="filterDefs"
                 :state="state"
                 :disabled="pending"
-                @change="setFilters"
+                @change="applyFilters"
             />
         </template>
         <template #cell-address="{ row }">
@@ -248,7 +253,7 @@ const selectionLabel = (row: Property): string => fullAddress(row);
                         {{ row.address }}
                     </span>
                     <span v-if="row.address2" :class="['text-xs', MUTED]">{{ row.address2 }}</span>
-                    <!-- The city column is narrow on a phone: the street alone repeats. -->
+                    <!-- The City column is hidden on a phone, and streets repeat across cities. -->
                     <span :class="['text-xs sm:hidden', MUTED]">{{ cityLine(row) }}</span>
                     <Tag v-if="row.deleted_at !== null" variant="destructive">Deleted</Tag>
                 </span>

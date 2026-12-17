@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /** The property file: where it is and who signs for it. */
 import { computed } from 'vue';
-import { Head, Link, usePage } from '@inertiajs/vue3';
+import { Head, Link } from '@inertiajs/vue3';
 import { ArrowLeft, ExternalLink, Pencil, RotateCcw, Trash2 } from '@lucide/vue';
 import AppLayout from '@/layouts/AppLayout.vue';
 import CrudDialog from '@/Components/DataTable/CrudDialog.vue';
@@ -18,21 +18,20 @@ import { cityLine, directionsHref, fullAddress, streetLine } from '@/Modules/Cus
 
 defineOptions({ layout: AppLayout, inheritAttrs: false });
 
-const { property, canUpdate, canDelete, canRestore } = defineProps<{
-    property: Modules.Customers.Data.PropertyDetailData;
-    canUpdate: boolean;
-    canDelete: boolean;
-    canRestore: boolean;
-}>();
+const { property, canUpdate, canDelete, canRestore, canOpenCustomer, canCreateCustomer } =
+    defineProps<{
+        property: Modules.Customers.Data.PropertyDetailData;
+        canUpdate: boolean;
+        canDelete: boolean;
+        canRestore: boolean;
+        canOpenCustomer: boolean;
+        canCreateCustomer: boolean;
+    }>();
 
-const page = usePage<{ authPermissions?: string[] }>();
 const record = computed(() => property.data);
 const street = computed(() => streetLine(record.value));
 const locality = computed(() => cityLine(record.value));
 const address = computed(() => fullAddress(record.value));
-const canOpenCustomer = computed(
-    () => page.props.authPermissions?.includes('VIEW_CUSTOMER') ?? false,
-);
 
 const {
     writing,
@@ -105,6 +104,7 @@ const {
             :signers="property.customers"
             :can-manage="canUpdate"
             :can-open-customer="canOpenCustomer"
+            :can-create-customer="canCreateCustomer"
         />
 
         <Card>

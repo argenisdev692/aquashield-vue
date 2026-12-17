@@ -9,23 +9,34 @@ import type { Component } from 'vue';
 import { a11yViolations } from '@/test/a11y';
 
 type Values = Record<string, unknown>;
-type VisitOptions = { onError?: (errors: Record<string, string>) => void };
+type VisitOptions = {
+    onError?: (errors: Record<string, string>) => void;
+    onCancel?: () => void;
+    onFinish?: () => void;
+};
 
-const { post, put, routerPut, remove, routerPost, routerPatch, requestJson, submitted, held } =
-    vi.hoisted(() => ({
-        post: vi.fn<(url: string, options: unknown) => void>(),
-        put: vi.fn<(url: string, options: unknown) => void>(),
-        routerPut: vi.fn<(url: string, data: unknown, options: VisitOptions) => void>(),
-        remove: vi.fn<(url: string, options?: unknown) => void>(),
-        routerPost: vi.fn<(url: string, data: unknown, options?: unknown) => void>(),
-        routerPatch: vi.fn<(url: string, data: unknown, options?: unknown) => void>(),
-        requestJson:
-            vi.fn<(path: string, options?: { signal?: AbortSignal }) => Promise<unknown>>(),
-        /* What each submit would send, after `transform`. */
-        submitted: [] as unknown[],
-        /* The permissions of the signed-in user. */
-        held: [] as string[],
-    }));
+const {
+    post,
+    put,
+    routerVisit,
+    routerPut,
+    remove,
+    routerPost,
+    routerPatch,
+    requestJson,
+    submitted,
+} = vi.hoisted(() => ({
+    routerVisit: vi.fn<(url: string, options?: unknown) => void>(),
+    post: vi.fn<(url: string, options: unknown) => void>(),
+    put: vi.fn<(url: string, options: unknown) => void>(),
+    routerPut: vi.fn<(url: string, data: unknown, options: VisitOptions) => void>(),
+    remove: vi.fn<(url: string, options: VisitOptions) => void>(),
+    routerPost: vi.fn<(url: string, data: unknown, options?: unknown) => void>(),
+    routerPatch: vi.fn<(url: string, data: unknown, options?: unknown) => void>(),
+    requestJson: vi.fn<(path: string, options?: { signal?: AbortSignal }) => Promise<unknown>>(),
+    /* What each submit would send, after `transform`. */
+    submitted: [] as unknown[],
+}));
 
 vi.mock('@inertiajs/vue3', async (importOriginal) => {
     const actual = await importOriginal<typeof Inertia>();
@@ -36,7 +47,7 @@ vi.mock('@inertiajs/vue3', async (importOriginal) => {
         Link: (await import('@/test/inertia')).LinkStub,
         router: {
             on: () => () => undefined,
-            visit: vi.fn<(url: string) => void>(),
+            visit: routerVisit,
             post: routerPost,
             put: routerPut,
             patch: routerPatch,
@@ -64,7 +75,7 @@ vi.mock('@inertiajs/vue3', async (importOriginal) => {
         },
         usePage: () => ({
             url: '/customers',
-            props: { flash: {}, authPermissions: held },
+            props: { flash: {} },
         }),
     };
 });
@@ -74,6 +85,8 @@ vi.mock('@/lib/http', async (importOriginal) => ({
     requestJson,
 }));
 
+import CrudFilters from '@/Components/DataTable/CrudFilters.vue';
+import DataTableKit from '@/Components/DataTable/DataTableKit.vue';
 import AddressAutocompleteField from '@/Components/Forms/AddressAutocompleteField.vue';
 import CustomerCreate from '@/Pages/Customers/Create.vue';
 import CustomerIndex from '@/Pages/Customers/Index.vue';
@@ -83,6 +96,7 @@ import PropertyEdit from '@/Pages/Properties/Edit.vue';
 import PropertyIndex from '@/Pages/Properties/Index.vue';
 import PropertyShow from '@/Pages/Properties/Show.vue';
 import { HttpRequestError } from '@/lib/http';
+import { INTERRUPTED_COPY } from '@/lib/inertia-errors';
 import { directionsHref, fullAddress, initials, mailtoHref, telHref } from './contact';
 import { customerFormValues, customerSchema } from './schemas/customer';
 import {
@@ -92,12 +106,12 @@ import {
     propertySchema,
 } from './schemas/property';
 import { placeForPreviousOwner, signersByRole, type PropertyRole, type Signer } from './signers';
+import { VIEWER_TIME_ZONE, withViewerZone } from './viewerZone';
 
 enableAutoUnmount(afterEach);
 beforeEach(() => {
     vi.clearAllMocks();
     submitted.length = 0;
-    held.length = 0;
     document.body.innerHTML = '';
     requestJson.mockResolvedValue([]);
 });
@@ -211,6 +225,7 @@ const customerShow = (overrides: Record<string, unknown> = {}) =>
         canDelete: true,
         canRestore: false,
         canCreateProperty: true,
+        canViewProperties: false,
         ...overrides,
     });
 
@@ -220,6 +235,8 @@ const propertyShow = (signers: Signer[], overrides: Record<string, unknown> = {}
         canUpdate: true,
         canDelete: true,
         canRestore: false,
+        canOpenCustomer: false,
+        canCreateCustomer: false,
         ...overrides,
     });
 
@@ -240,15 +257,15 @@ const pickFirstResult = async (): Promise<void> => {
     await flushPromises();
 };
 
-describe('lists', () => {
-    const customerList = (overrides: Record<string, unknown> = {}) =>
-        render(CustomerIndex, {
-            customers: { data: [customer], current_page: 1, per_page: 15, total: 1 },
-            filters: listFilters,
-            ...listAbilities,
-            ...overrides,
-        });
+const customerList = (overrides: Record<string, unknown> = {}) =>
+    render(CustomerIndex, {
+        customers: { data: [customer], current_page: 1, per_page: 15, total: 1 },
+        filters: listFilters,
+        ...listAbilities,
+        ...overrides,
+    });
 
+describe('lists', () => {
     it('counts the properties of a customer', async () => {
         const wrapper = await customerList();
 
@@ -277,6 +294,38 @@ describe('lists', () => {
         expect(wrapper.text()).toContain('Houston, TX 77002');
         expect(await a11yViolations(wrapper.element as HTMLElement)).toEqual([]);
     });
+
+    it('marks the name column when the list is in its default order', async () => {
+        const wrapper = await customerList({ filters: { ...listFilters, sort: 'last_name' } });
+        const name = wrapper.findAll('th').find((header) => header.text() === 'Name');
+
+        expect(name?.attributes('aria-sort')).toBe('ascending');
+    });
+
+    it('names each row checkbox after what it selects', async () => {
+        const wrapper = await customerList();
+
+        expect(wrapper.find('[role="checkbox"][aria-label="Select Maria Gomez"]').exists()).toBe(
+            true,
+        );
+    });
+
+    it('sends the viewer time zone with a date range, in the visit and the export', async () => {
+        const wrapper = await customerList();
+
+        wrapper
+            .findComponent(CrudFilters)
+            .vm.$emit('change', { created_from: '2026-12-15', created_to: '2026-12-15' });
+        await flushPromises();
+
+        const zone = `filter%5Btimezone%5D=${encodeURIComponent(VIEWER_TIME_ZONE)}`;
+        const table = wrapper.findComponent(DataTableKit as Component).props() as {
+            exportHref: (format: string) => string;
+        };
+
+        expect(routerVisit.mock.calls[0]?.[0]).toContain(zone);
+        expect(table.exportHref('csv')).toContain(zone);
+    });
 });
 
 describe('customer file', () => {
@@ -287,8 +336,7 @@ describe('customer file', () => {
         expect(hrefs(without)).not.toContain(`/properties/${PROPERTY}`);
         without.unmount();
 
-        held.push('VIEW_PROPERTY');
-        const wrapper = await customerShow();
+        const wrapper = await customerShow({ canViewProperties: true });
 
         expect(hrefs(wrapper)).toContain(`/properties/${PROPERTY}`);
         expect(hrefs(wrapper)).toContain(`/properties/create?customer=${CUSTOMER}`);
@@ -434,9 +482,135 @@ describe('signers of a property', () => {
     });
 });
 
+describe('destructive actions', () => {
+    const dialogButton = (label: string) =>
+        body()
+            .findAll('[role="dialog"] button')
+            .find((candidate) => candidate.text() === label);
+
+    const askToDeleteCustomer = async (): Promise<void> => {
+        await customerShow();
+        await button('Delete')?.trigger('click');
+        await flushPromises();
+    };
+
+    const select = async (name: string): Promise<void> => {
+        await body().find(`[aria-label="Select ${name}"]`).trigger('click');
+        await flushPromises();
+    };
+
+    const chooseFromRowMenu = async (name: string, action: string): Promise<void> => {
+        await body()
+            .find(`button[aria-label="Actions for ${name}"]`)
+            .trigger('keydown', { key: 'Enter' });
+        await flushPromises();
+        await body()
+            .findAll('[role="menuitem"]')
+            .find((item) => item.text() === action)
+            ?.trigger('click');
+        await flushPromises();
+    };
+
+    it('deletes only once confirmed, and shows a refusal in the dialog', async () => {
+        await askToDeleteCustomer();
+        expect(remove).not.toHaveBeenCalled();
+
+        await dialogButton('Delete')?.trigger('click');
+        expect(remove).toHaveBeenCalledWith(`/customers/${CUSTOMER}`, expect.anything());
+
+        const options = remove.mock.calls[0]?.[1];
+        options?.onError?.({ uuids: 'One property would be left without an owner.' });
+        options?.onFinish?.();
+        await flushPromises();
+
+        expect(body().find('[role="dialog"]').text()).toContain(
+            'One property would be left without an owner.',
+        );
+    });
+
+    it('sends one delete at a time and says when it was interrupted', async () => {
+        await askToDeleteCustomer();
+
+        await dialogButton('Delete')?.trigger('click');
+        await dialogButton('Delete')?.trigger('click');
+        expect(remove).toHaveBeenCalledTimes(1);
+
+        remove.mock.calls[0]?.[1].onCancel?.();
+        await flushPromises();
+
+        expect(body().find('[role="dialog"]').text()).toContain(INTERRUPTED_COPY);
+    });
+
+    it('bulk deletes the selected rows after a confirmation', async () => {
+        await customerList();
+        await select('Maria Gomez');
+
+        await button('Delete')?.trigger('click');
+        await flushPromises();
+        expect(routerPost).not.toHaveBeenCalled();
+        await dialogButton('Delete')?.trigger('click');
+
+        expect(routerPost).toHaveBeenCalledWith(
+            '/customers/bulk-delete',
+            { uuids: [CUSTOMER] },
+            expect.anything(),
+        );
+    });
+
+    it('bulk restores the selected deleted rows', async () => {
+        await customerList({
+            customers: {
+                data: [{ ...customer, deleted_at: '2026-12-02T12:00:00+00:00' }],
+                current_page: 1,
+                per_page: 15,
+                total: 1,
+            },
+        });
+        await select('Maria Gomez');
+
+        await button('Restore')?.trigger('click');
+
+        expect(routerPost).toHaveBeenCalledWith(
+            '/customers/bulk-restore',
+            { uuids: [CUSTOMER] },
+            expect.anything(),
+        );
+    });
+
+    it('removes a signer after a confirmation', async () => {
+        await propertyShow([owner, coOwner]);
+        await chooseFromRowMenu('John Perez', 'Remove');
+        expect(remove).not.toHaveBeenCalled();
+
+        await dialogButton('Remove')?.trigger('click');
+
+        expect(remove).toHaveBeenCalledWith(
+            `/properties/${PROPERTY}/customers/co-1`,
+            expect.anything(),
+        );
+    });
+
+    it('makes a signer the owner after a confirmation', async () => {
+        await propertyShow([owner, coOwner]);
+        await chooseFromRowMenu('John Perez', 'Make owner');
+
+        await dialogButton('Make owner')?.trigger('click');
+
+        expect(routerPut).toHaveBeenCalledWith(
+            `/properties/${PROPERTY}/customers/co-1`,
+            { role: 'owner' },
+            expect.anything(),
+        );
+    });
+});
+
 describe('forms', () => {
     const newProperty = (initialCustomer: { value: string; label: string } | null) =>
-        render(PropertyCreate, { initialCustomer, googleMapsApiKey: '' });
+        render(PropertyCreate, {
+            initialCustomer,
+            googleMapsApiKey: '',
+            canCreateCustomer: false,
+        });
 
     it('does not post a customer with no name and no email', async () => {
         const wrapper = await render(CustomerCreate, {});
@@ -519,8 +693,8 @@ describe('forms', () => {
 });
 
 describe('customer picker', () => {
-    const openDialog = async () => {
-        await propertyShow([owner]);
+    const openDialog = async (canCreateCustomer = false) => {
+        await propertyShow([owner], { canCreateCustomer });
         await button('Add co-owner')?.trigger('click');
         await flushPromises();
     };
@@ -562,8 +736,7 @@ describe('customer picker', () => {
     });
 
     it('requires both names of a new customer', async () => {
-        held.push('CREATE_CUSTOMER');
-        await openDialog();
+        await openDialog(true);
         await button('Create new customer')?.trigger('click');
         await flushPromises();
 
@@ -576,8 +749,7 @@ describe('customer picker', () => {
     });
 
     it('creates a customer and selects them for the place', async () => {
-        held.push('CREATE_CUSTOMER');
-        await openDialog();
+        await openDialog(true);
         requestJson.mockResolvedValue({ value: 'new-1', label: 'Ana Ruiz' });
         await fillNewCustomer();
 
@@ -606,8 +778,7 @@ describe('customer picker', () => {
     });
 
     it('shows the field error of a customer the server refused', async () => {
-        held.push('CREATE_CUSTOMER');
-        await openDialog();
+        await openDialog(true);
         requestJson.mockRejectedValue(
             new HttpRequestError('Invalid', 422, { email: 'The email has already been taken.' }),
         );
@@ -621,6 +792,18 @@ describe('customer picker', () => {
 });
 
 describe('pure rules', () => {
+    it('adds the zone to a date range, drops it when cleared and leaves other filters', () => {
+        expect(withViewerZone({ created_from: '2026-12-15', created_to: null })).toHaveProperty(
+            'timezone',
+            VIEWER_TIME_ZONE,
+        );
+        expect(withViewerZone({ created_from: null, created_to: null })).toHaveProperty(
+            'timezone',
+            null,
+        );
+        expect(withViewerZone({ state: 'TX' })).toEqual({ state: 'TX' });
+    });
+
     it('keeps a stored value from changing the scheme or adding a mail header', () => {
         expect(mailtoHref('a?bcc=x@example.com')).toBe('mailto:a%3Fbcc%3Dx@example.com');
         expect(telHref('+1 (305) 555-0101')).toBe('tel:+13055550101');

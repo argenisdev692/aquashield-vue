@@ -64,6 +64,7 @@ final readonly class PropertyController
     public function create(Request $request): InertiaResponse
     {
         return inertia('Properties/Create', [
+            'canCreateCustomer' => $this->actor($request)->can(Permission::CreateCustomer->value),
             'roles' => PropertyRole::options(),
             'initialCustomer' => $this->initialCustomer($request->query('customer')),
             // Browser key, restricted by HTTP referrer in Google Cloud. Public by design.
@@ -84,6 +85,8 @@ final readonly class PropertyController
             'canUpdate' => ! $deleted && $actor->can(Permission::UpdateProperty->value),
             'canDelete' => ! $deleted && $actor->can(Permission::DeleteProperty->value),
             'canRestore' => $deleted && $actor->can(Permission::RestoreProperty->value),
+            'canOpenCustomer' => $actor->can(Permission::ViewCustomer->value),
+            'canCreateCustomer' => $actor->can(Permission::CreateCustomer->value),
         ]);
     }
 
@@ -107,14 +110,14 @@ final readonly class PropertyController
             actorId: $this->actor($request)->id,
         );
 
-        return to_route('properties.show', ['uuid' => $property->uuid])->with('status', 'Property created.');
+        return $this->afterWrite($request, $property->uuid, 'Property created.');
     }
 
     public function update(UpdatePropertyRequest $request, SavePropertyAction $save, string $uuid): RedirectResponse
     {
         $property = $save->execute($request->validated(), $uuid);
 
-        return to_route('properties.show', ['uuid' => $property->uuid])->with('status', 'Property updated.');
+        return $this->afterWrite($request, $property->uuid, 'Property updated.');
     }
 
     public function destroy(string $uuid): RedirectResponse
@@ -187,6 +190,16 @@ final readonly class PropertyController
         $customer = Customer::query()->where('uuid', $uuid)->first(['uuid', 'first_name', 'last_name']);
 
         return $customer === null ? null : new SelectOptionData($customer->uuid, $customer->fullName());
+    }
+
+    /** `show` has its own right: without it the writer stays on the form instead of meeting a 403. */
+    private function afterWrite(Request $request, string $uuid, string $status): RedirectResponse
+    {
+        $response = $this->actor($request)->can(Permission::ViewProperty->value)
+            ? to_route('properties.show', ['uuid' => $uuid])
+            : back();
+
+        return $response->with('status', $status);
     }
 
     private function actor(Request $request): User

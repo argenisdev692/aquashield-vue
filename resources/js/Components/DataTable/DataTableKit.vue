@@ -97,6 +97,7 @@ const {
     canBulkDelete = false,
     canBulkRestore = false,
     selectable = false,
+    keepSelectionForSameRows = false,
     deleteDescription = 'Deleted rows can be restored later from the same list. This action is applied to every selected row.',
     preferencesKey = undefined,
 } = defineProps<{
@@ -138,6 +139,12 @@ const {
     canBulkRestore?: boolean;
     /** Show selection even without a bulk action (for `selectionChange`). */
     selectable?: boolean;
+    /**
+     * Keep the selection when a response brings back the same rows in the same
+     * state, as a refused bulk action does. Needs stable row ids, and no bulk
+     * action that edits a row in place.
+     */
+    keepSelectionForSameRows?: boolean;
     deleteDescription?: string;
     /** localStorage namespace for hidden columns and density. */
     preferencesKey?: string;
@@ -198,9 +205,16 @@ const commitSearch = (value: string): void => {
 };
 
 // Selection is page-scoped: a refetch or back/forward replaces the rows.
+const rowsShown = computed(() =>
+    rows.value.map((row) => `${row.id}:${rowState?.(row.original) ?? ''}`).join('|'),
+);
+
 watch(
-    () => [data, search, page, perPage, sort?.field, sort?.direction],
+    () => (keepSelectionForSameRows ? rowsShown.value : data),
     () => table.clearSelection(),
+);
+watch([() => search, () => page, () => perPage, () => sort?.field, () => sort?.direction], () =>
+    table.clearSelection(),
 );
 
 watch(
@@ -701,7 +715,11 @@ const rowsPerPageId = useId();
                                 <Checkbox
                                     :model-value="row.selected"
                                     :disabled="controlsDisabled"
-                                    :aria-label="selectionLabel?.(row.original) ?? 'Select row'"
+                                    :aria-label="
+                                        selectionLabel
+                                            ? `Select ${selectionLabel(row.original)}`
+                                            : 'Select row'
+                                    "
                                     class="cursor-pointer"
                                     @update:model-value="table.toggleRow(row.id, $event === true)"
                                 />

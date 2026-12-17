@@ -6,6 +6,7 @@ namespace Modules\Customers\Support;
 
 use Illuminate\Validation\ValidationException;
 use Modules\Customers\Enums\PropertyRole;
+use Modules\Customers\Models\Customer;
 use Modules\Customers\Models\CustomerProperty;
 use Modules\Customers\Models\Property;
 
@@ -75,6 +76,30 @@ final class PropertyOwnershipRule
             ->orderBy('id')
             ->lockForUpdate()
             ->pluck('id');
+    }
+
+    /**
+     * Which of these customers own an active property that nobody outside the
+     * list owns, so a refused delete can say whom to look at.
+     *
+     * @param list<int> $customerIds
+     * @return list<string> full names, oldest record first
+     */
+    public static function namesOfSoleOwners(array $customerIds): array
+    {
+        return array_values(Customer::query()
+            ->whereKey($customerIds)
+            ->whereHas('links', static fn ($link) => $link
+                ->where('role', PropertyRole::Owner->value)
+                ->whereHas('property', static fn ($property) => $property
+                    ->whereDoesntHave('links', static fn ($other) => $other
+                        ->where('role', PropertyRole::Owner->value)
+                        ->whereNotIn('customer_id', $customerIds)
+                        ->whereHas('customer'))))
+            ->orderBy('id')
+            ->get(['first_name', 'last_name'])
+            ->map(static fn (Customer $customer): string => $customer->fullName())
+            ->all());
     }
 
     /**

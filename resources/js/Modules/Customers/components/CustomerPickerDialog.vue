@@ -6,9 +6,9 @@
  * dialog, never a dialog on a dialog; a bottom sheet on a phone.
  */
 import { computed, defineAsyncComponent, h, shallowRef } from 'vue';
-import { usePage } from '@inertiajs/vue3';
 import { refDebounced } from '@vueuse/core';
 import { UserPlus } from '@lucide/vue';
+import ChunkLoadError from '@/Components/ChunkLoadError.vue';
 import FilterSelectField from '@/Components/Forms/FilterSelectField.vue';
 import FormAlert from '@/Components/Forms/FormAlert.vue';
 import FormDialog from '@/Components/Forms/FormDialog.vue';
@@ -28,6 +28,7 @@ import type { CustomerOption } from '../signers';
 const PhoneField = defineAsyncComponent({
     loader: () => import('@/Components/Forms/PhoneField.vue'),
     loadingComponent: () => h(Skeleton, { class: 'h-[3.9rem] w-full' }),
+    errorComponent: ChunkLoadError,
     delay: 0,
 });
 
@@ -38,6 +39,7 @@ const {
     excluded = [],
     processing = false,
     failure = null,
+    canCreateCustomer,
 } = defineProps<{
     title: string;
     description?: string;
@@ -48,12 +50,10 @@ const {
     processing?: boolean;
     /** The caller's write was refused. */
     failure?: string | null;
+    canCreateCustomer: boolean;
 }>();
 
 const emit = defineEmits<{ pick: [option: CustomerOption]; close: [] }>();
-
-const page = usePage<{ authPermissions?: string[] }>();
-const canCreate = computed(() => page.props.authPermissions?.includes('CREATE_CUSTOMER') ?? false);
 
 /* --- Choosing ------------------------------------------------------------- */
 
@@ -253,7 +253,7 @@ const onClose = (): void => {
                 @retry="retry"
             />
             <Button
-                v-if="canCreate"
+                v-if="canCreateCustomer"
                 variant="ghost"
                 :disabled="processing"
                 @click="creating = true"

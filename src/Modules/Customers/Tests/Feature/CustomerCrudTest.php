@@ -496,3 +496,35 @@ it('answers the property picker with the new person, or with the field errors', 
 
     $response->assertCreated()->assertExactJson(['value' => $customer->uuid, 'label' => 'Ana Ruiz']);
 });
+
+it('keeps a writer who may not view the record on the form after saving', function (): void {
+    $this->actingAs(customerActor([PermissionName::CreateCustomer, PermissionName::UpdateCustomer]));
+
+    $this->from('/customers/create')
+        ->post('/customers', ['first_name' => 'Zelda', 'last_name' => 'Fitz', 'email' => 'zelda@example.com'])
+        ->assertRedirect('/customers/create')
+        ->assertSessionHas('status', 'Customer created.');
+
+    $uuid = Customer::query()->where('email', 'zelda@example.com')->firstOrFail()->uuid;
+
+    $this->from("/customers/{$uuid}/edit")
+        ->put("/customers/{$uuid}", ['occupation' => 'Doctor'])
+        ->assertRedirect("/customers/{$uuid}/edit")
+        ->assertSessionHas('status', 'Customer updated.');
+
+    $this->actingAs(customerActor())
+        ->from("/customers/{$uuid}/edit")
+        ->put("/customers/{$uuid}", ['occupation' => 'Nurse'])
+        ->assertRedirect("/customers/{$uuid}");
+});
+
+it('tells the customer file whether addresses may be shown', function (): void {
+    $customer = Customer::factory()->create();
+
+    $this->actingAs(customerActor())->get("/customers/{$customer->uuid}")
+        ->assertInertia(fn (Assert $page) => $page->where('canViewProperties', false));
+
+    $this->actingAs(customerActor([PermissionName::ViewCustomer, PermissionName::ViewProperty]))
+        ->get("/customers/{$customer->uuid}")
+        ->assertInertia(fn (Assert $page) => $page->where('canViewProperties', true));
+});

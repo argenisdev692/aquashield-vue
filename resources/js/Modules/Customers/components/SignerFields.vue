@@ -14,9 +14,14 @@ import {
     type PropertyRole,
 } from '../signers';
 
-const { error = undefined, disabled = false } = defineProps<{
+const {
+    error = undefined,
+    disabled = false,
+    canCreateCustomer,
+} = defineProps<{
     error?: string;
     disabled?: boolean;
+    canCreateCustomer: boolean;
 }>();
 
 const chosen = defineModel<Partial<Record<PropertyRole, CustomerOption>>>({ required: true });
@@ -92,6 +97,7 @@ const remove = (role: PropertyRole): void => {
         v-if="picking"
         :title="`Choose ${ROLE_LABELS[picking].toLowerCase()}`"
         :excluded="taken"
+        :can-create-customer="canCreateCustomer"
         @pick="onPick"
         @close="picking = null"
     />

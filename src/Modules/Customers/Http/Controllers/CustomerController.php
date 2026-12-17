@@ -71,6 +71,7 @@ final readonly class CustomerController
             'canDelete' => ! $deleted && $actor->can(Permission::DeleteCustomer->value),
             'canRestore' => $deleted && $actor->can(Permission::RestoreCustomer->value),
             'canCreateProperty' => ! $deleted && $actor->can(Permission::CreateProperty->value),
+            'canViewProperties' => $viewsProperties,
         ]);
     }
 
@@ -105,14 +106,14 @@ final readonly class CustomerController
             return response()->json(new SelectOptionData($customer->uuid, $customer->fullName()), 201);
         }
 
-        return to_route('customers.show', ['uuid' => $customer->uuid])->with('status', 'Customer created.');
+        return $this->afterWrite($request, $customer->uuid, 'Customer created.');
     }
 
     public function update(UpdateCustomerRequest $request, SaveCustomerAction $save, string $uuid): RedirectResponse
     {
         $customer = $save->execute($request->validated(), $uuid);
 
-        return to_route('customers.show', ['uuid' => $customer->uuid])->with('status', 'Customer updated.');
+        return $this->afterWrite($request, $customer->uuid, 'Customer updated.');
     }
 
     public function destroy(DeleteCustomersAction $delete, string $uuid): RedirectResponse
@@ -156,6 +157,16 @@ final readonly class CustomerController
         }
 
         return $query->firstOrFail();
+    }
+
+    /** `show` has its own right: without it the writer stays on the form instead of meeting a 403. */
+    private function afterWrite(Request $request, string $uuid, string $status): RedirectResponse
+    {
+        $response = $this->actor($request)->can(Permission::ViewCustomer->value)
+            ? to_route('customers.show', ['uuid' => $uuid])
+            : back();
+
+        return $response->with('status', $status);
     }
 
     private function actor(Request $request): User

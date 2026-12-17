@@ -549,3 +549,47 @@ it('refuses a permission the cache has not seen, although the sidebar list alrea
 
     $this->actingAs($user->fresh())->get('/properties')->assertOk();
 });
+
+it('keeps a writer who may not view the property on the form after saving', function (): void {
+    $this->actingAs(propertyActor([PermissionName::CreateProperty, PermissionName::UpdateProperty]));
+    $owner = Customer::factory()->create();
+
+    $this->from('/properties/create')
+        ->post('/properties', [
+            'address' => '5 Elm Road',
+            'customers' => [['customer_uuid' => $owner->uuid, 'role' => 'owner']],
+        ])
+        ->assertRedirect('/properties/create')
+        ->assertSessionHas('status', 'Property created.');
+
+    $uuid = Property::query()->where('address', '5 Elm Road')->firstOrFail()->uuid;
+
+    $this->from("/properties/{$uuid}/edit")
+        ->put("/properties/{$uuid}", ['city' => 'Dallas'])
+        ->assertRedirect("/properties/{$uuid}/edit")
+        ->assertSessionHas('status', 'Property updated.');
+
+    $this->actingAs(propertyActor())
+        ->from("/properties/{$uuid}/edit")
+        ->put("/properties/{$uuid}", ['city' => 'Austin'])
+        ->assertRedirect("/properties/{$uuid}");
+});
+
+it('tells the property screens what may be done with customers', function (): void {
+    $property = propertyWithOwner();
+
+    $this->actingAs(propertyActor())->get("/properties/{$property->uuid}")
+        ->assertInertia(fn (Assert $page) => $page->where('canOpenCustomer', false)->where('canCreateCustomer', false));
+
+    $this->actingAs(propertyActor([
+        PermissionName::ViewProperty,
+        PermissionName::CreateProperty,
+        PermissionName::ViewCustomer,
+        PermissionName::CreateCustomer,
+    ]));
+
+    $this->get("/properties/{$property->uuid}")
+        ->assertInertia(fn (Assert $page) => $page->where('canOpenCustomer', true)->where('canCreateCustomer', true));
+    $this->get('/properties/create')
+        ->assertInertia(fn (Assert $page) => $page->where('canCreateCustomer', true));
+});

@@ -205,7 +205,23 @@ it('counts how many properties block a delete', function (): void {
 
     $this->postJson('/customers/bulk-delete', ['uuids' => [$owner->uuid]])
         ->assertUnprocessable()
-        ->assertJsonPath('errors.uuids.0', '2 properties would be left without an owner. Add another owner to each first.');
+        ->assertJsonPath('errors.uuids.0', '2 properties would be left without an owner. Add another owner to each first. Blocked by: '.$owner->fullName().'.');
+});
+
+it('names the customers that block a bulk delete, and only those', function (): void {
+    $owners = [];
+
+    foreach (['Ana', 'Bea', 'Cris', 'Dina'] as $firstName) {
+        [, ['owner' => $owner]] = ownershipProperty(['owner' => PropertyRole::Owner]);
+        $owner->update(['first_name' => $firstName, 'last_name' => 'Ruiz']);
+        $owners[] = $owner->uuid;
+    }
+
+    $free = Customer::factory()->create(['first_name' => 'Zoe', 'last_name' => 'Free']);
+
+    $this->postJson('/customers/bulk-delete', ['uuids' => [...$owners, $free->uuid]])
+        ->assertUnprocessable()
+        ->assertJsonPath('errors.uuids.0', '4 properties would be left without an owner. Add another owner to each first. Blocked by: Ana Ruiz, Bea Ruiz, Cris Ruiz and 1 more.');
 });
 
 it('does not block deleting the owner of a property that is itself deleted, and refuses to bring it back ownerless', function (): void {

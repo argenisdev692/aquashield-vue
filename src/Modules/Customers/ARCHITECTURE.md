@@ -80,7 +80,9 @@ customer's file or from the property list.
   count and the filters, never the search text (`auditProperties()` on each filter DTO).
 - On the API, update and restore of both entities, and link and unlink, also need the matching
   `VIEW_*` permission: they answer with the record (unlink is gated with link). The web routes do not
-  add it; their edit screen already shows the record to whoever may update it.
+  add it; their edit screen already shows the record to whoever may update it. A web create
+  or update redirects to the record only for someone who may view it, and back to the form otherwise.
+- A refused customer delete names up to three of the customers that block it.
 - Customers and properties each have their own 60/min budget per user, shared by web and API. Without
   the `throttle` prefix every unprefixed route group in the app counts against one.
 - A search term counts its first six words (`SearchPattern::MAX_WORDS`), so one request cannot pile up

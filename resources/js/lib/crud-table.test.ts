@@ -255,14 +255,14 @@ describe('useCrudTable', () => {
         expect(lastUrl().searchParams.has('page')).toBe(false);
     });
 
-    it('resets to the bare endpoint with replace', () => {
-        page.url = '/users?page=2&search=acme&filter[status]=active';
+    it('clears search and filters on reset, keeping order and page size', () => {
+        page.url = '/users?page=2&per_page=50&sort=-email&search=acme&filter[status]=active';
 
         const { result: table } = renderComposable(() => useCrudTable({ endpoint: '/users' }));
 
         table.reset();
 
-        expect(visit.mock.calls.at(-1)?.[0]).toBe('/users');
+        expect(visit.mock.calls.at(-1)?.[0]).toBe('/users?per_page=50&sort=-email');
         expect(lastOptions().replace).toBe(true);
     });
 

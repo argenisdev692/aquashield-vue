@@ -19,8 +19,9 @@ import { useCrudTable } from '@/lib/crud-table';
 import type { SimpleColumn } from '@/lib/data-table';
 import { formatDateTime } from '@/lib/date';
 import { useStableRowActions } from '@/lib/row-actions';
-import { tableDefaultsFrom, tableErrorFrom } from '@/lib/table';
+import { tableDefaultsFrom, tableErrorFrom, type TableFilters } from '@/lib/table';
 import { useRecordActions } from '@/Modules/Customers/composables/useRecordActions';
+import { VIEWER_TIME_ZONE, withViewerZone } from '@/Modules/Customers/viewerZone';
 
 /* Only a list with phones downloads libphonenumber. */
 const PhoneText = defineAsyncComponent(() => import('@/Modules/Catalogs/components/PhoneText.vue'));
@@ -59,7 +60,14 @@ const {
 const MUTED = 'text-surface-600 dark:text-surface-300';
 
 const columns: SimpleColumn<Customer>[] = [
-    { accessorKey: 'first_name', header: 'Name', hidable: false, className: 'min-w-44' },
+    /* By last name, the server's default order, so the header shows it. */
+    {
+        accessorKey: 'first_name',
+        sortKey: 'last_name',
+        header: 'Name',
+        hidable: false,
+        className: 'min-w-44',
+    },
     { accessorKey: 'email', header: 'Contact', className: `max-w-64 ${MUTED}` },
     {
         accessorKey: 'properties_count',
@@ -86,7 +94,7 @@ const filterDefs: CrudFilterDef[] = [
         fromKey: 'created_from',
         toKey: 'created_to',
         presets: true,
-        timeZone: 'UTC',
+        timeZone: VIEWER_TIME_ZONE,
     },
     {
         key: 'trashed',
@@ -108,6 +116,8 @@ const {
     exportUrl,
     kitProps,
 } = useCrudTable({ endpoint: '/customers', defaults: tableDefaultsFrom(filters) });
+
+const applyFilters = (patch: TableFilters): void => setFilters(withViewerZone(patch));
 
 const {
     writing,
@@ -189,6 +199,7 @@ const selectionLabel = (row: Customer): string => row.full_name;
         :export-href="canExport ? exportUrl : undefined"
         :row-state="rowState"
         :selection-label="selectionLabel"
+        keep-selection-for-same-rows
         :can-bulk-delete="canBulkDelete"
         :can-bulk-restore="canBulkRestore"
         :empty-title="hasActiveFilters ? 'No customers match your filters' : 'No customers yet'"
@@ -211,7 +222,7 @@ const selectionLabel = (row: Customer): string => row.full_name;
                 :defs="filterDefs"
                 :state="state"
                 :disabled="pending"
-                @change="setFilters"
+                @change="applyFilters"
             />
         </template>
         <template #cell-first_name="{ row }">

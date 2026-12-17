@@ -2,6 +2,7 @@
 /** Create and edit share this form. The server stays authoritative. */
 import { computed, defineAsyncComponent, h, shallowRef, useTemplateRef } from 'vue';
 import { router } from '@inertiajs/vue3';
+import ChunkLoadError from '@/Components/ChunkLoadError.vue';
 import FormAlert from '@/Components/Forms/FormAlert.vue';
 import PersonNameField from '@/Components/Forms/PersonNameField.vue';
 import StickyFormBar from '@/Components/Forms/StickyFormBar.vue';
@@ -23,6 +24,7 @@ import { customerFormValues, customerSchema, type CustomerFormValues } from '../
 const PhoneField = defineAsyncComponent({
     loader: () => import('@/Components/Forms/PhoneField.vue'),
     loadingComponent: () => h(Skeleton, { class: 'h-[3.9rem] w-full' }),
+    errorComponent: ChunkLoadError,
     delay: 0,
 });
 

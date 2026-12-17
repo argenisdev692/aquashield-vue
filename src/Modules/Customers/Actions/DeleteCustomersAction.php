@@ -19,6 +19,9 @@ use Modules\Customers\Support\PropertyOwnershipRule;
  */
 final readonly class DeleteCustomersAction
 {
+    /** A refusal names this many customers and counts the rest. */
+    private const int NAMED_BLOCKERS = 3;
+
     /**
      * @param array<int, string> $uuids
      * @return int customers deleted; unknown and already deleted ids are skipped
@@ -38,14 +41,25 @@ final readonly class DeleteCustomersAction
             $blocked = PropertyOwnershipRule::countLeftOwnerless($ids);
 
             if ($blocked > 0) {
+                $reason = $blocked === 1
+                    ? 'One property would be left without an owner. Add another owner to it first.'
+                    : $blocked.' properties would be left without an owner. Add another owner to each first.';
+
                 throw ValidationException::withMessages([
-                    'uuids' => $blocked === 1
-                        ? 'One property would be left without an owner. Add another owner to it first.'
-                        : $blocked.' properties would be left without an owner. Add another owner to each first.',
+                    'uuids' => $reason.' '.self::blockedBy(PropertyOwnershipRule::namesOfSoleOwners($ids)),
                 ]);
             }
 
             return Customer::query()->deleteEach($uuids);
         }, attempts: 3);
+    }
+
+    /** @param list<string> $names */
+    private static function blockedBy(array $names): string
+    {
+        $more = count($names) - self::NAMED_BLOCKERS;
+
+        return 'Blocked by: '.implode(', ', array_slice($names, 0, self::NAMED_BLOCKERS))
+            .($more > 0 ? ' and '.$more.' more' : '').'.';
     }
 }

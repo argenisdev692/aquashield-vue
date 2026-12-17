@@ -43,11 +43,14 @@ const {
     property = undefined,
     initialCustomer = null,
     googleMapsApiKey,
+    canCreateCustomer = false,
 } = defineProps<{
     property?: Modules.Customers.Data.PropertyData;
     /** The customer a new property is started from. */
     initialCustomer?: CustomerOption | null;
     googleMapsApiKey: string;
+    /** Only a new property picks people, so the edit page leaves it out. */
+    canCreateCustomer?: boolean;
 }>();
 
 /* One record per instance: the pages key this component by uuid. */
@@ -336,6 +339,7 @@ const onSubmit = (): void => {
                     :model-value="signers"
                     :error="signersError"
                     :disabled="form.processing"
+                    :can-create-customer="canCreateCustomer"
                     @update:model-value="chooseSigners"
                 />
             </CardContent>

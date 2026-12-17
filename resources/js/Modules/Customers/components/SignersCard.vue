@@ -27,11 +27,12 @@ import {
     type Signer,
 } from '../signers';
 
-const { propertyUuid, signers, canManage, canOpenCustomer } = defineProps<{
+const { propertyUuid, signers, canManage, canOpenCustomer, canCreateCustomer } = defineProps<{
     propertyUuid: string;
     signers: readonly Signer[];
     canManage: boolean;
     canOpenCustomer: boolean;
+    canCreateCustomer: boolean;
 }>();
 
 const places = computed(() => signersByRole(signers));
@@ -287,6 +288,7 @@ const actionsFor = (signer: Signer): DataTableRowAction[] => {
         :excluded="signers.map((signer) => signer.customer_uuid)"
         :processing="pending"
         :failure="error"
+        :can-create-customer="canCreateCustomer"
         @pick="onPick"
         @close="picking = null"
     />
