@@ -188,13 +188,13 @@ it('keeps one active customer per e-mail, ignoring case, and lets a deleted one 
     $this->actingAs(customerActor());
     $first = Customer::factory()->create(['email' => 'dup@example.com']);
 
-    $this->postJson('/customers', ['first_name' => 'Other', 'email' => 'DUP@example.com'])
+    $this->postJson('/customers', ['first_name' => 'Other', 'last_name' => 'Person', 'email' => 'DUP@example.com'])
         ->assertUnprocessable()
         ->assertJsonValidationErrors('email');
 
     $this->delete("/customers/{$first->uuid}")->assertRedirect();
 
-    $this->post('/customers', ['first_name' => 'Other', 'email' => 'dup@example.com'])->assertRedirect();
+    $this->post('/customers', ['first_name' => 'Other', 'last_name' => 'Person', 'email' => 'dup@example.com'])->assertRedirect();
 
     expect(Customer::query()->count())->toBe(1)->and(Customer::onlyTrashed()->count())->toBe(1);
 });
@@ -278,6 +278,41 @@ it('lists with every filter combined, and rejects a bad one', function (): void 
     $this->getJson('/customers?page=0')->assertUnprocessable();
 });
 
+it('labels the export timestamp as UTC and audits the filters, never the search text', function (): void {
+    $this->actingAs(customerActor());
+    $customer = Customer::factory()->create(['first_name' => 'Zzprivate']);
+    $customer->forceFill(['created_at' => '2026-01-10 15:00:00'])->save();
+    $customer->delete();
+
+    $csv = $this->get('/customers/export/csv?search=zzprivate&trashed=1&created_from=2026-01-01&created_to=2026-01-31&timezone=America/Chicago')
+        ->assertOk()
+        ->streamedContent();
+    $properties = Activity::query()->where('description', 'customer.exported')->sole()->properties?->toArray() ?? [];
+
+    expect($csv)->toContain('Created at (UTC)')
+        ->and($properties)->toMatchArray([
+            'rows' => 1,
+            'has_search' => true,
+            'trashed' => true,
+            'created_from' => '2026-01-01',
+            'created_to' => '2026-01-31',
+            'timezone' => 'America/Chicago',
+        ])
+        ->and(strtolower((string) json_encode($properties)))->not->toContain('zzprivate');
+});
+
+it('counts only the first six words of a search, in the list and the picker', function (): void {
+    $this->actingAs(customerActor());
+    Customer::factory()->create(['first_name' => 'Alice', 'last_name' => 'Smith', 'email' => 'alice@example.com']);
+
+    $six = 'alice+smith+alice+smith+alice+smith';
+
+    expect(customerEmails('?search='.$six.'+zzz'))->toBe(['alice@example.com'])
+        ->and(customerEmails('?search=alice+smith+alice+smith+alice+zzz'))->toBe([]);
+
+    $this->getJson('/customers/options?search='.$six.'+zzz')->assertOk()->assertJsonCount(1);
+});
+
 it('shows a customer with its properties and role, deleted ones included, and never a numeric id', function (): void {
     $this->actingAs(customerActor([...customerPermissions(), PermissionName::ViewProperty]));
     $customer = Customer::factory()->create();
@@ -339,7 +374,7 @@ it('counts properties once per page, without a query per customer', function ():
 it('keeps personal data out of the audit log', function (): void {
     $this->actingAs(customerActor());
 
-    $this->post('/customers', ['first_name' => 'Zelda', 'email' => 'zelda@example.com', 'cell_phone' => '7135550000'])->assertRedirect();
+    $this->post('/customers', ['first_name' => 'Zelda', 'last_name' => 'Fitz', 'email' => 'zelda@example.com', 'cell_phone' => '7135550000'])->assertRedirect();
     $customer = Customer::query()->sole();
     $this->put("/customers/{$customer->uuid}", ['first_name' => 'Zora', 'email' => 'zora@example.com'])->assertRedirect();
     $this->delete("/customers/{$customer->uuid}")->assertRedirect();
@@ -420,4 +455,44 @@ it('reads a date range as days in the zone sent with it, in the list and the exp
     $this->getJson('/customers'.$day.'&filter[timezone]=Mars/Olympus')
         ->assertUnprocessable()
         ->assertJsonValidationErrors('timezone');
+});
+
+it('requires a first and a last name to create or edit a customer', function (array $names, string $field): void {
+    $this->actingAs(customerActor());
+    $customer = Customer::factory()->create(['first_name' => 'Ana', 'last_name' => 'Ruiz']);
+
+    $this->post('/customers', [...$names, 'email' => 'new@example.com'])->assertSessionHasErrors($field);
+    $this->put("/customers/{$customer->uuid}", $names)->assertSessionHasErrors($field);
+
+    expect(Customer::query()->count())->toBe(1)
+        ->and($customer->refresh()->fullName())->toBe('Ana Ruiz');
+})->with([
+    'blank first name' => [['first_name' => '  ', 'last_name' => 'Ruiz'], 'first_name'],
+    'blank last name' => [['first_name' => 'Ana', 'last_name' => ''], 'last_name'],
+    'digits in the last name' => [['first_name' => 'Ana', 'last_name' => 'R2'], 'last_name'],
+]);
+
+it('asks a record saved without a last name for one on its next edit', function (): void {
+    $this->actingAs(customerActor());
+    $customer = Customer::factory()->create(['last_name' => null]);
+
+    $this->put("/customers/{$customer->uuid}", ['first_name' => 'Ana', 'last_name' => null])
+        ->assertSessionHasErrors('last_name');
+    $this->put("/customers/{$customer->uuid}", ['first_name' => 'Ana', 'last_name' => 'ruiz'])
+        ->assertSessionHasNoErrors();
+
+    expect($customer->refresh()->last_name)->toBe('Ruiz');
+});
+
+it('answers the property picker with the new person, or with the field errors', function (): void {
+    $this->actingAs(customerActor([PermissionName::CreateCustomer]));
+
+    $this->postJson('/customers', ['first_name' => 'ana', 'email' => 'ana@example.com'])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('last_name');
+
+    $response = $this->postJson('/customers', ['first_name' => 'ana', 'last_name' => 'ruiz', 'email' => 'ana@example.com']);
+    $customer = Customer::query()->sole();
+
+    $response->assertCreated()->assertExactJson(['value' => $customer->uuid, 'label' => 'Ana Ruiz']);
 });

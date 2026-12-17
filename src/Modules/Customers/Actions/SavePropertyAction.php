@@ -23,7 +23,7 @@ use Modules\Customers\Models\Property;
 final readonly class SavePropertyAction
 {
     /**
-     * @param array<string, mixed> $attributes validated address fields
+     * @param array{address?: string, address_2?: string|null, city?: string|null, state?: string|null, zip_code?: string|null, country?: string, latitude?: float|int|string|null, longitude?: float|int|string|null} $attributes validated address fields, partial on update
      * @param string|null $uuid the property to update, null to create one
      * @param list<array{customer_uuid: string, role: string}> $customers required when creating
      * @param int|null $actorId the signed-in user, recorded on create only
@@ -47,7 +47,7 @@ final readonly class SavePropertyAction
     }
 
     /**
-     * @param array<string, mixed> $attributes
+     * @param array{address?: string, address_2?: string|null, city?: string|null, state?: string|null, zip_code?: string|null, country?: string, latitude?: float|int|string|null, longitude?: float|int|string|null} $attributes
      * @param list<array{customer_uuid: string, role: string}> $customers
      */
     private static function create(array $attributes, array $customers, ?int $actorId): Property

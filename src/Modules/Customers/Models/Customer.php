@@ -36,8 +36,8 @@ use Spatie\Activitylog\Support\LogOptions;
  * @property string $first_name
  * @property string|null $last_name
  * @property string $email stored lower-case; unique among active customers
- * @property string|null $cell_phone E.164
- * @property string|null $home_phone E.164
+ * @property string|null $cell_phone E.164 for a US number, else as typed
+ * @property string|null $home_phone E.164 for a US number, else as typed
  * @property string|null $occupation
  * @property int|null $created_by_id
  * @property Carbon|null $created_at

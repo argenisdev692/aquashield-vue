@@ -27,6 +27,24 @@ final class CustomerFilterData extends CatalogFilterData
         parent::__construct($search, $trashed, $sort, $page, $perPage);
     }
 
+    /**
+     * What an export's audit entry says it was narrowed by. The search text is
+     * left out: it can hold personal data.
+     *
+     * @return array<string, string|bool>
+     */
+    public function auditProperties(): array
+    {
+        return [
+            'trashed' => $this->trashed,
+            ...array_filter([
+                'created_from' => $this->createdFrom,
+                'created_to' => $this->createdTo,
+                'timezone' => $this->timezone,
+            ], static fn (?string $value): bool => $value !== null),
+        ];
+    }
+
     /** @return non-empty-list<string> */
     public static function sortable(): array
     {

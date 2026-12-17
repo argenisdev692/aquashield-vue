@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * The three signer places of a property and, for someone who may change them,
+ * Who is on a property: the three signer places and, for someone who may change them,
  * the one place to do it. Each change is its own Inertia write, so the server's
  * rules answer each one; a refusal is shown here and the list stays as it was.
  */
@@ -15,11 +15,12 @@ import FormAlert from '@/Components/Forms/FormAlert.vue';
 import { Button } from '@/Components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/Components/ui/card';
 import { interruptibleWriteHandlers } from '@/lib/inertia-errors';
+import { initials } from '../contact';
 import CustomerPickerDialog from './CustomerPickerDialog.vue';
 import {
     placeForPreviousOwner,
-    placesLeft,
     ROLE_LABELS,
+    SIGNER_ROLES,
     signersByRole,
     type CustomerOption,
     type PropertyRole,
@@ -35,6 +36,14 @@ const { propertyUuid, signers, canManage, canOpenCustomer } = defineProps<{
 
 const places = computed(() => signersByRole(signers));
 const owner = computed(() => signers.find((signer) => signer.role === 'owner'));
+/* More than one only on an imported record. */
+const owners = computed(() => signers.filter((signer) => signer.role === 'owner').length);
+
+const initialsOf = (fullName: string): string => {
+    const [first = '', ...rest] = fullName.trim().split(/\s+/);
+
+    return initials(first, rest.at(-1) ?? null);
+};
 
 const pending = shallowRef(false);
 const error = shallowRef<string | null>(null);
@@ -119,24 +128,35 @@ const handOver = (newOwnerUuid: string | null): string => {
 const canReplaceOwner = computed(() => placeForPreviousOwner(signers, null) !== null);
 
 const actionsFor = (signer: Signer): DataTableRowAction[] => {
-    if (signer.role === 'owner') {
+    const isOwner = signer.role === 'owner';
+
+    /* The only owner is replaced, never moved or removed. */
+    if (isOwner && owners.value === 1) {
         return [];
     }
 
-    const other: PropertyRole = signer.role === 'co-owner' ? 'additional-signer' : 'co-owner';
-    const free = !signers.some((candidate) => candidate.role === other);
+    const free = SIGNER_ROLES.filter(
+        (role) =>
+            role !== 'owner' &&
+            role !== signer.role &&
+            !signers.some((candidate) => candidate.role === role),
+    );
 
     return [
-        { label: 'Make owner', icon: ArrowUpRight, onSelect: () => ask('promote', signer) },
-        ...(free
-            ? [
+        ...(isOwner
+            ? []
+            : [
                   {
-                      label: `Move to ${ROLE_LABELS[other].toLowerCase()}`,
-                      icon: Repeat,
-                      onSelect: () => write(signer.customer_uuid, other),
+                      label: 'Make owner',
+                      icon: ArrowUpRight,
+                      onSelect: () => ask('promote', signer),
                   },
-              ]
-            : []),
+              ]),
+        ...free.map((role) => ({
+            label: `Move to ${ROLE_LABELS[role].toLowerCase()}`,
+            icon: Repeat,
+            onSelect: () => write(signer.customer_uuid, role),
+        })),
         {
             label: 'Remove',
             icon: UserMinus,
@@ -157,12 +177,14 @@ const actionsFor = (signer: Signer): DataTableRowAction[] => {
                     class="focus-visible:outline-aq-focus inline-flex items-center gap-2 rounded-sm transition-shadow duration-150 focus-visible:outline-2 motion-reduce:transition-none"
                 >
                     <Users class="text-aq-accent size-4" aria-hidden="true" />
-                    Signers ({{ signers.length }} of {{ places.length }})
+                    People
+                    <span class="text-surface-600 dark:text-surface-300 text-sm font-normal">
+                        ({{ signers.length }})
+                    </span>
                 </span>
             </CardTitle>
             <CardDescription>
-                {{ placesLeft(signers.length) }}: one owner, one co-owner and one additional signer.
-                A property always keeps an owner.
+                One owner, one co-owner and one additional signer. A property always keeps an owner.
             </CardDescription>
         </CardHeader>
         <CardContent class="flex flex-col gap-3">
@@ -181,20 +203,28 @@ const actionsFor = (signer: Signer): DataTableRowAction[] => {
                         :key="signer.customer_uuid"
                         class="mt-1 flex flex-wrap items-center justify-between gap-2"
                     >
-                        <Link
-                            v-if="canOpenCustomer"
-                            :href="`/customers/${signer.customer_uuid}`"
-                            class="text-aq-accent-text focus-visible:outline-aq-focus min-w-0 font-medium wrap-break-word transition-colors duration-150 hover:underline focus-visible:outline-2 motion-reduce:transition-none"
-                        >
-                            {{ signer.full_name }}
-                        </Link>
-                        <span
-                            v-else
-                            class="text-surface-900 dark:text-surface-0 min-w-0 font-medium wrap-break-word"
-                        >
-                            {{ signer.full_name }}
+                        <span class="flex min-w-0 items-center gap-3">
+                            <span
+                                aria-hidden="true"
+                                class="bg-aq-accent/10 text-aq-accent-text grid size-9 shrink-0 place-items-center rounded-full text-xs font-semibold"
+                            >
+                                {{ initialsOf(signer.full_name) }}
+                            </span>
+                            <Link
+                                v-if="canOpenCustomer"
+                                :href="`/customers/${signer.customer_uuid}`"
+                                class="text-aq-accent-text focus-visible:outline-aq-focus min-w-0 font-medium wrap-break-word transition-colors duration-150 hover:underline focus-visible:outline-2 motion-reduce:transition-none"
+                            >
+                                {{ signer.full_name }}
+                            </Link>
+                            <span
+                                v-else
+                                class="text-surface-900 dark:text-surface-0 min-w-0 font-medium wrap-break-word"
+                            >
+                                {{ signer.full_name }}
+                            </span>
                         </span>
-                        <template v-if="canManage">
+                        <span v-if="canManage" class="flex items-center gap-2">
                             <Button
                                 v-if="place.role === 'owner'"
                                 variant="outline"
@@ -205,11 +235,11 @@ const actionsFor = (signer: Signer): DataTableRowAction[] => {
                                 Change owner
                             </Button>
                             <DataTableRowActions
-                                v-else
+                                v-if="actionsFor(signer).length > 0"
                                 :label="`Actions for ${signer.full_name}`"
                                 :actions="actionsFor(signer)"
                             />
-                        </template>
+                        </span>
                     </div>
                     <div
                         v-if="place.holders.length === 0"
@@ -231,10 +261,17 @@ const actionsFor = (signer: Signer): DataTableRowAction[] => {
                         v-else-if="place.role === 'owner' && canManage && !canReplaceOwner"
                         class="text-surface-600 dark:text-surface-300 mt-1 text-xs"
                     >
-                        To bring in a new owner, remove a signer first.
+                        To bring in a new owner, remove someone first.
                     </p>
                 </li>
             </ul>
+            <!-- Always mounted: a live region added with its text is often not read. -->
+            <p
+                role="status"
+                :class="pending ? 'text-surface-600 dark:text-surface-300 text-xs' : 'sr-only'"
+            >
+                {{ pending ? 'Saving the change…' : '' }}
+            </p>
         </CardContent>
     </Card>
 
@@ -246,7 +283,7 @@ const actionsFor = (signer: Signer): DataTableRowAction[] => {
                 : `Add ${ROLE_LABELS[picking].toLowerCase()}`
         "
         :description="picking === 'owner' ? handOver(null) || undefined : undefined"
-        submit-label="Save"
+        :submit-label="picking === 'owner' ? 'Save' : 'Add'"
         :excluded="signers.map((signer) => signer.customer_uuid)"
         :processing="pending"
         :failure="error"
@@ -256,11 +293,11 @@ const actionsFor = (signer: Signer): DataTableRowAction[] => {
 
     <CrudDialog
         :open="confirming !== null"
-        :title="confirming?.kind === 'promote' ? 'Make owner?' : 'Remove signer?'"
+        :title="confirming?.kind === 'promote' ? 'Make owner?' : 'Remove from this property?'"
         :description="
             confirming?.kind === 'promote'
                 ? handOver(confirming.signer.customer_uuid) || undefined
-                : 'They stay on file as a customer.'
+                : 'They stay on file as a customer. The property always needs an owner.'
         "
         :confirm-label="confirming?.kind === 'promote' ? 'Make owner' : 'Remove'"
         :confirm-variant="confirming?.kind === 'promote' ? 'default' : 'destructive'"

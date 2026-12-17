@@ -910,7 +910,7 @@ declare namespace Modules {
                 city: string | null;
                 state: string | null;
                 zip_code: string | null;
-                role: string;
+                role: Modules.Customers.Enums.PropertyRole;
                 role_label: string;
             };
             export type PropertyCollectionData = {
@@ -922,7 +922,7 @@ declare namespace Modules {
             export type PropertyCustomerData = {
                 customer_uuid: string;
                 full_name: string;
-                role: string;
+                role: Modules.Customers.Enums.PropertyRole;
                 role_label: string;
             };
             export type PropertyData = {

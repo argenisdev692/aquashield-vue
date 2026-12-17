@@ -57,6 +57,7 @@ customer's file or from the property list.
 
 | Rule                                                                           | Enforced in                                                                   | Tested in                           |
 | ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------- | ----------------------------------- |
+| A customer has a first name, a last name and an e-mail                         | `CustomerValidation` (`PersonName`), `schemas/customer.ts`                    | `CustomerCrudTest`                  |
 | A property is created with at least one owner                                  | `SavePropertyAction`                                                          | `PropertyOwnershipTest`             |
 | The last active owner cannot be unlinked or demoted                            | `UnlinkCustomerFromPropertyAction`, `LinkCustomerToPropertyAction`            | `PropertyOwnershipTest`             |
 | A customer who is the last owner of a property stays                           | `DeleteCustomersAction` (one such customer refuses the whole request)         | `PropertyOwnershipTest`             |
@@ -75,7 +76,15 @@ customer's file or from the property list.
   `verified`, the API adds `account.active`. Exports have their own right (`EXPORT_*`), a 10/min
   throttle, the list's filters, a row ceiling (`ExportLimit`) and two audit entries: `*.export_started`
   before the first byte (so a download dropped near the end still leaves a trace) and `*.exported` once
-  every row was produced (so it never claims a file nobody received).
+  every row was produced (so it never claims a file nobody received). Both record the format, the row
+  count and the filters, never the search text (`auditProperties()` on each filter DTO).
+- On the API, update and restore of both entities, and link and unlink, also need the matching
+  `VIEW_*` permission: they answer with the record (unlink is gated with link). The web routes do not
+  add it; their edit screen already shows the record to whoever may update it.
+- Customers and properties each have their own 60/min budget per user, shared by web and API. Without
+  the `throttle` prefix every unprefixed route group in the app counts against one.
+- A search term counts its first six words (`SearchPattern::MAX_WORDS`), so one request cannot pile up
+  `LIKE` predicates.
 - Access is **company-wide by permission** (decided with the product owner): customers are shared
   between adjusters, office and field staff, so there is no owner check and no 403-for-non-owner case.
   `created_by_id` records authorship only, is server-assigned and never mass assigned. If a row-level
@@ -92,12 +101,13 @@ customer's file or from the property list.
   lock order is still verified by review only.
 - A unique-index violation (a race on e-mail or address) is mapped to the same 422 as the validation rule.
 - Customer e-mail and phones, and a property's address, are **plaintext at rest** and are searched with
-  `LIKE`, as lead PII is (`owasp/STACK.md` §17, deviation 5). They are never written to the audit log:
+  `LIKE`, as lead PII is (deviation 6 in `docs/agent/security-status.md`). They are never written to the audit log:
   the log records who changed which record and when (`updated_at`, `deleted_at`) and, for the link,
   the role plus the customer's and the property's uuid (`CustomerProperty::beforeActivityLogged`): the
   link row is hard-deleted on unlink, so without them the entry would point at nothing. Exports pass
   every cell through `SpreadsheetCell::sanitise`.
-- The e-mail is stored lower-case; phones are normalised to E.164 (`UsPhoneNormalizer`); the country is
+- The e-mail is stored lower-case; US phone numbers are stored as E.164 (`UsPhoneNormalizer`) and any
+  other number is kept as typed, so a digits-only search can miss it; the country is
   an upper-case ISO alpha-2 code; coordinates cross the wire as decimal strings.
 - Dates in filters are calendar days in the `timezone` sent with them (the screens send the browser's
   zone; UTC when omitted) and compare `>= from` and `< to + 1 day`, converted to UTC instants.
@@ -115,6 +125,8 @@ customer's file or from the property list.
   design of this module. Nothing reads it; dropping it is a decision for whoever owns the database.
 - Property delete is unconditional. When the Claims module lands it must refuse (or cascade by policy)
   a property with open claims, and the claim must reference `properties.id`.
+- A deleted property takes no new links. If its owners cannot return (their e-mail was reused), it stays
+  deleted and the address is entered again as a new property; the address index ignores deleted rows.
 - Only `owner` counts toward the rule. Whether a claim needs a signer on file is a Claims decision.
 - `address`, `city`, `state` and `zip_code` are optional apart from `address`, as in 2024; a stricter
   claim-intake contract belongs with the Claims module.

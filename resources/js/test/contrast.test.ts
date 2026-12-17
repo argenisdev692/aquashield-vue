@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { buttonVariants } from '../Components/ui/button';
 
 /**
  * WCAG 2.2 AA contrast, computed from the token layer instead of measured in a
@@ -337,6 +338,26 @@ const pairs: Pair[] = [
 ];
 
 describe('design token contrast (WCAG AA, normal text)', () => {
+    /*
+     * The surface scale does not flip with the theme, so a hover that only says
+     * `text-surface-900` is navy on navy in the dark.
+     */
+    it('keeps a hovered ghost button readable in both themes', () => {
+        const classes = buttonVariants({ variant: 'ghost' }).split(' ');
+        const hovers = [
+            { mode: 'light', fill: '100', ink: '900', prefix: '' },
+            { mode: 'dark', fill: '800', ink: '0', prefix: 'dark:' },
+        ] as const;
+
+        for (const { mode, fill, ink, prefix } of hovers) {
+            expect(classes).toContain(`${prefix}hover:bg-surface-${fill}`);
+            expect(classes).toContain(`${prefix}hover:text-surface-${ink}`);
+            expect(
+                contrast(token(`--p-surface-${ink}`, mode), token(`--p-surface-${fill}`, mode)),
+            ).toBeGreaterThanOrEqual(AA);
+        }
+    });
+
     it('parses the token blocks it depends on', () => {
         expect(Object.keys(blocks)).toEqual(expect.arrayContaining([':root', '.dark', '@theme']));
         expect(blocks[':root']['--p-surface-900']).toMatch(/^#[0-9a-fA-F]{6}$/);

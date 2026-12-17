@@ -17,7 +17,7 @@ final readonly class CustomerExportTransformer
     /** @return list<string> */
     public function headers(): array
     {
-        return ['First name', 'Last name', 'E-mail', 'Cell phone', 'Home phone', 'Occupation', 'Properties', 'Created at'];
+        return ['First name', 'Last name', 'E-mail', 'Cell phone', 'Home phone', 'Occupation', 'Properties', 'Created at (UTC)'];
     }
 
     /**

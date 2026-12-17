@@ -95,10 +95,59 @@ it('forbids a user holding every permission except the one the route requires', 
     expect(Customer::query()->count())->toBe(1)->and(Property::query()->count())->toBe(1);
 })->with('customers api routes');
 
+it('refuses a write that would answer with a record the token may not view', function (
+    string $method,
+    string $uri,
+    PermissionName $view,
+): void {
+    [$property, $owner] = customersApiFixture();
+    $customer = Customer::factory()->create(['occupation' => 'Roofer']);
+    Sanctum::actingAs(customersApiUser(array_values(array_filter(
+        customersApiPermissions(),
+        static fn (PermissionName $permission): bool => $permission !== $view,
+    ))));
+
+    if (str_ends_with($uri, '/restore')) {
+        $customer->delete();
+        $property->delete();
+    }
+
+    $target = str_contains($uri, '/customers/{customer}') && str_starts_with($uri, '/api/properties')
+        ? ($method === 'DELETE' ? $owner->uuid : $customer->uuid)
+        : $customer->uuid;
+
+    $this->json($method, str_replace(['{property}', '{customer}'], [$property->uuid, $target], $uri), [
+        'occupation' => 'Pilot',
+        'city' => 'Elsewhere',
+        'role' => 'co-owner',
+    ])->assertForbidden();
+
+    expect(Customer::query()->withTrashed()->find($customer->id)?->occupation)->toBe('Roofer')
+        ->and(Customer::query()->withTrashed()->find($customer->id)?->trashed())->toBe(str_ends_with($uri, '/restore'))
+        ->and(Property::query()->withTrashed()->find($property->id)?->trashed())->toBe(str_ends_with($uri, '/restore'))
+        ->and(Property::query()->withTrashed()->find($property->id)?->city)->toBe($property->city)
+        ->and(CustomerProperty::query()->where('property_id', $property->id)->pluck('customer_id')->all())->toBe([$owner->id]);
+})->with([
+    'customer update' => ['PATCH', '/api/customers/{customer}', PermissionName::ViewCustomer],
+    'customer restore' => ['POST', '/api/customers/{customer}/restore', PermissionName::ViewCustomer],
+    'property update' => ['PATCH', '/api/properties/{property}', PermissionName::ViewProperty],
+    'property restore' => ['POST', '/api/properties/{property}/restore', PermissionName::ViewProperty],
+    'property link' => ['PUT', '/api/properties/{property}/customers/{customer}', PermissionName::ViewProperty],
+    'property unlink' => ['DELETE', '/api/properties/{property}/customers/{customer}', PermissionName::ViewProperty],
+]);
+
+it('counts customer and property requests in separate rate limits, on the web and the API', function (string $base): void {
+    $user = customersApiUser();
+    $base === '/api' ? Sanctum::actingAs($user) : $this->actingAs($user);
+
+    $this->get($base.'/customers')->assertOk()->assertHeader('X-RateLimit-Remaining', 59);
+    $this->get($base.'/properties')->assertOk()->assertHeader('X-RateLimit-Remaining', 59);
+})->with(['web' => [''], 'api' => ['/api']]);
+
 it('creates, shows, patches, deletes and restores a customer', function (): void {
     Sanctum::actingAs(customersApiUser());
 
-    $uuid = $this->postJson('/api/customers', ['first_name' => 'Ana', 'email' => 'Ana@Example.com', 'cell_phone' => '713 555 0101'])
+    $uuid = $this->postJson('/api/customers', ['first_name' => 'Ana', 'last_name' => 'Ruiz', 'email' => 'Ana@Example.com', 'cell_phone' => '713 555 0101'])
         ->assertCreated()
         ->assertJsonPath('data.email', 'ana@example.com')
         ->assertJsonPath('data.cell_phone', '+17135550101')
@@ -116,8 +165,8 @@ it('rejects invalid customer input with 422 and a duplicate e-mail with 422', fu
     Sanctum::actingAs(customersApiUser());
     Customer::factory()->create(['email' => 'taken@example.com']);
 
-    $this->postJson('/api/customers', [])->assertUnprocessable()->assertJsonValidationErrors(['first_name', 'email']);
-    $this->postJson('/api/customers', ['first_name' => 'X', 'email' => 'TAKEN@example.com'])
+    $this->postJson('/api/customers', [])->assertUnprocessable()->assertJsonValidationErrors(['first_name', 'last_name', 'email']);
+    $this->postJson('/api/customers', ['first_name' => 'Ana', 'last_name' => 'Ruiz', 'email' => 'TAKEN@example.com'])
         ->assertUnprocessable()
         ->assertJsonValidationErrors('email');
 });
@@ -130,6 +179,7 @@ it('offers PATCH for a partial update and no PUT, which would promise a replacem
     $this->putJson("/api/properties/{$property->uuid}", ['city' => 'Nope'])->assertStatus(405);
 
     $this->patchJson("/api/customers/{$customer->uuid}", ['occupation' => 'Roofer'])->assertOk();
+    $this->patchJson("/api/customers/{$customer->uuid}", ['last_name' => ''])->assertUnprocessable()->assertJsonValidationErrors('last_name');
     $this->patchJson("/api/properties/{$property->uuid}", ['city' => 'Austin'])->assertOk();
 });
 

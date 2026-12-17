@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\Customers\Data;
 
+use Modules\Customers\Enums\PropertyRole;
 use Modules\Customers\Models\Property;
 use Spatie\LaravelData\Attributes\MapOutputName;
 use Spatie\LaravelData\Data;
@@ -23,7 +24,7 @@ final class CustomerPropertyData extends Data
         public ?string $city,
         public ?string $state,
         public ?string $zipCode,
-        public string $role,
+        public PropertyRole $role,
         public string $roleLabel,
     ) {}
 
@@ -39,7 +40,7 @@ final class CustomerPropertyData extends Data
             city: $property->city,
             state: $property->state,
             zipCode: $property->zip_code,
-            role: $role->value,
+            role: $role,
             roleLabel: $role->label(),
         );
     }

@@ -86,7 +86,7 @@
     stylesheet resolves, and dark-first means an unvisited browser still gets
     the navy canvas.
 --}}
-<body class="bg-surface-50 text-aq-ink dark:bg-aq-void h-full font-sans antialiased">
+<body class="h-full bg-surface-50 font-sans text-aq-ink antialiased dark:bg-aq-void">
     @inertia
 </body>
 </html>

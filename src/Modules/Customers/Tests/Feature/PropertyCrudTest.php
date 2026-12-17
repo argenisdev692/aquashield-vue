@@ -333,6 +333,37 @@ it('lists with every filter combined, and rejects a bad one', function (): void 
     $this->getJson('/properties?per_page=101')->assertUnprocessable();
 });
 
+it('labels the export timestamp as UTC and audits the filters it was narrowed by', function (): void {
+    $this->actingAs(propertyActor());
+    $property = propertyWithOwner(['address' => '9 Zzprivate St', 'state' => 'TX']);
+    $owner = $property->customers()->sole();
+
+    $csv = $this->get('/properties/export/csv?search=zzprivate&state=TX&country=us&customer='.$owner->uuid)
+        ->assertOk()
+        ->streamedContent();
+    $properties = Activity::query()->where('description', 'property.exported')->sole()->properties?->toArray() ?? [];
+
+    expect($csv)->toContain('Created at (UTC)')
+        ->and($properties)->toMatchArray([
+            'rows' => 1,
+            'has_search' => true,
+            'trashed' => false,
+            'state' => 'TX',
+            'country' => 'US',
+            'customer_uuid' => $owner->uuid,
+        ])
+        ->and($properties)->not->toHaveKey('created_from')
+        ->and(strtolower((string) json_encode($properties)))->not->toContain('zzprivate');
+});
+
+it('counts only the first six words of a search', function (): void {
+    $this->actingAs(propertyActor());
+    propertyWithOwner(['address' => '2 Bravo St', 'city' => 'Miami', 'state' => 'FL', 'zip_code' => '33101']);
+
+    expect(propertyAddresses('?search=bravo+miami+bravo+miami+bravo+miami+zzz'))->toBe(['2 Bravo St'])
+        ->and(propertyAddresses('?search=bravo+miami+bravo+miami+bravo+zzz'))->toBe([]);
+});
+
 it('shows a property with its people by name and role only, deleted ones included, and never a numeric id', function (): void {
     $this->actingAs(propertyActor());
     $property = Property::factory()->create();

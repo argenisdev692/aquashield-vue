@@ -28,10 +28,13 @@ use Shared\Application\DTOs\CatalogBulkResultData;
 use Shared\Application\DTOs\SelectOptionData;
 use Shared\Domain\Enums\Permission;
 
-/** Sanctum JSON surface of customers. Same rules, data and permissions as the web. */
+/**
+ * Sanctum JSON surface of customers. Same rules, data and permissions as the
+ * web, and an update or restore also needs `VIEW_CUSTOMER`: it answers with the record.
+ */
 final readonly class CustomerController
 {
-    #[Parameter('query', 'search', type: 'string', description: 'Every word must match a name, the e-mail or the occupation; a word made only of digits and phone punctuation also matches a phone number, in any digit run.')]
+    #[Parameter('query', 'search', type: 'string', description: 'Every word must match a name, the e-mail or the occupation; a word made only of digits and phone punctuation also matches a phone number, in any digit run. Only the first 6 words count.')]
     #[Parameter('query', 'created_from', type: 'string', format: 'date', description: 'First day in `timezone`, inclusive.')]
     #[Parameter('query', 'created_to', type: 'string', format: 'date', description: 'Last day in `timezone`, inclusive; not before created_from.')]
     #[Parameter('query', 'timezone', type: 'string', description: 'IANA zone of the two dates; UTC when omitted.', example: 'America/Chicago')]

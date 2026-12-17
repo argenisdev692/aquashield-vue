@@ -41,13 +41,11 @@ final readonly class RestorePropertiesAction
                 Customer::query()->whereKey($ownerIds->all())->orderBy('id')->sharedLock()->pluck('id');
                 Property::query()->onlyTrashed()->whereKey($propertyIds)->orderBy('id')->lockForUpdate()->pluck('id');
 
-                foreach ($propertyIds as $propertyId) {
-                    PropertyOwnershipRule::assertHasActiveOwner(
-                        $propertyId,
-                        'uuids',
-                        'A property cannot return without an owner. Restore its owner first, or link a new one.',
-                    );
-                }
+                PropertyOwnershipRule::assertAllHaveActiveOwner(
+                    $propertyIds,
+                    'uuids',
+                    'A property cannot return without an owner. Restore its owner first. If that is no longer possible, create the property again.',
+                );
 
                 return Property::query()->restoreEach($uuids);
             }, attempts: 3);

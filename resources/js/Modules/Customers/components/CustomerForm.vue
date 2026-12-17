@@ -110,6 +110,7 @@ const onSubmit = (): void => {
                 <PersonNameField
                     label="Last name"
                     name="last_name"
+                    required
                     autocomplete="off"
                     :model-value="form.last_name"
                     :error="errors.last_name"

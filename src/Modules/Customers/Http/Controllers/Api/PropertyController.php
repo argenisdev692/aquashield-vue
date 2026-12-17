@@ -29,10 +29,13 @@ use Modules\Customers\Models\Property;
 use Shared\Application\DTOs\BulkUuidsData;
 use Shared\Application\DTOs\CatalogBulkResultData;
 
-/** Sanctum JSON surface of properties. Same rules, data and permissions as the web. */
+/**
+ * Sanctum JSON surface of properties. Same rules, data and permissions as the
+ * web, and an update, restore, link or unlink also needs `VIEW_PROPERTY`.
+ */
 final readonly class PropertyController
 {
-    #[Parameter('query', 'search', type: 'string', description: 'Every word must match the address, unit, city, state or ZIP code.')]
+    #[Parameter('query', 'search', type: 'string', description: 'Every word must match the address, unit, city, state or ZIP code. Only the first 6 words count.')]
     #[Parameter('query', 'state', type: 'string', description: 'Exact state, ignoring case.')]
     #[Parameter('query', 'country', type: 'string', description: 'ISO 3166-1 alpha-2 code.')]
     #[Parameter('query', 'customer', type: 'string', format: 'uuid', description: 'Only properties this customer is linked to.')]

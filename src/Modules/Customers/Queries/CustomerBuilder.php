@@ -54,8 +54,9 @@ final class CustomerBuilder extends Builder
     }
 
     /**
-     * Every word must match some column. "(713) 555-1234" finds "+17135551234":
-     * each word is a phone fragment, and the stored number holds both in order.
+     * Every word must match some column; only the first `SearchPattern::MAX_WORDS`
+     * count. "(713) 555-1234" finds "+17135551234": each word is a phone
+     * fragment, and the stored number holds both in order.
      */
     public function search(?string $term): static
     {
@@ -77,8 +78,8 @@ final class CustomerBuilder extends Builder
      */
     private function searchWords(?string $term, array $columns, bool $withPhones): static
     {
-        foreach (preg_split('/\s+/u', trim((string) $term), -1, PREG_SPLIT_NO_EMPTY) ?: [] as $word) {
-            // A word made only of digits and phone punctuation also matches the stored E.164 phone.
+        foreach (SearchPattern::words($term) as $word) {
+            // A word made only of digits and phone punctuation also matches the stored phone.
             $digits = $withPhones && preg_match('/^\+?[\d()\-.]+$/', $word) === 1 ? (string) preg_replace('/\D+/', '', $word) : '';
 
             $this->where(static function (Builder $anyColumn) use ($word, $digits, $columns): void {

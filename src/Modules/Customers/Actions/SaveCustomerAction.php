@@ -17,7 +17,7 @@ use Modules\Customers\Models\Customer;
 final readonly class SaveCustomerAction
 {
     /**
-     * @param array<string, mixed> $attributes validated input
+     * @param array{first_name?: string, last_name?: string|null, email?: string, cell_phone?: string|null, home_phone?: string|null, occupation?: string|null} $attributes validated input, partial on update
      * @param string|null $uuid the customer to update, null to create one
      * @param int|null $actorId the signed-in user, recorded on create only
      */

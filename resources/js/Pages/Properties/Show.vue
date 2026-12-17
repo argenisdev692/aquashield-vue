@@ -2,7 +2,7 @@
 /** The property file: where it is and who signs for it. */
 import { computed } from 'vue';
 import { Head, Link, usePage } from '@inertiajs/vue3';
-import { ArrowLeft, Navigation, Pencil, RotateCcw, Trash2 } from '@lucide/vue';
+import { ArrowLeft, ExternalLink, Pencil, RotateCcw, Trash2 } from '@lucide/vue';
 import AppLayout from '@/layouts/AppLayout.vue';
 import CrudDialog from '@/Components/DataTable/CrudDialog.vue';
 import FormAlert from '@/Components/Forms/FormAlert.vue';
@@ -61,15 +61,15 @@ const {
         <template #actions>
             <Button as-child variant="outline">
                 <a :href="directionsHref(record)" target="_blank" rel="noopener noreferrer">
-                    <Navigation class="size-4" aria-hidden="true" />
-                    Directions
-                    <span class="sr-only">(opens Google Maps in a new tab)</span>
+                    <ExternalLink class="size-4" aria-hidden="true" />
+                    Open in Google Maps
+                    <span class="sr-only">(opens in a new tab)</span>
                 </a>
             </Button>
             <Button v-if="canUpdate" as-child>
                 <Link :href="`/properties/${record.uuid}/edit`">
                     <Pencil class="size-4" aria-hidden="true" />
-                    Edit
+                    Edit address
                 </Link>
             </Button>
             <Button
@@ -98,34 +98,43 @@ const {
     </div>
     <FormAlert class="mt-4" :message="writeError" />
 
-    <div class="mt-6 grid items-start gap-4 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
-        <Card>
-            <CardHeader>
-                <CardTitle>Location</CardTitle>
-            </CardHeader>
-            <CardContent>
-                <dl class="grid gap-4 sm:grid-cols-2 lg:grid-cols-1">
-                    <DetailItem label="Address" :value="address" />
-                    <DetailItem label="Country" :value="record.country" />
-                    <DetailItem
-                        label="Coordinates"
-                        :value="
-                            record.latitude === null || record.longitude === null
-                                ? null
-                                : `${record.latitude}, ${record.longitude}`
-                        "
-                    />
-                    <DetailItem label="Added on" :value="formatDateTime(record.created_at)" />
-                </dl>
-            </CardContent>
-        </Card>
-
+    <!-- Related records first; the details sit beside them on a wide screen. -->
+    <div class="mt-6 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,20rem)]">
         <SignersCard
             :property-uuid="record.uuid"
             :signers="property.customers"
             :can-manage="canUpdate"
             :can-open-customer="canOpenCustomer"
         />
+
+        <Card>
+            <CardHeader>
+                <CardTitle>Address details</CardTitle>
+            </CardHeader>
+            <CardContent>
+                <dl class="grid gap-4 sm:grid-cols-2 lg:grid-cols-1">
+                    <DetailItem label="Street address" :value="record.address" />
+                    <DetailItem label="Apartment, suite or unit" :value="record.address2" />
+                    <DetailItem label="City, state and ZIP" :value="locality || null" />
+                    <DetailItem label="Country" :value="record.country" />
+                    <DetailItem
+                        label="Map pin"
+                        :value="
+                            record.latitude === null || record.longitude === null
+                                ? 'Not pinned. Edit the address and pick a match from the search.'
+                                : `${record.latitude}, ${record.longitude}`
+                        "
+                    />
+                    <DetailItem label="Added" :value="formatDateTime(record.created_at)" />
+                    <DetailItem label="Updated" :value="formatDateTime(record.updated_at)" />
+                    <DetailItem
+                        v-if="record.deleted_at"
+                        label="Deleted"
+                        :value="formatDateTime(record.deleted_at)"
+                    />
+                </dl>
+            </CardContent>
+        </Card>
     </div>
 
     <CrudDialog

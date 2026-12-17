@@ -37,6 +37,29 @@ final class PropertyOwnershipRule
     }
 
     /**
+     * The same rule for many properties in one query. Deleted properties are
+     * included: a restore asks before it brings them back.
+     *
+     * @param list<int> $propertyIds
+     *
+     * @throws ValidationException
+     */
+    public static function assertAllHaveActiveOwner(array $propertyIds, string $field, string $message): void
+    {
+        $someHaveNone = Property::query()
+            ->withTrashed()
+            ->whereKey($propertyIds)
+            ->whereDoesntHave('links', static fn ($link) => $link
+                ->where('role', PropertyRole::Owner->value)
+                ->whereHas('customer'))
+            ->exists();
+
+        if ($someHaveNone) {
+            throw ValidationException::withMessages([$field => $message]);
+        }
+    }
+
+    /**
      * Lock the active properties these customers own, in key order. Taken after
      * the customers' own locks, so every writer agrees on one order.
      *

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\Customers\Data;
 
+use Modules\Customers\Enums\PropertyRole;
 use Modules\Customers\Models\Customer;
 use Spatie\LaravelData\Attributes\MapOutputName;
 use Spatie\LaravelData\Data;
@@ -19,7 +20,7 @@ final class PropertyCustomerData extends Data
     public function __construct(
         public string $customerUuid,
         public string $fullName,
-        public string $role,
+        public PropertyRole $role,
         public string $roleLabel,
     ) {}
 
@@ -31,7 +32,7 @@ final class PropertyCustomerData extends Data
         return new self(
             customerUuid: $customer->uuid,
             fullName: $customer->fullName(),
-            role: $role->value,
+            role: $role,
             roleLabel: $role->label(),
         );
     }

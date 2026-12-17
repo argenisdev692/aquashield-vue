@@ -6,6 +6,7 @@ namespace Modules\Customers\Support;
 
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Shared\Application\Rules\PersonName;
 use Shared\Domain\Services\UsPhoneNormalizer;
 use Shared\Support\CatalogInput;
 
@@ -14,17 +15,22 @@ final class CustomerValidation
 {
     /**
      * Applied before validation, so the uniqueness rule compares what would
-     * actually be written: squished names, a lower-case e-mail, E.164 phones.
+     * actually be written: capitalized names, a squished occupation, a lower-case
+     * e-mail, US phones in E.164.
      *
      * @param array<string, mixed> $input
      * @return array<string, mixed>
      */
     public static function normalize(array $input): array
     {
-        foreach (['first_name', 'last_name', 'occupation'] as $key) {
+        foreach (['first_name', 'last_name'] as $key) {
             if (is_string($input[$key] ?? null)) {
-                $input[$key] = Str::squish($input[$key]);
+                $input[$key] = PersonName::normalize($input[$key]);
             }
+        }
+
+        if (is_string($input['occupation'] ?? null)) {
+            $input['occupation'] = Str::squish($input['occupation']);
         }
 
         if (is_string($input['email'] ?? null)) {
@@ -47,6 +53,11 @@ final class CustomerValidation
     }
 
     /**
+     * A first name, a last name and an e-mail are required. A partial update may
+     * leave them out and keep the stored ones, but never blank them. The
+     * `last_name` column stays nullable: a row saved before the rule is read as it
+     * is, and asked for a last name on its next edit.
+     *
      * @param string|null $ignoreUuid the customer being updated
      * @return array<string, array<int, mixed>>
      */
@@ -55,8 +66,8 @@ final class CustomerValidation
         $required = [...($partial ? ['sometimes'] : []), 'bail', 'required'];
 
         return [
-            'first_name' => [...$required, 'string', 'max:120'],
-            'last_name' => ['sometimes', 'nullable', 'string', 'max:120'],
+            'first_name' => [...$required, 'string', 'max:'.PersonName::MAX_LENGTH, new PersonName],
+            'last_name' => [...$required, 'string', 'max:'.PersonName::MAX_LENGTH, new PersonName],
             'email' => [
                 ...$required,
                 'string',

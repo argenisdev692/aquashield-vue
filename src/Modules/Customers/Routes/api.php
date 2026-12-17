@@ -14,6 +14,9 @@ $can = static fn (Permission ...$permissions): string => 'permission:'.implode('
     $permissions,
 ));
 
+// Two `$can()` entries mean both are required, one entry with two permissions means either.
+// A write that answers with the record also needs the right to view it.
+
 // Typing in a picker fires this probe, so it has its own rate budget.
 Route::middleware(['auth:sanctum', 'account.active', 'throttle:90,1,customer-options'])
     ->prefix('customers')
@@ -24,7 +27,7 @@ Route::middleware(['auth:sanctum', 'account.active', 'throttle:90,1,customer-opt
             ->name('options');
     });
 
-Route::middleware(['auth:sanctum', 'account.active', 'throttle:60,1'])
+Route::middleware(['auth:sanctum', 'account.active', 'throttle:60,1,customers'])
     ->prefix('customers')
     ->name('api.customers.')
     ->group(function () use ($can): void {
@@ -44,14 +47,14 @@ Route::middleware(['auth:sanctum', 'account.active', 'throttle:60,1'])
         Route::get('/{uuid}', [CustomerController::class, 'show'])->whereUuid('uuid')->middleware($can(Permission::ViewCustomer))->name('show');
 
         // PATCH only: the update is partial, and a PUT that quietly behaved as a PATCH would misreport "replace".
-        Route::patch('/{uuid}', [CustomerController::class, 'update'])->whereUuid('uuid')->middleware($can(Permission::UpdateCustomer))->name('update');
+        Route::patch('/{uuid}', [CustomerController::class, 'update'])->whereUuid('uuid')->middleware([$can(Permission::UpdateCustomer), $can(Permission::ViewCustomer)])->name('update');
 
         Route::delete('/{uuid}', [CustomerController::class, 'destroy'])->whereUuid('uuid')->middleware($can(Permission::DeleteCustomer))->name('destroy');
 
-        Route::post('/{uuid}/restore', [CustomerController::class, 'restore'])->whereUuid('uuid')->middleware($can(Permission::RestoreCustomer))->name('restore');
+        Route::post('/{uuid}/restore', [CustomerController::class, 'restore'])->whereUuid('uuid')->middleware([$can(Permission::RestoreCustomer), $can(Permission::ViewCustomer)])->name('restore');
     });
 
-Route::middleware(['auth:sanctum', 'account.active', 'throttle:60,1'])
+Route::middleware(['auth:sanctum', 'account.active', 'throttle:60,1,properties'])
     ->prefix('properties')
     ->name('api.properties.')
     ->group(function () use ($can): void {
@@ -71,19 +74,19 @@ Route::middleware(['auth:sanctum', 'account.active', 'throttle:60,1'])
         Route::get('/{uuid}', [PropertyController::class, 'show'])->whereUuid('uuid')->middleware($can(Permission::ViewProperty))->name('show');
 
         // PATCH only, as for customers: the update is partial.
-        Route::patch('/{uuid}', [PropertyController::class, 'update'])->whereUuid('uuid')->middleware($can(Permission::UpdateProperty))->name('update');
+        Route::patch('/{uuid}', [PropertyController::class, 'update'])->whereUuid('uuid')->middleware([$can(Permission::UpdateProperty), $can(Permission::ViewProperty)])->name('update');
 
         Route::delete('/{uuid}', [PropertyController::class, 'destroy'])->whereUuid('uuid')->middleware($can(Permission::DeleteProperty))->name('destroy');
 
-        Route::post('/{uuid}/restore', [PropertyController::class, 'restore'])->whereUuid('uuid')->middleware($can(Permission::RestoreProperty))->name('restore');
+        Route::post('/{uuid}/restore', [PropertyController::class, 'restore'])->whereUuid('uuid')->middleware([$can(Permission::RestoreProperty), $can(Permission::ViewProperty)])->name('restore');
 
         Route::put('/{uuid}/customers/{customerUuid}', [PropertyController::class, 'link'])
             ->whereUuid(['uuid', 'customerUuid'])
-            ->middleware($can(Permission::UpdateProperty))
+            ->middleware([$can(Permission::UpdateProperty), $can(Permission::ViewProperty)])
             ->name('customers.link');
 
         Route::delete('/{uuid}/customers/{customerUuid}', [PropertyController::class, 'unlink'])
             ->whereUuid(['uuid', 'customerUuid'])
-            ->middleware($can(Permission::UpdateProperty))
+            ->middleware([$can(Permission::UpdateProperty), $can(Permission::ViewProperty)])
             ->name('customers.unlink');
     });

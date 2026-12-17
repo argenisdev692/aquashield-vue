@@ -1,13 +1,13 @@
 /**
  * Client contract of the property form. Mirrors
  * `Modules\Customers\Support\PropertyValidation`, which stays authoritative.
- * The country is never sent: a new property takes the database default (US) and
- * an update keeps the stored one.
  */
 import { z } from 'zod';
 import { SIGNER_ROLES } from '../signers';
 
 const bounded = (max: number) => z.string().trim().max(max, `${max} characters maximum`);
+
+const COUNTRY_MESSAGE = 'Use the two-letter country code, for example US.';
 
 export const propertySchema = z.object({
     address: bounded(255).min(1, 'Enter the street address.'),
@@ -18,6 +18,10 @@ export const propertySchema = z.object({
         /^([A-Za-z0-9][A-Za-z0-9 -]*)?$/,
         'Use letters, numbers, spaces and hyphens only.',
     ),
+    country: z
+        .string()
+        .trim()
+        .regex(/^[A-Za-z]{2}$/, COUNTRY_MESSAGE),
     latitude: z.string(),
     longitude: z.string(),
     /** Only sent when the property is created; afterwards signers have their own endpoints. */
@@ -40,6 +44,7 @@ export const propertyFormValues = (
     city: property?.city ?? '',
     state: property?.state ?? '',
     zip_code: property?.zip_code ?? '',
+    country: property?.country ?? 'US',
     latitude: property?.latitude ?? '',
     longitude: property?.longitude ?? '',
     customers: ownerUuid === undefined ? [] : [{ customer_uuid: ownerUuid, role: 'owner' }],

@@ -82,6 +82,7 @@ import PropertyCreate from '@/Pages/Properties/Create.vue';
 import PropertyEdit from '@/Pages/Properties/Edit.vue';
 import PropertyIndex from '@/Pages/Properties/Index.vue';
 import PropertyShow from '@/Pages/Properties/Show.vue';
+import { HttpRequestError } from '@/lib/http';
 import { directionsHref, fullAddress, initials, mailtoHref, telHref } from './contact';
 import { customerFormValues, customerSchema } from './schemas/customer';
 import {
@@ -90,7 +91,7 @@ import {
     propertyFormValues,
     propertySchema,
 } from './schemas/property';
-import { placeForPreviousOwner, signersByRole, type Signer } from './signers';
+import { placeForPreviousOwner, signersByRole, type PropertyRole, type Signer } from './signers';
 
 enableAutoUnmount(afterEach);
 beforeEach(() => {
@@ -135,7 +136,7 @@ const property: Modules.Customers.Data.PropertyData = {
     deleted_at: null,
 };
 
-const signer = (uuid: string, name: string, role: string): Signer => ({
+const signer = (uuid: string, name: string, role: PropertyRole): Signer => ({
     customer_uuid: uuid,
     full_name: name,
     role,
@@ -222,9 +223,19 @@ const propertyShow = (signers: Signer[], overrides: Record<string, unknown> = {}
         ...overrides,
     });
 
-const pickFirstResult = async (): Promise<void> => {
+/* The list lives in a popover: the dialog only carries the closed select. */
+const openCustomerList = async (): Promise<void> => {
     await flushPromises();
-    await body().find('input[type="radio"]').setValue(true);
+    await body().find('[data-field="customer"]').trigger('click');
+    await flushPromises();
+};
+
+const listed = () => body().findAll('[role="option"]');
+
+const pickFirstResult = async (): Promise<void> => {
+    await openCustomerList();
+    await listed()[0]?.trigger('click');
+    await flushPromises();
     await body().find('form').trigger('submit');
     await flushPromises();
 };
@@ -261,7 +272,9 @@ describe('lists', () => {
             ...listAbilities,
         });
 
-        expect(wrapper.text()).toContain('12 Oak Street, Unit 4');
+        expect(wrapper.text()).toContain('12 Oak Street');
+        expect(wrapper.text()).toContain('Unit 4');
+        expect(wrapper.text()).toContain('Houston, TX 77002');
         expect(await a11yViolations(wrapper.element as HTMLElement)).toEqual([]);
     });
 });
@@ -308,7 +321,7 @@ describe('signers of a property', () => {
     it('draws the three places and fills the taken ones', async () => {
         const wrapper = await propertyShow([owner]);
 
-        expect(wrapper.text()).toContain('Signers (1 of 3)');
+        expect(wrapper.text()).toMatch(/People\s*\(1\)/);
         expect(button('Add co-owner')).toBeDefined();
         expect(button('Add additional signer')).toBeDefined();
         expect(await a11yViolations(wrapper.element as HTMLElement)).toEqual([]);
@@ -332,7 +345,9 @@ describe('signers of a property', () => {
         await flushPromises();
 
         expect(requestJson).toHaveBeenCalledWith('/customers/options', expect.anything());
-        expect(body().findAll('input[type="radio"]')).toHaveLength(1);
+        await openCustomerList();
+        expect(listed().map((option) => option.text())).toEqual(['Luis Vega']);
+        await body().find('[data-field="customer"]').trigger('click');
 
         await pickFirstResult();
 
@@ -356,7 +371,7 @@ describe('signers of a property', () => {
         const wrapper = await propertyShow([owner, coOwner, extra]);
 
         expect(button('Change owner')?.attributes('disabled')).toBeDefined();
-        expect(wrapper.text()).toContain('remove a signer first');
+        expect(wrapper.text()).toContain('remove someone first');
     });
 
     it('debounces the search and abandons the requests nobody waits for', async () => {
@@ -373,7 +388,8 @@ describe('signers of a property', () => {
 
         await button('Add co-owner')?.trigger('click');
         await flushPromises();
-        const search = body().find('input[name="search"]');
+        await openCustomerList();
+        const search = body().find('input[aria-label="Search Customer"]');
 
         await search.setValue('l');
         await search.setValue('lu');
@@ -429,7 +445,8 @@ describe('forms', () => {
         await flushPromises();
 
         expect(post).not.toHaveBeenCalled();
-        expect(wrapper.text()).toContain('Enter the first name.');
+        expect(wrapper.text()).toContain('Enter a first name');
+        expect(wrapper.text()).toContain('Enter a last name');
         expect(wrapper.text()).toContain('Enter an email address.');
     });
 
@@ -501,6 +518,108 @@ describe('forms', () => {
     });
 });
 
+describe('customer picker', () => {
+    const openDialog = async () => {
+        await propertyShow([owner]);
+        await button('Add co-owner')?.trigger('click');
+        await flushPromises();
+    };
+    const type = (name: string, value: string) =>
+        body().find(`input[name="${name}"]`).setValue(value);
+    const fillNewCustomer = async (): Promise<void> => {
+        await button('Create new customer')?.trigger('click');
+        await flushPromises();
+        await type('first_name', 'ana');
+        await type('last_name', 'ruiz');
+        await type('email', 'ana@example.com');
+    };
+
+    it('keeps the customers behind the select, however many there are', async () => {
+        requestJson.mockResolvedValue(
+            Array.from({ length: 20 }, (_, i) => ({ value: `c-${i}`, label: `Customer ${i}` })),
+        );
+        await openDialog();
+
+        expect(listed()).toHaveLength(0);
+        await openCustomerList();
+        expect(listed()).toHaveLength(20);
+    });
+
+    it('asks for a choice before it saves', async () => {
+        await openDialog();
+
+        await body().find('form').trigger('submit');
+        await flushPromises();
+
+        expect(routerPut).not.toHaveBeenCalled();
+        expect(body().text()).toContain('Choose a customer from the list.');
+    });
+
+    it('offers a new customer only to someone who may create one', async () => {
+        await openDialog();
+
+        expect(button('Create new customer')).toBeUndefined();
+    });
+
+    it('requires both names of a new customer', async () => {
+        held.push('CREATE_CUSTOMER');
+        await openDialog();
+        await button('Create new customer')?.trigger('click');
+        await flushPromises();
+
+        await body().find('form').trigger('submit');
+        await flushPromises();
+
+        expect(body().text()).toContain('Enter a first name');
+        expect(body().text()).toContain('Enter a last name');
+        expect(requestJson).not.toHaveBeenCalledWith('/customers', expect.anything());
+    });
+
+    it('creates a customer and selects them for the place', async () => {
+        held.push('CREATE_CUSTOMER');
+        await openDialog();
+        requestJson.mockResolvedValue({ value: 'new-1', label: 'Ana Ruiz' });
+        await fillNewCustomer();
+
+        await body().find('form').trigger('submit');
+        await flushPromises();
+
+        expect(requestJson).toHaveBeenCalledWith('/customers', {
+            method: 'POST',
+            body: {
+                first_name: 'Ana',
+                last_name: 'Ruiz',
+                email: 'ana@example.com',
+                cell_phone: '',
+            },
+        });
+        expect(body().find('[data-field="customer"]').text()).toBe('Ana Ruiz');
+
+        await body().find('form').trigger('submit');
+        await flushPromises();
+
+        expect(routerPut).toHaveBeenCalledWith(
+            `/properties/${PROPERTY}/customers/new-1`,
+            { role: 'co-owner' },
+            expect.anything(),
+        );
+    });
+
+    it('shows the field error of a customer the server refused', async () => {
+        held.push('CREATE_CUSTOMER');
+        await openDialog();
+        requestJson.mockRejectedValue(
+            new HttpRequestError('Invalid', 422, { email: 'The email has already been taken.' }),
+        );
+        await fillNewCustomer();
+
+        await body().find('form').trigger('submit');
+        await flushPromises();
+
+        expect(body().text()).toContain('The email has already been taken.');
+    });
+});
+
 describe('pure rules', () => {
     it('keeps a stored value from changing the scheme or adding a mail header', () => {
         expect(mailtoHref('a?bcc=x@example.com')).toBe('mailto:a%3Fbcc%3Dx@example.com');
@@ -518,7 +637,7 @@ describe('pure rules', () => {
     });
 
     it('requires an email for a customer', () => {
-        const values = { ...customerFormValues(), first_name: 'Ana' };
+        const values = { ...customerFormValues(), first_name: 'Ana', last_name: 'Ruiz' };
 
         expect(customerSchema.safeParse(values).success).toBe(false);
         expect(customerSchema.safeParse({ ...values, email: 'ana@example.com' }).success).toBe(

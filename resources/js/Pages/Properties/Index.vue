@@ -2,7 +2,7 @@
 /** The property list. The URL owns search, filters, sort and page; the server applies them. */
 import { computed } from 'vue';
 import { Head, Link } from '@inertiajs/vue3';
-import { Eye, Pencil, Plus, RotateCcw, Trash2 } from '@lucide/vue';
+import { Eye, MapPin, Pencil, Plus, RotateCcw, Trash2 } from '@lucide/vue';
 import AppLayout from '@/layouts/AppLayout.vue';
 import CrudDialog from '@/Components/DataTable/CrudDialog.vue';
 import CrudFilters from '@/Components/DataTable/CrudFilters.vue';
@@ -21,7 +21,7 @@ import { formatDateTime } from '@/lib/date';
 import { useStableRowActions } from '@/lib/row-actions';
 import { tableDefaultsFrom, tableErrorFrom } from '@/lib/table';
 import { useRecordActions } from '@/Modules/Customers/composables/useRecordActions';
-import { fullAddress, streetLine } from '@/Modules/Customers/contact';
+import { cityLine, fullAddress } from '@/Modules/Customers/contact';
 import { US_STATE_OPTIONS } from '@/Modules/Customers/states';
 
 defineOptions({ layout: AppLayout, inheritAttrs: false });
@@ -64,7 +64,7 @@ const columns: SimpleColumn<Property>[] = [
     { accessorKey: 'zip_code', header: 'ZIP', hideBelow: 'md', className: `tabular-nums ${MUTED}` },
     {
         accessorKey: 'customers_count',
-        header: 'Signers',
+        header: 'People',
         sortable: false,
         align: 'right',
         hideBelow: 'md',
@@ -72,7 +72,7 @@ const columns: SimpleColumn<Property>[] = [
     },
     {
         accessorKey: 'created_at',
-        header: 'Created',
+        header: 'Added',
         align: 'right',
         hideBelow: 'lg',
         className: `whitespace-nowrap tabular-nums ${MUTED}`,
@@ -89,7 +89,7 @@ const filterDefs: CrudFilterDef[] = [
     },
     {
         key: 'created',
-        label: 'Created',
+        label: 'Added',
         type: 'date-range',
         fromKey: 'created_from',
         toKey: 'created_to',
@@ -203,7 +203,11 @@ const selectionLabel = (row: Property): string => fullAddress(row);
         :can-bulk-restore="canBulkRestore"
         :empty-title="hasActiveFilters ? 'No properties match your filters' : 'No properties yet'"
         :empty-description="
-            hasActiveFilters ? 'Try another search or remove a filter.' : 'Add the first property.'
+            hasActiveFilters
+                ? 'Try another search or remove a filter.'
+                : canCreate
+                  ? 'Add the first property together with its owner.'
+                  : 'Properties appear here once the office adds them.'
         "
         @bulk-delete="bulk('bulk-delete', $event)"
         @bulk-restore="bulk('bulk-restore', $event)"
@@ -225,19 +229,42 @@ const selectionLabel = (row: Property): string => fullAddress(row);
             />
         </template>
         <template #cell-address="{ row }">
-            <span class="flex min-w-0 flex-col items-start gap-0.5">
-                <Link
-                    v-if="canView"
-                    :href="`/properties/${row.uuid}`"
-                    class="text-surface-900 dark:text-surface-0 hover:text-aq-accent-text focus-visible:outline-aq-focus font-medium wrap-break-word transition-colors duration-150 focus-visible:outline-2 motion-reduce:transition-none"
+            <span class="flex min-w-0 items-center gap-3">
+                <span
+                    aria-hidden="true"
+                    class="bg-aq-accent/10 text-aq-accent-text grid size-9 shrink-0 place-items-center rounded-lg"
                 >
-                    {{ streetLine(row) }}
-                </Link>
-                <span v-else class="text-surface-900 dark:text-surface-0 font-medium">
-                    {{ streetLine(row) }}
+                    <MapPin class="size-4" />
                 </span>
-                <Tag v-if="row.deleted_at !== null" variant="destructive">Deleted</Tag>
+                <span class="flex min-w-0 flex-col items-start gap-0.5">
+                    <Link
+                        v-if="canView"
+                        :href="`/properties/${row.uuid}`"
+                        class="text-surface-900 dark:text-surface-0 hover:text-aq-accent-text focus-visible:outline-aq-focus font-medium wrap-break-word transition-colors duration-150 focus-visible:outline-2 motion-reduce:transition-none"
+                    >
+                        {{ row.address }}
+                    </Link>
+                    <span v-else class="text-surface-900 dark:text-surface-0 font-medium">
+                        {{ row.address }}
+                    </span>
+                    <span v-if="row.address2" :class="['text-xs', MUTED]">{{ row.address2 }}</span>
+                    <!-- The city column is narrow on a phone: the street alone repeats. -->
+                    <span :class="['text-xs sm:hidden', MUTED]">{{ cityLine(row) }}</span>
+                    <Tag v-if="row.deleted_at !== null" variant="destructive">Deleted</Tag>
+                </span>
             </span>
+        </template>
+        <template #cell-city="{ row }">
+            <template v-if="row.city">{{ row.city }}</template>
+            <NotSet v-else />
+        </template>
+        <template #cell-state="{ row }">
+            <template v-if="row.state">{{ row.state }}</template>
+            <NotSet v-else />
+        </template>
+        <template #cell-zip_code="{ row }">
+            <template v-if="row.zip_code">{{ row.zip_code }}</template>
+            <NotSet v-else />
         </template>
         <template #cell-customers_count="{ row }">
             {{ row.customers_count ?? 0 }}

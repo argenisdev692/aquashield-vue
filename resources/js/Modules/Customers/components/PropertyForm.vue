@@ -7,6 +7,7 @@
  */
 import { computed, shallowRef, useTemplateRef } from 'vue';
 import { router } from '@inertiajs/vue3';
+import { Home, MapPin, MapPinned, Users } from '@lucide/vue';
 import AddressAutocompleteField from '@/Components/Forms/AddressAutocompleteField.vue';
 import FormAlert from '@/Components/Forms/FormAlert.vue';
 import SelectField from '@/Components/Forms/SelectField.vue';
@@ -108,9 +109,26 @@ const summary = computed(
     () => [form.address, form.city].filter(Boolean).join(', ') || 'New property',
 );
 
-const moveTo = (field: 'address' | 'city' | 'state' | 'zip_code', value: string): void => {
+const moveTo = (
+    field: 'address' | 'city' | 'state' | 'zip_code' | 'country',
+    value: string,
+): void => {
     setFields({ [field]: value, latitude: '', longitude: '' });
 };
+
+const typeCountry = (value: string): void => {
+    moveTo(
+        'country',
+        value
+            .replace(/[^A-Za-z]/g, '')
+            .slice(0, 2)
+            .toUpperCase(),
+    );
+};
+
+const pinned = computed(() => form.latitude !== '' && form.longitude !== '');
+/* Four decimals is about ten metres: enough to read, never the stored precision. */
+const shortCoordinate = (value: string): string => Number(value).toFixed(4);
 
 const picksAnotherPlace = createUnitTracker(initial?.address ?? '', initial?.zip_code ?? '');
 
@@ -121,6 +139,8 @@ const onAddressSelect = (selection: AddressSelection): void => {
         city: selection.city || form.city,
         state: isUsState(selection.state) ? selection.state : form.state,
         zip_code: selection.zip_code || form.zip_code,
+        /* The search is limited to US addresses. */
+        country: 'US',
         latitude: coordinateText(selection.latitude),
         longitude: coordinateText(selection.longitude),
     });
@@ -159,6 +179,7 @@ const onSubmit = (): void => {
             city: values.city,
             state: values.state,
             zip_code: values.zip_code,
+            country: values.country,
             latitude: values.latitude,
             longitude: values.longitude,
         })).put(`/properties/${initial.uuid}`, options);
@@ -179,7 +200,10 @@ const onSubmit = (): void => {
 
         <Card>
             <CardHeader>
-                <CardTitle>Address</CardTitle>
+                <CardTitle class="flex items-center gap-2">
+                    <Home class="text-aq-accent size-4" aria-hidden="true" />
+                    Address
+                </CardTitle>
                 <CardDescription>
                     Start typing the street and pick a suggestion to fill the rest.
                 </CardDescription>
@@ -200,8 +224,9 @@ const onSubmit = (): void => {
                 </div>
                 <div class="sm:col-span-2">
                     <TextField
-                        label="Apt, suite, unit"
+                        label="Apartment, suite or unit"
                         name="address_2"
+                        hint="Optional. Cleared when you pick another address."
                         autocomplete="off"
                         maxlength="255"
                         :model-value="form.address_2"
@@ -223,7 +248,20 @@ const onSubmit = (): void => {
                     />
                 </div>
                 <div class="sm:col-span-2">
+                    <!-- The list is of US states; elsewhere the region is typed. -->
+                    <TextField
+                        v-if="form.country !== 'US'"
+                        label="State or region"
+                        name="state"
+                        autocomplete="off"
+                        maxlength="60"
+                        :model-value="form.state"
+                        :error="errors.state"
+                        @update:model-value="moveTo('state', $event)"
+                        @blur="touch('state')"
+                    />
                     <SelectField
+                        v-else
                         label="State"
                         name="state"
                         placeholder="Choose"
@@ -246,14 +284,51 @@ const onSubmit = (): void => {
                         @blur="touch('zip_code')"
                     />
                 </div>
+                <div class="sm:col-span-2">
+                    <TextField
+                        label="Country"
+                        name="country"
+                        autocomplete="off"
+                        autocapitalize="characters"
+                        maxlength="2"
+                        hint="Two-letter code, for example US."
+                        :model-value="form.country"
+                        :error="errors.country"
+                        @update:model-value="typeCountry"
+                        @blur="touch('country')"
+                    />
+                </div>
+                <p
+                    role="status"
+                    class="flex items-center gap-2 rounded-lg px-3 py-2 text-xs sm:col-span-6"
+                    :class="
+                        pinned
+                            ? 'bg-aq-success/10 text-aq-success-strong'
+                            : 'bg-surface-100 text-surface-600 dark:bg-surface-800 dark:text-surface-300'
+                    "
+                >
+                    <component
+                        :is="pinned ? MapPinned : MapPin"
+                        class="size-4 shrink-0"
+                        aria-hidden="true"
+                    />
+                    {{
+                        pinned
+                            ? `Pinned on the map (${shortCoordinate(form.latitude)}, ${shortCoordinate(form.longitude)}).`
+                            : 'Not pinned on the map yet. Pick a suggestion from the address search to pin it.'
+                    }}
+                </p>
             </CardContent>
         </Card>
 
         <Card v-if="!initial">
             <CardHeader>
-                <CardTitle>Signers</CardTitle>
+                <CardTitle class="flex items-center gap-2">
+                    <Users class="text-aq-accent size-4" aria-hidden="true" />
+                    People on this property
+                </CardTitle>
                 <CardDescription>
-                    Up to three: the owner, a co-owner and an additional signer.
+                    Who owns it or signs for it. A property is created together with its owner.
                 </CardDescription>
             </CardHeader>
             <CardContent>

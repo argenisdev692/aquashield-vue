@@ -9,6 +9,14 @@ export type Signer = Modules.Customers.Data.PropertyCustomerData;
 /** A customer as the picker names it: `value` is the uuid. */
 export type CustomerOption = Shared.Application.DTOs.SelectOptionData;
 
+export const isCustomerOption = (value: unknown): value is CustomerOption =>
+    typeof value === 'object' &&
+    value !== null &&
+    'value' in value &&
+    typeof value.value === 'string' &&
+    'label' in value &&
+    typeof value.label === 'string';
+
 export const SIGNER_ROLES = [
     'owner',
     'co-owner',

@@ -3,13 +3,14 @@
  * `Modules\Customers\Support\CustomerValidation`, which stays authoritative.
  */
 import { z } from 'zod';
+import { personNameSchema } from '@/lib/names';
 import { phoneField } from '@/lib/phone';
 
 const bounded = (max: number) => z.string().trim().max(max, `${max} characters maximum`);
 
 export const customerSchema = z.object({
-    first_name: bounded(120).min(1, 'Enter the first name.'),
-    last_name: bounded(120),
+    first_name: personNameSchema('first name'),
+    last_name: personNameSchema('last name'),
     email: z
         .string()
         .trim()
@@ -21,7 +22,16 @@ export const customerSchema = z.object({
     occupation: bounded(120),
 });
 
+/** What the property picker asks for; the full file is edited on the customer's own page. */
+export const quickCustomerSchema = customerSchema.pick({
+    first_name: true,
+    last_name: true,
+    email: true,
+    cell_phone: true,
+});
+
 export type CustomerFormValues = z.infer<typeof customerSchema>;
+export type QuickCustomerValues = z.infer<typeof quickCustomerSchema>;
 
 export const customerFormValues = (
     customer?: Modules.Customers.Data.CustomerData,

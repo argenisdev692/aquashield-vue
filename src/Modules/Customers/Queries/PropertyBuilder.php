@@ -77,10 +77,10 @@ final class PropertyBuilder extends Builder
         return $this;
     }
 
-    /** Every word must match some column. */
+    /** Every word must match some column; only the first `SearchPattern::MAX_WORDS` count. */
     public function search(?string $term): static
     {
-        foreach (preg_split('/\s+/u', trim((string) $term), -1, PREG_SPLIT_NO_EMPTY) ?: [] as $word) {
+        foreach (SearchPattern::words($term) as $word) {
             $this->where(static function (Builder $anyColumn) use ($word): void {
                 foreach (self::SEARCH_COLUMNS as $column) {
                     $anyColumn->orWhere(static function (Builder $match) use ($column, $word): void {

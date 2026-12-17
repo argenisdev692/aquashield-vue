@@ -16,6 +16,9 @@ provide(COMMAND_SEARCH, search);
 
 const listbox = useTemplateRef('listbox');
 
+/* For a list that arrives after the keystroke that asked for it. */
+defineExpose({ highlightFirstItem: (): void => listbox.value?.highlightFirstItem() });
+
 // The first match is the one Enter activates after every keystroke.
 watch(search, () => {
     void nextTick(() => listbox.value?.highlightFirstItem());

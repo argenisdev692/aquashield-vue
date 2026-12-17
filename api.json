@@ -8300,7 +8300,7 @@
                     {
                         "name": "search",
                         "in": "query",
-                        "description": "Every word must match a name, the e-mail or the occupation; a word made only of digits and phone punctuation also matches a phone number, in any digit run.",
+                        "description": "Every word must match a name, the e-mail or the occupation; a word made only of digits and phone punctuation also matches a phone number, in any digit run. Only the first 6 words count.",
                         "schema": {
                             "type": "string"
                         }
@@ -9338,8 +9338,7 @@
                                         }
                                     },
                                     "required": [
-                                        "message",
-                                        "errors"
+                                        "message"
                                     ]
                                 }
                             }
@@ -23150,7 +23149,7 @@
                     {
                         "name": "search",
                         "in": "query",
-                        "description": "Every word must match the address, unit, city, state or ZIP code.",
+                        "description": "Every word must match the address, unit, city, state or ZIP code. Only the first 6 words count.",
                         "schema": {
                             "type": "string"
                         }
@@ -24467,8 +24466,7 @@
                                         }
                                     },
                                     "required": [
-                                        "message",
-                                        "errors"
+                                        "message"
                                     ]
                                 }
                             }
@@ -38792,14 +38790,11 @@
                 "properties": {
                     "first_name": {
                         "type": "string",
-                        "maxLength": 120
+                        "maxLength": 50
                     },
                     "last_name": {
-                        "type": [
-                            "string",
-                            "null"
-                        ],
-                        "maxLength": 120
+                        "type": "string",
+                        "maxLength": 50
                     },
                     "email": {
                         "type": "string",
@@ -38832,6 +38827,7 @@
                 },
                 "required": [
                     "first_name",
+                    "last_name",
                     "email"
                 ],
                 "title": "StoreCustomerRequest"
@@ -40638,14 +40634,11 @@
                 "properties": {
                     "first_name": {
                         "type": "string",
-                        "maxLength": 120
+                        "maxLength": 50
                     },
                     "last_name": {
-                        "type": [
-                            "string",
-                            "null"
-                        ],
-                        "maxLength": 120
+                        "type": "string",
+                        "maxLength": 50
                     },
                     "email": {
                         "type": "string",

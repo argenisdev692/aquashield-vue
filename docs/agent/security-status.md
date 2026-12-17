@@ -114,7 +114,9 @@ Agent settings deny reading `.env`. Use `php artisan config:show session`, `conf
 3. **Lead PII at rest is plaintext** (2026-11-25, review 2027-05-19): search, duplicate detection and
    exports use exact/`LIKE` predicates. Excluded from audit and application logs. See
    `src/Modules/LeadAppointment/ARCHITECTURE.md`.
-4. The audit trail snapshots `properties.causer_name` (2026-11-26) so a rename cannot rewrite history.
+4. Entries written through `AuditPort` snapshot `properties.causer_name` (2026-11-26) so a rename cannot
+   rewrite their attribution. Entries written automatically by `LogsActivity` (record create, update and
+   delete) carry no snapshot and show the actor's current name.
 5. **Contact message PII at rest is plaintext** (2026-12-03, review 2027-05-19), the same product
    decision as leads. No retention period or deletion path exists yet: both are open until that
    review. Excluded from audit and application logs. See `src/Modules/ContactSupport/ARCHITECTURE.md`.

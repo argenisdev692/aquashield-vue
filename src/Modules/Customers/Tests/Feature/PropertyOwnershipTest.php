@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Models\Permission;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Laravel\Sanctum\Sanctum;
 use Modules\Customers\Actions\DeleteCustomersAction;
@@ -215,13 +216,50 @@ it('does not block deleting the owner of a property that is itself deleted, and 
 
     $this->patchJson("/properties/{$property->uuid}/restore")
         ->assertUnprocessable()
-        ->assertJsonValidationErrors('uuids');
+        ->assertJsonPath('errors.uuids.0', 'A property cannot return without an owner. Restore its owner first. If that is no longer possible, create the property again.');
     expect(Property::onlyTrashed()->count())->toBe(1);
 
     // Once its owner is back, so is the property.
     $this->patch("/customers/{$owner->uuid}/restore")->assertRedirect();
     $this->patch("/properties/{$property->uuid}/restore")->assertRedirect();
     expect(Property::query()->count())->toBe(1);
+});
+
+it('refuses a whole bulk restore when any one property has no active owner, restoring nothing', function (): void {
+    [$owned] = ownershipProperty(['owner' => PropertyRole::Owner]);
+    [$orphaned, ['owner' => $owner]] = ownershipProperty(['owner' => PropertyRole::Owner]);
+    $owned->delete();
+    $orphaned->delete();
+    $owner->delete();
+
+    $this->postJson('/properties/bulk-restore', ['uuids' => [$owned->uuid, $orphaned->uuid]])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('uuids');
+
+    expect(Property::onlyTrashed()->count())->toBe(2);
+});
+
+it('checks ownership for a bulk restore in as many queries for eight properties as for two', function (): void {
+    $ownershipQueries = function (int $count): int {
+        $uuids = [];
+
+        for ($i = 0; $i < $count; $i++) {
+            [$property] = ownershipProperty(['owner' => PropertyRole::Owner]);
+            $property->delete();
+            $uuids[] = $property->uuid;
+        }
+
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        $this->post('/properties/bulk-restore', ['uuids' => $uuids])->assertRedirect()->assertSessionHasNoErrors();
+        $queries = array_column(DB::getQueryLog(), 'query');
+        DB::disableQueryLog();
+
+        return count(array_filter($queries, static fn (string $query): bool => str_contains($query, 'customer_properties')));
+    };
+
+    expect($ownershipQueries(8))->toBe($ownershipQueries(2))
+        ->and(Property::onlyTrashed()->count())->toBe(0);
 });
 
 it('keeps the links of a deleted customer, so a restored one is where it was', function (): void {

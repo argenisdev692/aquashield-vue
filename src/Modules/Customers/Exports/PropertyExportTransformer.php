@@ -16,7 +16,7 @@ final readonly class PropertyExportTransformer
     /** @return list<string> */
     public function headers(): array
     {
-        return ['Address', 'Unit', 'City', 'State', 'ZIP code', 'Country', 'Customers', 'Created at'];
+        return ['Address', 'Unit', 'City', 'State', 'ZIP code', 'Country', 'Customers', 'Created at (UTC)'];
     }
 
     /**

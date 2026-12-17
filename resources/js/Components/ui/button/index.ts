@@ -13,7 +13,7 @@ export const buttonVariants = cva(
                     'border-surface-300 bg-surface-0 text-surface-700 hover:bg-surface-100 hover:text-surface-900 aria-expanded:bg-surface-100 aria-expanded:text-surface-900 dark:border-surface-700 dark:bg-surface-900 dark:text-surface-100 dark:hover:bg-surface-800 dark:hover:text-surface-0 dark:aria-expanded:bg-surface-800 dark:aria-expanded:text-surface-0',
                 secondary:
                     'bg-surface-100 text-surface-900 hover:bg-surface-200 aria-expanded:bg-surface-200 aria-expanded:text-surface-900 dark:bg-surface-800 dark:text-surface-0 dark:hover:bg-surface-700 dark:aria-expanded:bg-surface-700 dark:aria-expanded:text-surface-0',
-                ghost: 'hover:bg-surface-100 hover:text-surface-900 aria-expanded:bg-surface-100 aria-expanded:text-surface-900 dark:hover:bg-surface-800 dark:aria-expanded:bg-surface-800',
+                ghost: 'hover:bg-surface-100 hover:text-surface-900 aria-expanded:bg-surface-100 aria-expanded:text-surface-900 dark:hover:bg-surface-800 dark:hover:text-surface-0 dark:aria-expanded:bg-surface-800 dark:aria-expanded:text-surface-0',
                 destructive:
                     'bg-destructive/10 text-destructive hover:bg-destructive/20 focus-visible:border-destructive/40 focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:hover:bg-destructive/30 dark:focus-visible:ring-destructive/40',
                 warning:
