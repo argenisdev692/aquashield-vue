@@ -52,7 +52,7 @@ const formatProperty = (value: unknown): string =>
     <section class="border-aq-shell-line bg-aq-base rounded-xl border p-5 shadow-sm">
         <div class="flex flex-col gap-3 sm:flex-row sm:items-start">
             <span
-                class="bg-aq-accent/10 text-aq-accent dark:bg-aq-accent/15 grid size-12 shrink-0 place-items-center rounded-xl"
+                class="bg-aq-accent/10 text-aq-accent-text dark:bg-aq-accent/15 grid size-12 shrink-0 place-items-center rounded-xl"
             >
                 <History class="size-5" aria-hidden="true" />
             </span>

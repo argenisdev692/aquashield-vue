@@ -15,6 +15,7 @@ const {
     processing,
     submitLabel = 'Save changes',
     cancelLabel = undefined,
+    cancelClass = undefined,
     discardable = false,
     discardLabel = 'Discard',
     idleLabel = 'All changes saved',
@@ -29,6 +30,8 @@ const {
     submitLabel?: string;
     /** Renders the Cancel button, which emits `cancel`. */
     cancelLabel?: string;
+    /** A module's own colour for Cancel; the layout stays the bar's. */
+    cancelClass?: string;
     /** Renders the Discard button, which emits `discard`. */
     discardable?: boolean;
     discardLabel?: string;
@@ -92,7 +95,7 @@ const status = computed(() => {
             <Button
                 v-if="cancelLabel"
                 variant="outline"
-                class="h-11 min-w-28 rounded-md"
+                :class="cn('h-11 min-w-28 rounded-md', cancelClass)"
                 :disabled="processing"
                 @click="emit('cancel')"
             >

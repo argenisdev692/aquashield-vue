@@ -55,6 +55,8 @@ const {
 
 /* One record per instance: the pages key this component by uuid. */
 const initial = property;
+/* Read once: a refused save refreshes the props, and must not adopt the newer version. */
+const openedVersion = initial?.updated_at ?? null;
 const firstOwner = initial === undefined ? initialCustomer : null;
 
 const { form, errors, submit, submitAttempts, touch, setField, setFields } =
@@ -175,7 +177,7 @@ const onSubmit = (): void => {
             return;
         }
 
-        /* An update sends the address only. */
+        /* An update sends the address and the version it was read at, never the people. */
         form.transform((values) => ({
             address: values.address,
             address_2: values.address_2,
@@ -185,6 +187,7 @@ const onSubmit = (): void => {
             country: values.country,
             latitude: values.latitude,
             longitude: values.longitude,
+            updated_at: openedVersion,
         })).put(`/properties/${initial.uuid}`, options);
     });
 };
@@ -198,7 +201,7 @@ const onSubmit = (): void => {
         @submit.prevent="onSubmit"
     >
         <div ref="alerts" class="flex flex-col gap-3 empty:hidden">
-            <FormAlert :message="submitError" />
+            <FormAlert :message="errors.updated_at ?? submitError" />
         </div>
 
         <Card>

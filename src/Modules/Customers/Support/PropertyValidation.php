@@ -11,9 +11,6 @@ use Modules\Customers\Enums\PropertyRole;
 /** The single write contract of a property, shared by the web and the API. */
 final class PropertyValidation
 {
-    /** A property has at most one signer per role: owner, co-owner and additional signer. */
-    public const int MAX_SIGNERS = 3;
-
     /**
      * @param array<string, mixed> $input
      * @return array<string, mixed>
@@ -65,7 +62,7 @@ final class PropertyValidation
     public static function customersRules(): array
     {
         return [
-            'customers' => ['required', 'array', 'min:1', 'max:'.self::MAX_SIGNERS],
+            'customers' => ['required', 'array', 'min:1', 'max:'.count(PropertyRole::cases())],
             'customers.*.customer_uuid' => [
                 'bail',
                 'required',

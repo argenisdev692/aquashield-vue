@@ -1,17 +1,26 @@
 <script setup lang="ts">
 /** Brand block, dispatch line, legal row and the public profiles. */
+import { computed } from 'vue';
 import { ArrowUpRight, Phone } from '@lucide/vue';
+import LiveDot from '@/Components/LiveDot.vue';
 import SocialLinks from '@/Components/SocialLinks.vue';
+import { LEGAL_LINKS } from '@/lib/legal-links';
+import { formatUsPhone } from '@/lib/us-phone';
 
-/* Legal pages live on the official site and are linked, never copied. */
+const { company = undefined } = defineProps<{
+    company?: Modules.CompanyData.Data.CompanyBrandingDto;
+}>();
+
+/* No cookie page exists yet, so that entry has no address. */
 const LEGAL: readonly { label: string; href?: string }[] = [
-    { label: 'Privacy Policy', href: 'https://aquashieldrestorationusa.com/privacy-policy' },
-    {
-        label: 'Terms & Conditions',
-        href: 'https://aquashieldrestorationusa.com/terms-and-conditions',
-    },
+    ...LEGAL_LINKS,
     { label: 'Cookie Policy' },
 ];
+
+/* Used until Company Data holds a phone, so the footer never loses the line. */
+const DISPATCH_PHONE = '+17135876423';
+const phone = computed(() => company?.phone || DISPATCH_PHONE);
+const phoneLabel = computed(() => formatUsPhone(phone.value));
 
 const year = new Date().getFullYear();
 </script>
@@ -37,21 +46,16 @@ const year = new Date().getFullYear();
                     <p
                         class="border-aq-line bg-aq-accent/6 text-aq-ink-soft mt-5 inline-flex items-center gap-2.5 rounded-full border px-3.5 py-1.5 text-xs font-medium"
                     >
-                        <span aria-hidden="true" class="relative flex size-2">
-                            <span
-                                class="bg-aq-success absolute inline-flex size-full animate-[aq-pulse-ring_2.4s_ease-out_infinite] rounded-full"
-                            />
-                            <span class="bg-aq-success relative inline-flex size-2 rounded-full" />
-                        </span>
+                        <LiveDot />
                         24/7 dispatch · on site within 60 minutes
                     </p>
                     <a
-                        href="tel:+17135876423"
-                        aria-label="Dispatch line: (713) 587-6423"
+                        :href="`tel:${phone}`"
+                        :aria-label="`Dispatch line: ${phoneLabel}`"
                         class="border-aq-line bg-aq-accent/6 text-aq-ink hover:border-aq-line-strong hover:bg-aq-accent/10 focus-visible:outline-aq-accent mt-3 flex min-h-11 w-fit items-center gap-2.5 rounded-xl border px-4 text-sm font-semibold transition-all duration-200 hover:-translate-y-0.5 hover:shadow-(--aq-glow-accent) focus-visible:outline-2 focus-visible:outline-offset-2 active:translate-y-0 motion-reduce:transform-none motion-reduce:transition-none"
                     >
                         <Phone class="text-aq-accent size-4" aria-hidden="true" />
-                        (713) 587-6423
+                        {{ phoneLabel }}
                     </a>
                 </div>
 
@@ -80,10 +84,9 @@ const year = new Date().getFullYear();
                             </a>
                             <span
                                 v-else
-                                :title="`${link.label} — page coming soon`"
                                 class="text-aq-ink-muted inline-flex cursor-default items-center py-3 text-sm font-medium"
                             >
-                                {{ link.label }}
+                                {{ link.label }} (coming soon)
                             </span>
                         </li>
                     </ul>
@@ -97,7 +100,7 @@ const year = new Date().getFullYear();
                     © {{ year }} AquaShield Restoration USA · Licensed &amp; insured · Direct
                     insurance billing
                 </p>
-                <SocialLinks variant="marketing" />
+                <SocialLinks variant="marketing" :urls="company?.socials" />
             </div>
         </div>
     </footer>

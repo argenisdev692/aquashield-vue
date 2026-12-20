@@ -1,12 +1,11 @@
 /*
- * Design tokens consumed by tailwindcss-primeui (Volt components use
- * bg-primary, text-primary-contrast, border-primary-200, p-*, etc.).
- * Values mirror the official Volt defaults.
+ * Design tokens. The `--p-*` names are kept from the previous UI library; the
+ * `@theme` block below maps them to the Tailwind utilities the app uses.
  */
 
 :root {
     /* Brand aqua, ramp built around --color-aq-accent (#00B5E2) at 500.
-       This is the ramp tailwindcss-primeui and every Volt component read, so
+       Every `primary-*` utility reads this ramp, so
        aligning it here is what makes the dashboard match the marketing hero.
        A one-off emerald default next to an aqua brand reads as two products. */
     --p-primary-50: #e8f8fd;
@@ -21,7 +20,7 @@
     --p-primary-900: #0d5066;
     --p-primary-950: #073244;
 
-    /* AquaShield navy. This is the SCALE Volt/PrimeUI read, so it is the single
+    /* AquaShield navy. This is the SCALE every `surface-*` utility reads, so it is the single
        place the whole app's surface colour is decided: -950 is the void, -900
        the card/rail, -800 the hover/active step, -700 the stronger chrome.
        A zinc scale under an aqua brand reads as a neutral admin template with
@@ -46,7 +45,7 @@
        aqua-on-navy measures 6.5:1 and passes. A "primary" button nobody can
        read is a bug that looks like a brand choice. */
     --p-primary-contrast-color: #0c2340;
-    /* Hover/active LIGHTEN rather than darken. PrimeUI's default darkens the fill,
+    /* Hover/active LIGHTEN rather than darken. The usual default darkens the fill,
        which is correct when the contrast colour is white; ours is navy, and
        navy-on-aqua-600 measured 4.30:1 (a FAIL) and 3.22:1 at -700 — the button
        text becomes unreadable exactly when the user is pressing it. Lightening
@@ -124,8 +123,7 @@
 /* ══════════════════════════════════════════════════════════════════
    AquaShield brand layer
 
-   The Volt/PrimeUI palette above (--p-*) is the framework's neutral
-   default. These are the brand tokens the marketing surfaces are built
+   The palette above (--p-*) is the surface and primary scale. These are the brand tokens the marketing surfaces are built
    from — navy structure, aqua accent. Declared in `@theme` so Tailwind
    emits real utilities (bg-aq-base, text-aq-ink, border-aq-line…)
    instead of every call site reaching for an arbitrary value.
@@ -135,13 +133,16 @@
     --color-aq-base: #0c2340;
     --color-aq-elevated: #1a3a5c;
     --color-aq-overlay: #244166;
+    /* Petrol blue: the foot of the dark-theme rail gradient (navy → petrol).
+       Kept this deep so muted menu text still clears 4.5:1 on it. */
+    --color-aq-petrol: #004764;
 
     --color-aq-accent: #00b5e2;
     --color-aq-accent-soft: #33c4e8;
     --color-aq-accent-deep: #0090b8;
 
-    /* Theme-adaptive primary action. Light mode fills with the brand navy and
-       white text (15.8:1); dark mode fills with aqua and the void navy label
+    /* Theme-adaptive primary action. Light mode fills with the brand blue and
+       white text (5.6:1); dark mode fills with aqua and the void navy label
        (7.4:1). A single aqua fill in both themes is why the primary button
        looked frozen when the shell switched to light — the surface moved and
        the action did not. The bridge mirrors --color-aq-shell-line. */
@@ -214,13 +215,12 @@
     --color-aq-content-line: var(--aq-content-line);
     --color-aq-content-line-strong: var(--aq-content-line-strong);
 
-    /* PrimeUI's control-border semantic, bridged for the same reason: chrome
+    /* The control-border semantic, bridged for the same reason: chrome
        controls need a 3:1 border and had no utility to reach for. */
     --color-content-border: var(--p-content-border-color);
 
-    /* PrimeUI surface scale → Tailwind colour utilities (`bg-surface-*`,
-       `text-surface-*`, `border-surface-*`). The React port kept the Vue-era
-       PrimeUI utility vocabulary; Tailwind v4 only emits those utilities when
+    /* Surface scale → Tailwind colour utilities (`bg-surface-*`,
+       `text-surface-*`, `border-surface-*`). Tailwind v4 only emits those when
        the semantic `--color-surface-*` theme keys exist. Without this bridge the
        classes are silently dropped from the build and surfaces fall back to the
        unstyled default — the washed-out, too-white look. */
@@ -248,7 +248,7 @@
    Google's Identity guidelines fix the four "G" fills and forbid
    recolouring them, so these are deliberately NOT derived from the aqua
    ramp and never flip in .dark. Tokens instead of literals because the
-   architecture suite bans a raw hex in any .vue source.
+   architecture suite bans a raw hex in any .tsx source.
    ══════════════════════════════════════════════════════════════════ */
 @theme {
     --color-google-red: #ea4335;
@@ -263,10 +263,10 @@
     --aq-line: rgb(0 181 226 / 0.22);
     --aq-line-strong: rgb(0 181 226 / 0.4);
 
-    /* Primary action on a light ground: brand navy, white label. The hover rung
-       moves up the same navy scale so the label stays legible while pressed. */
-    --aq-action: #0c2340;
-    --aq-action-hover: #1a3a5c;
+    /* Primary action on a light ground: brand blue, white label (5.6:1). The
+       hover rung darkens so the label stays legible while pressed. */
+    --aq-action: #00708f;
+    --aq-action-hover: #005a73;
     --aq-action-ink: #ffffff;
 
     /* One neutral hairline: table rows, card edges and the few dividers that
@@ -395,10 +395,6 @@
         animation: aq-grad-pan 4.5s ease-in-out 1;
     }
 
-    .aq-grad-glow {
-        background-image: var(--aq-grad-glow);
-    }
-
     .aq-glass {
         background-color: var(--aq-glass);
         border: 1px solid var(--aq-glass-border);
@@ -434,14 +430,36 @@
         background: radial-gradient(closest-side, var(--aq-mesh-green), transparent 72%);
     }
 
+    /* The hero's three fields drift and breathe. Duration, offset and direction
+       differ per field at the call site, so they never move in step. */
+    .aq-orb-drift {
+        animation: aq-orb-drift 26s ease-in-out infinite;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .aq-orb-drift {
+            animation: none;
+        }
+    }
+
+    /* The welcome CTA's glare: one pass across the button, a rest, and again. */
+    .aq-cta-shine {
+        animation: aq-cta-shine 5s ease-in-out infinite;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .aq-cta-shine {
+            animation: none;
+        }
+    }
+
     /* ── CTA shine ─────────────────────────────────────────────────────
        The one primary call to action on a view (login submit), ported from
        argenis-hub's `btn-shine`. Two decorative layers ride the pill:
-       `::before` is a diagonal glare sweeping across every 5s — the 0%→62%
-       dead zone is what keeps one pass per ~5s instead of a strobe, well
-       under the WCAG 2.3.1 three-per-second line. `::after` is the runner
-       ring: a 1px conic comet lapped around the border once every 3s via
-       the registered angle property, masked down to a border-box ring
+       `::before` is a diagonal glare that keeps crossing; `::after` is the
+       runner ring, a 1px conic comet lapping the border. Both loop and stop
+       under reduced motion. The ring uses the registered angle
+       property, masked down to a border-box ring
        (content-box XOR border-box) so one gradient can paint an outline.
        Fill is --aq-grad-glow under the navy label: white-on-aqua measures
        2.4:1 and fails WCAG, navy-on-aqua passes at 6.5:1. The comet is cut
@@ -452,7 +470,7 @@
         background-image: var(--aq-grad-glow);
         color: var(--p-primary-contrast-color);
         box-shadow: 0 4px 20px color-mix(in oklab, var(--color-aq-accent) 35%, transparent);
-        /* Volt's root ships `transition-colors`, a utility-layer rule: it wins
+        /* The button ships `transition-colors`, a utility-layer rule: it wins
            over anything declared in this components layer. Without the flag the
            lift, the shadow and the brightness snap while only the colours
            tween, which is exactly how the CTA "lost" its motion. The colour
@@ -609,9 +627,8 @@
        specular sweep, masked to the artwork's own alpha (--aq-logo-art,
        one URL per variant) so the glint rides the letters instead of
        sliding a rectangle across the logo box, and tinted aqua because
-       a white sheen is invisible on a white mark. Same discipline as
-       the CTA: one pass every 7s with a 62% dead zone, far under the
-       WCAG 2.3.1 three-per-second line. */
+       a white sheen is invisible on a white mark. Both loop: the brand
+       mark is meant to stay alive. */
     .aq-logo-shine {
         --aq-logo-art: url('/img/logo-white.webp');
         position: relative;
@@ -668,7 +685,7 @@
 
     /* ── Hero brand mark: the tide ─────────────────────────────────────
        The shield artwork is the mask; a gradient sheet rises inside it
-       like water finding its level. The mask lives on the PARENT so the
+       like water finding its level, then drains. The mask lives on the PARENT so the
        moving sheet is clipped to the mark's own alpha — put the mask on
        the sheet and the shape would travel with it.
        Size is set at the call site; the artwork is 358x402, so an
@@ -702,7 +719,7 @@
 
     /* The crest rides the sheet's top edge: a repeating radial gradient
        makes a row of swells, and the parent mask keeps the wave inside
-       the shield. The travel is exactly one tile, so the loop seams. */
+       the shield. The travel is exactly one tile, so it ends where it began. */
     .aq-mark__water::before {
         content: '';
         position: absolute;
@@ -717,48 +734,46 @@
         background-size: 26px 12px;
         animation: aq-mark-crest 3.6s linear infinite;
     }
+
+    /* The welcome page's "In the workspace" cards float. The call site staggers
+       them with a negative `animation-delay`. */
+    .aq-levitate {
+        animation: aq-levitate 6s ease-in-out infinite;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .aq-levitate {
+            animation: none;
+        }
+    }
 }
 
-/* ── Dashboard motion chassis ────────────────────────────────────────
-   Two small pieces for the CRM start screen:
+@keyframes aq-levitate {
+    0%,
+    100% {
+        transform: translateY(0);
+        box-shadow:
+            0 10px 22px -8px color-mix(in srgb, var(--color-aq-void) 55%, transparent),
+            0 2px 6px -2px color-mix(in srgb, var(--color-aq-void) 40%, transparent);
+    }
+    50% {
+        transform: translateY(-10px);
+        box-shadow:
+            0 22px 40px -12px color-mix(in srgb, var(--color-aq-void) 72%, transparent),
+            0 4px 10px -4px color-mix(in srgb, var(--color-aq-void) 50%, transparent);
+    }
+}
 
-   1 `.aq-rise` — a once-per-mount rise-and-fade for sections that render
-   in place (KPI tiles, chart card, today rail). One keyframe serves the
-   whole stagger: the per-section delay is inline `animation-delay`. Fill
-   mode `backwards` holds the pre-state during every delay, so a section
-   never flashes before its turn.
-   2 `.kanban-*` — the native Vue `<TransitionGroup>` chassis for the
-   pipeline board. Reordering is FLIP (`move`), a dropped card fades in,
-   and the column it left fades out. Durations stay inside the file's
-   ≤0.4s animation rule for every transition this ships. */
+/* ── Entrance motion ───────────────────────────────────────────────
+   `.aq-rise` — a once-per-mount rise-and-fade for sections that render in
+   place (KPI tiles). One keyframe serves the whole stagger: the per-section
+   delay is inline `animation-delay`. Fill mode `backwards` holds the
+   pre-state during every delay, so a section never flashes before its turn. */
 @layer components {
     .aq-rise {
         /* 0.4s is the file's own animation ceiling (SKILL §13) — the entrance
            must end by then, not graze past it. */
         animation: aq-rise 0.4s cubic-bezier(0.22, 1, 0.36, 1) backwards;
-    }
-
-    .kanban-move {
-        transition: transform 200ms ease;
-    }
-
-    .kanban-enter-active {
-        transition:
-            opacity 150ms ease,
-            transform 150ms ease;
-    }
-
-    .kanban-enter-from {
-        opacity: 0;
-        transform: scale(0.96);
-    }
-
-    .kanban-leave-active {
-        transition: opacity 120ms ease;
-    }
-
-    .kanban-leave-to {
-        opacity: 0;
     }
 }
 
@@ -782,13 +797,184 @@
     }
 }
 
-/* The dashboard wave settles into place once. This is the declared exception to
+/*
+ * The rail and drawer are dark in both themes. Their elements also carry
+ * `.dark`, so every `dark:` utility inside them applies on a light page. What
+ * follows the app theme is the colour of the water: royal blue (the photo as
+ * shot) in light, re-tinted navy → petrol in dark, via `.dark .aq-rail`, which
+ * only matches under `<html class="dark">`.
+ */
+@layer components {
+    .aq-rail {
+        /* One set of state colours for every control on the rail. */
+        --aq-rail-veil: var(--color-aq-base);
+        --aq-rail-hover: color-mix(in srgb, var(--color-aq-sheen) 8%, transparent);
+        --aq-rail-press: color-mix(in srgb, var(--color-aq-sheen) 14%, transparent);
+        --aq-rail-line: color-mix(in srgb, var(--color-aq-sheen) 12%, transparent);
+        --aq-rail-active: color-mix(in srgb, var(--color-aq-accent-deep) 35%, transparent);
+        --aq-rail-active-line: color-mix(in srgb, var(--color-aq-accent) 45%, transparent);
+
+        background-color: var(--color-aq-base);
+        background-image: linear-gradient(to bottom, var(--color-aq-base), var(--color-aq-void));
+        color: var(--p-surface-0);
+        color-scheme: dark;
+        text-shadow: 0 1px 2px rgb(4 12 24 / 0.65);
+    }
+
+    .aq-rail-water {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        object-position: center bottom;
+        pointer-events: none;
+    }
+
+    /* One even tone from the splash down to the foot, so the menu, the open strip
+       and the account block sit on the same ground. 86% keeps a muted label at
+       4.5:1 even over white foam. */
+    .aq-rail-veil {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        background-image: linear-gradient(
+            to bottom,
+            color-mix(in srgb, var(--aq-rail-veil) 45%, transparent),
+            color-mix(in srgb, var(--aq-rail-veil) 55%, transparent) 40%,
+            color-mix(in srgb, var(--aq-rail-veil) 86%, transparent) 56%
+        );
+    }
+
+    .dark .aq-rail {
+        /* Tinted with petrol so the even tone keeps the hue. */
+        --aq-rail-veil: color-mix(in srgb, var(--color-aq-petrol) 35%, var(--color-aq-void));
+
+        background-image: linear-gradient(
+            to bottom,
+            var(--color-aq-base) 25%,
+            var(--color-aq-petrol)
+        );
+    }
+
+    /* The photo's royal blue is rotated to petrol, so one image serves both
+       themes and the foam stays bright. The mask fades it in from the top over
+       the gradient, which also lowers the rail's contrast against the canvas.
+       `.aq-rail` must stay in this selector: the rail carries `.dark` itself,
+       so a bare `.dark .aq-rail-water` would match on a light page too. */
+    .dark .aq-rail .aq-rail-water {
+        filter: hue-rotate(-9deg) saturate(1.25);
+        mask-image: linear-gradient(
+            to bottom,
+            rgb(0 0 0 / 0.4),
+            rgb(0 0 0 / 0.5) 45%,
+            rgb(0 0 0 / 0.65) 62%,
+            rgb(0 0 0 / 0.82) 78%,
+            #000
+        );
+    }
+
+    /* Every control on the rail shares one shape, hairline and state ladder.
+       The border is always there, transparent at rest, so no state shifts the
+       layout. The active rule comes last so hover cannot repaint it. */
+    .aq-rail-item {
+        border: 1px solid transparent;
+    }
+
+    .aq-rail-item:hover {
+        background-color: var(--aq-rail-hover);
+        border-color: var(--aq-rail-line);
+    }
+
+    .aq-rail-item:active {
+        background-color: var(--aq-rail-press);
+    }
+
+    .aq-rail-item[data-active] {
+        background-color: var(--aq-rail-active);
+        border-color: var(--aq-rail-active-line);
+    }
+
+    .aq-rail-panel {
+        border: 1px solid var(--aq-rail-line);
+    }
+
+    /* Rows inside a section step in from their heading along a hairline. */
+    .aq-rail-submenu {
+        margin-inline-start: 1rem;
+        padding-inline-start: 0.5rem;
+        border-inline-start: 1px solid color-mix(in srgb, var(--color-aq-sheen) 18%, transparent);
+    }
+
+    /* Forced colours paint transparent borders: keep the outline for the
+       current page only. */
+    @media (forced-colors: active) {
+        .aq-rail-item {
+            border-color: Canvas;
+        }
+
+        .aq-rail-item[data-active] {
+            border-color: Highlight;
+        }
+    }
+
+    .aq-rail-shore {
+        height: 10dvh;
+        flex-shrink: 0;
+    }
+
+    @media (max-height: 40rem) {
+        .aq-rail-shore {
+            display: none;
+        }
+    }
+
+    /* Light page ground: white behind the title and wave, pale blue below it. */
+    .aq-canvas {
+        background-image: linear-gradient(to bottom, var(--p-surface-0), transparent 24rem);
+    }
+
+    .dark .aq-canvas {
+        background-image: none;
+    }
+
+    /* Across the whole content column and up behind the translucent header (4rem),
+       fading into the page below and to the left, where the title sits. */
+    .aq-header-wave {
+        position: absolute;
+        inset-inline: 0;
+        top: -4rem;
+        width: 100%;
+        height: 16rem;
+        pointer-events: none;
+        opacity: 0.9;
+        mask-image:
+            linear-gradient(to right, rgb(0 0 0 / 0.15), #000 70%),
+            linear-gradient(to bottom, #000 55%, transparent);
+        mask-composite: intersect;
+    }
+
+    .dark .aq-header-wave {
+        opacity: 0.5;
+    }
+}
+
+/* The header wave glides into place once. This is the declared exception to
    the 0.4s ceiling (SKILL §13): ambient decoration nobody waits for. It must stay
    under 5s and never loop, or WCAG 2.2.2 would require a pause control. Only
    `from` is set, so it ends on the element's own opacity. */
 @media (prefers-reduced-motion: no-preference) {
     .aq-wave-drift {
         animation: aq-wave-drift 3.5s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    }
+
+    /* The front layers arrive a beat later, which is what reads as moving water. */
+    .aq-wave-drift-mid {
+        animation-duration: 4s;
+    }
+
+    .aq-wave-drift-near {
+        animation-duration: 4.5s;
     }
 }
 
@@ -797,21 +983,6 @@
     from {
         opacity: 0;
         transform: translateX(-3rem);
-    }
-}
-
-@keyframes aq-orb-drift {
-    0% {
-        transform: translate(0, 0) scale(1);
-        opacity: 0.4;
-    }
-    50% {
-        transform: translate(28px, -22px) scale(1.14);
-        opacity: 0.58;
-    }
-    100% {
-        transform: translate(0, 0) scale(1);
-        opacity: 0.4;
     }
 }
 
@@ -831,33 +1002,34 @@
     }
 }
 
-/*
- * The lift is real, not a `translateY` loop: the contact shadow tightens and
- * darkens as the card rises and softens as it lands. Without that coupling a
- * floating card reads as a stuck animation, not as an object above a surface.
- */
-@keyframes aq-levitate {
-    0%,
-    100% {
-        transform: translateY(0);
-        box-shadow:
-            0 10px 22px -8px rgb(4 12 24 / 0.55),
-            0 2px 6px -2px rgb(4 12 24 / 0.4);
-    }
-    50% {
-        transform: translateY(-10px);
-        box-shadow:
-            0 22px 40px -12px rgb(4 12 24 / 0.72),
-            0 4px 10px -4px rgb(4 12 24 / 0.5);
-    }
-}
-
 @keyframes aq-shine {
     from {
         transform: translateX(-120%) skewX(-18deg);
     }
     to {
         transform: translateX(220%) skewX(-18deg);
+    }
+}
+
+@keyframes aq-orb-drift {
+    0%,
+    100% {
+        opacity: 0.4;
+        transform: translate(0, 0) scale(1);
+    }
+    50% {
+        opacity: 0.58;
+        transform: translate(28px, -22px) scale(1.14);
+    }
+}
+
+@keyframes aq-cta-shine {
+    0%,
+    62% {
+        transform: translateX(-40%) skewX(-18deg);
+    }
+    100% {
+        transform: translateX(440%) skewX(-18deg);
     }
 }
 
@@ -997,8 +1169,7 @@
 }
 
 /* Ambient loops are decorative. Anyone who asked the OS to calm things down
-   gets the same layout with no motion at all — motion-v swaps transforms for
-   opacity, and CSS loops stop. */
+   gets the same layout with no motion at all — CSS loops stop. */
 @media (prefers-reduced-motion: reduce) {
     *,
     *::before,
@@ -1011,18 +1182,24 @@
 }
 
 /* ── Cookie-consent clearance ────────────────────────────────────────
-   The banner is `position: fixed` on the viewport bottom, so without a
-   reserved strip it paints over whatever ends the page — on the sign-in
-   screen that was the submit button at 390px wide. `:has()` keeps the
-   reservation tied to the banner actually being in the DOM (the server
-   decides that), and the document grows instead of the CTA hiding. */
-body:has([data-cookie-consent]) {
-    padding-bottom: 10rem;
+   The banner is `position: fixed` on the viewport bottom. Two reservations,
+   both tied by `:has()` to the banner being in the DOM (the server decides
+   that): the page container grows, in its own background, so the last row
+   can scroll clear of it, and `scroll-padding` keeps a keyboard-focused
+   control above it. Padding on `body` cannot do the first: it is `h-full`,
+   so its padding sits behind the content instead of after it. */
+html:has([data-cookie-consent]) {
+    --aq-consent-clearance: 10rem;
+    scroll-padding-bottom: var(--aq-consent-clearance);
+}
+
+html:has([data-cookie-consent]) [data-consent-clearance] {
+    padding-bottom: var(--aq-consent-clearance);
 }
 
 @media (min-width: 640px) {
-    body:has([data-cookie-consent]) {
-        padding-bottom: 7rem;
+    html:has([data-cookie-consent]) {
+        --aq-consent-clearance: 7rem;
     }
 }
 
@@ -1107,4 +1284,9 @@ body:has([data-cookie-consent]) {
 .aq-still .aq-enter,
 .aq-still .aq-word {
     animation: none;
+}
+
+/* A fixed top bar must not cover an anchor target or a focused control. */
+html:has([data-fixed-header]) {
+    scroll-padding-top: 5rem;
 }

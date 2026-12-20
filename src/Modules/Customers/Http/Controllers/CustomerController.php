@@ -111,7 +111,7 @@ final readonly class CustomerController
 
     public function update(UpdateCustomerRequest $request, SaveCustomerAction $save, string $uuid): RedirectResponse
     {
-        $customer = $save->execute($request->validated(), $uuid);
+        $customer = $save->execute($request->safe()->except('updated_at'), $uuid, seenUpdatedAt: $request->validated('updated_at'));
 
         return $this->afterWrite($request, $customer->uuid, 'Customer updated.');
     }

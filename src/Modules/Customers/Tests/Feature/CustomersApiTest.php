@@ -166,9 +166,25 @@ it('rejects invalid customer input with 422 and a duplicate e-mail with 422', fu
     Customer::factory()->create(['email' => 'taken@example.com']);
 
     $this->postJson('/api/customers', [])->assertUnprocessable()->assertJsonValidationErrors(['first_name', 'last_name', 'email']);
-    $this->postJson('/api/customers', ['first_name' => 'Ana', 'last_name' => 'Ruiz', 'email' => 'TAKEN@example.com'])
+    $this->postJson('/api/customers', ['first_name' => 'X', 'last_name' => 'Y', 'email' => 'TAKEN@example.com'])
         ->assertUnprocessable()
         ->assertJsonValidationErrors('email');
+});
+
+it('asks for a last name on create and refuses to blank it on PATCH', function (): void {
+    Sanctum::actingAs(customersApiUser());
+
+    $this->postJson('/api/customers', ['first_name' => 'Ana', 'email' => 'ana@example.com'])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('last_name');
+
+    $customer = Customer::factory()->create(['last_name' => 'Ruiz']);
+    $this->patchJson("/api/customers/{$customer->uuid}", ['last_name' => ''])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('last_name');
+    $this->patchJson("/api/customers/{$customer->uuid}", ['last_name' => 'Soto'])
+        ->assertOk()
+        ->assertJsonPath('data.last_name', 'Soto');
 });
 
 it('offers PATCH for a partial update and no PUT, which would promise a replacement', function (): void {
@@ -299,3 +315,59 @@ it('answers property addresses on a customer only to someone who may view proper
         ->assertOk()
         ->assertJsonPath('properties.0.address', '8 Private Rd');
 });
+
+it('gives customers and properties their own rate budgets', function (): void {
+    Sanctum::actingAs(customersApiUser());
+
+    $this->getJson('/api/customers')->assertHeader('X-RateLimit-Remaining', '59');
+    $this->getJson('/api/properties')->assertHeader('X-RateLimit-Remaining', '59');
+    $this->getJson('/api/customers')->assertHeader('X-RateLimit-Remaining', '58');
+});
+
+it('refuses a stale PATCH when the client says which version it read', function (): void {
+    [$property, $customer] = customersApiFixture();
+    Sanctum::actingAs(customersApiUser());
+    $stale = $customer->updated_at?->subMinute()->toIso8601String();
+
+    $this->patchJson("/api/customers/{$customer->uuid}", ['occupation' => 'Baker', 'updated_at' => $stale])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrorFor('updated_at');
+    $this->patchJson("/api/properties/{$property->uuid}", ['address_2' => 'Unit 9', 'updated_at' => $stale])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrorFor('updated_at');
+
+    // A client that sends no version keeps the old behaviour.
+    $this->patchJson("/api/customers/{$customer->uuid}", ['occupation' => 'Baker'])->assertOk();
+    $this->patchJson("/api/properties/{$property->uuid}", ['address_2' => 'Unit 9'])->assertOk();
+});
+
+it('drops coordinates that no longer describe an address changed without them', function (): void {
+    $property = Property::factory()->create(['address' => '1 Old St', 'latitude' => '29.7604000', 'longitude' => '-95.3698000']);
+    Sanctum::actingAs(customersApiUser());
+    $url = "/api/properties/{$property->uuid}";
+
+    // Same place: another unit, or the same street sent again.
+    $this->patchJson($url, ['address_2' => 'Unit 9', 'address' => '1 Old St'])
+        ->assertOk()
+        ->assertJsonPath('data.latitude', '29.7604000');
+
+    $this->patchJson($url, ['address' => '999 New Ave'])
+        ->assertOk()
+        ->assertJsonPath('data.latitude', null)
+        ->assertJsonPath('data.longitude', null);
+
+    $this->patchJson($url, ['city' => 'Austin', 'latitude' => '30.2672000', 'longitude' => '-97.7431000'])
+        ->assertOk()
+        ->assertJsonPath('data.latitude', '30.2672000')
+        ->assertJsonPath('data.longitude', '-97.7431000');
+});
+
+it('reads the trashed filter as the boolean the API document declares', function (string $uri): void {
+    Sanctum::actingAs(customersApiUser());
+    customersApiFixture();
+
+    $this->getJson("{$uri}?trashed=true")->assertOk()->assertJsonPath('total', 0);
+    $this->getJson("{$uri}?trashed=false")->assertOk()->assertJsonPath('total', 1);
+    $this->getJson("{$uri}?filter[trashed]=true")->assertOk()->assertJsonPath('total', 0);
+    $this->getJson("{$uri}?trashed=yes")->assertUnprocessable();
+})->with(['/api/customers', '/api/properties']);

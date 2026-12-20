@@ -6,13 +6,12 @@ namespace Modules\Customers\Exports;
 
 use Modules\Customers\Models\Property;
 use Modules\Customers\Queries\PropertyBuilder;
+use Shared\Infrastructure\Export\ExportRows;
 use Shared\Support\SpreadsheetCell;
 
 /** Row to column map of the property exports. Streaming and rendering stay behind `ExportPort`. */
 final readonly class PropertyExportTransformer
 {
-    private const int CHUNK = 500;
-
     /** @return list<string> */
     public function headers(): array
     {
@@ -28,14 +27,8 @@ final readonly class PropertyExportTransformer
      */
     public function rows(PropertyBuilder $query, int $limit): iterable
     {
-        $written = 0;
-
         /** @var Property $property */
-        foreach ($query->withCustomersCount()->lazy(self::CHUNK) as $property) {
-            if ($written++ >= $limit) {
-                return;
-            }
-
+        foreach (ExportRows::inListOrder($query->withCustomersCount(), $limit) as $property) {
             yield [
                 'address' => SpreadsheetCell::sanitise($property->address),
                 'address_2' => SpreadsheetCell::sanitise($property->address_2),

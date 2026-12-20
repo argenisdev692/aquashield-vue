@@ -4,7 +4,9 @@
  * fully loaded set (a gallery). Never use it on a paginated server list. SortableJS
  * drags with a mouse or a finger; the grip also takes Arrow keys, Home and End, and
  * two buttons serve anyone who cannot drag. `layout="grid"` lays the items out as cards, with the
- * controls under the content and the `actions` slot after the move buttons.
+ * controls under the content and the `actions` slot after the move buttons. `layout="stack"` is for
+ * tall items with their own controls (a form section): the grip, the `header` slot and the buttons
+ * on top, the content below.
  */
 import { computed, nextTick, shallowRef, useId, useTemplateRef, type HTMLAttributes } from 'vue';
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, GripVertical } from '@lucide/vue';
@@ -24,7 +26,7 @@ const {
     disabled?: boolean;
     /** Drag from the grip only; `false` makes the whole row draggable. */
     handle?: boolean;
-    layout?: 'list' | 'grid';
+    layout?: 'list' | 'grid' | 'stack';
     emptyText?: string;
     label?: string;
     class?: HTMLAttributes['class'];
@@ -33,11 +35,14 @@ const {
 const items = defineModel<T[]>('items', { required: true });
 defineSlots<{
     default(props: { item: T; index: number }): unknown;
+    /** The title line of a `stack` item. */
+    header?(props: { item: T; index: number }): unknown;
     /** Extra controls after the move buttons, such as a remove button. */
     actions?(props: { item: T; index: number }): unknown;
 }>();
 
 const grid = computed(() => layout === 'grid');
+const stack = computed(() => layout === 'stack');
 const listElement = useTemplateRef<HTMLElement>('list');
 const announcement = shallowRef('');
 const instructionsId = useId();
@@ -100,7 +105,9 @@ const ICON_BUTTON =
             :class="
                 grid
                     ? 'grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5'
-                    : 'flex flex-col gap-2'
+                    : stack
+                      ? 'flex flex-col gap-4'
+                      : 'flex flex-col gap-2'
             "
         >
             <li
@@ -110,8 +117,11 @@ const ICON_BUTTON =
                 :class="
                     cn(
                         'border-surface-300 bg-surface-0 dark:border-surface-700 dark:bg-surface-900 flex items-center rounded-md border transition-colors duration-150',
-                        grid ? 'flex-wrap gap-2 p-2' : 'gap-3 px-3 py-2',
-                        disabled && 'opacity-50',
+                        grid && 'flex-wrap gap-2 p-2',
+                        stack && 'flex-wrap gap-3 rounded-xl p-4',
+                        !grid && !stack && 'gap-3 px-3 py-2',
+                        // A stack holds whole forms: dimming them on every save would flash.
+                        disabled && !stack && 'opacity-50',
                     )
                 "
             >
@@ -128,7 +138,10 @@ const ICON_BUTTON =
                     <GripVertical class="size-4" aria-hidden="true" />
                 </button>
 
-                <div :class="grid ? 'order-first min-w-0 basis-full' : 'min-w-0 flex-1'">
+                <div v-if="stack" class="min-w-0 flex-1">
+                    <slot name="header" :item="item" :index="index" />
+                </div>
+                <div v-else :class="grid ? 'order-first min-w-0 basis-full' : 'min-w-0 flex-1'">
                     <slot :item="item" :index="index" />
                 </div>
 
@@ -163,6 +176,10 @@ const ICON_BUTTON =
                         />
                     </button>
                     <slot name="actions" :item="item" :index="index" />
+                </div>
+
+                <div v-if="stack" class="min-w-0 basis-full">
+                    <slot :item="item" :index="index" />
                 </div>
             </li>
         </ul>

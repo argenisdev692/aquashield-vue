@@ -1,0 +1,25 @@
+<script setup lang="ts">
+/**
+ * The water behind the navy rail and drawer.
+ *
+ * The picture covers the whole rail, anchored at the bottom so the splash stays
+ * in view at every height; `.aq-rail-veil` dims it to one even tone, so the
+ * labels stay legible (`.aq-rail-*` in globals.css). The empty shore keeps a
+ * strip of water between the menu and the account block, and is dropped on a
+ * short screen, where the rows need the height. Render it between the scrolling
+ * menu and the account block.
+ */
+</script>
+
+<template>
+    <img
+        src="/img/sidebar-water.webp"
+        alt=""
+        width="400"
+        height="1200"
+        decoding="async"
+        class="aq-rail-water -z-20"
+    />
+    <div aria-hidden="true" class="aq-rail-veil -z-10" />
+    <div aria-hidden="true" class="aq-rail-shore" />
+</template>

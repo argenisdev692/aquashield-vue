@@ -13,6 +13,7 @@ use Modules\Customers\Models\Customer;
 use Modules\Customers\Models\CustomerProperty;
 use Modules\Customers\Models\Property;
 use Shared\Domain\Enums\Permission as PermissionName;
+use Shared\Support\ExportLimit;
 use Spatie\Activitylog\Models\Activity;
 
 uses(RefreshDatabase::class);
@@ -178,10 +179,15 @@ it('rejects invalid input with 422', function (array $payload, string $field): v
     expect(Customer::query()->count())->toBe(0);
 })->with([
     'nothing' => [[], 'first_name'],
-    'no e-mail' => [['first_name' => 'Ana'], 'email'],
-    'bad e-mail' => [['first_name' => 'Ana', 'email' => 'not-an-email'], 'email'],
-    'long name' => [['first_name' => str_repeat('a', 121), 'email' => 'a@example.com'], 'first_name'],
-    'bad phone' => [['first_name' => 'Ana', 'email' => 'a@example.com', 'cell_phone' => 'call me'], 'cell_phone'],
+    'no first name' => [['last_name' => 'Ruiz', 'email' => 'a@example.com'], 'first_name'],
+    'no last name' => [['first_name' => 'Ana', 'email' => 'a@example.com'], 'last_name'],
+    'blank last name' => [['first_name' => 'Ana', 'last_name' => '   ', 'email' => 'a@example.com'], 'last_name'],
+    'no e-mail' => [['first_name' => 'Ana', 'last_name' => 'Ruiz'], 'email'],
+    'bad e-mail' => [['first_name' => 'Ana', 'last_name' => 'Ruiz', 'email' => 'not-an-email'], 'email'],
+    'long name' => [['first_name' => str_repeat('ab', 26), 'last_name' => 'Ruiz', 'email' => 'a@example.com'], 'first_name'],
+    'digits in a name' => [['first_name' => 'Ana2', 'last_name' => 'Ruiz', 'email' => 'a@example.com'], 'first_name'],
+    'punctuation in a last name' => [['first_name' => 'Ana', 'last_name' => 'Ruiz!', 'email' => 'a@example.com'], 'last_name'],
+    'bad phone' => [['first_name' => 'Ana', 'last_name' => 'Ruiz', 'email' => 'a@example.com', 'cell_phone' => 'call me'], 'cell_phone'],
 ]);
 
 it('keeps one active customer per e-mail, ignoring case, and lets a deleted one go', function (): void {
@@ -197,6 +203,22 @@ it('keeps one active customer per e-mail, ignoring case, and lets a deleted one 
     $this->post('/customers', ['first_name' => 'Other', 'last_name' => 'Person', 'email' => 'dup@example.com'])->assertRedirect();
 
     expect(Customer::query()->count())->toBe(1)->and(Customer::onlyTrashed()->count())->toBe(1);
+});
+
+it('never lets a last name be blanked, but keeps a row saved before the rule until it is edited', function (): void {
+    $this->actingAs(customerActor());
+    $legacy = Customer::factory()->create(['first_name' => 'Old', 'last_name' => null, 'email' => 'old@example.com']);
+
+    // A write that does not touch the name leaves it as it was.
+    $this->put("/customers/{$legacy->uuid}", ['occupation' => 'Pilot'])->assertRedirect();
+    expect($legacy->refresh()->last_name)->toBeNull();
+
+    // A write that sends the name must send a real one.
+    $this->putJson("/customers/{$legacy->uuid}", ['last_name' => '  '])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('last_name');
+    $this->put("/customers/{$legacy->uuid}", ['first_name' => 'Old', 'last_name' => 'timer'])->assertRedirect();
+    expect($legacy->refresh()->last_name)->toBe('Timer');
 });
 
 it('lets the database refuse a duplicate e-mail that slipped past validation', function (): void {
@@ -254,10 +276,19 @@ it('bulk deletes and restores, skipping unknown ids', function (): void {
     $this->postJson('/customers/bulk-delete', ['uuids' => ['nope']])->assertUnprocessable();
 });
 
+it('refuses a PDF over the row ceiling before it renders or audits anything', function (): void {
+    $this->actingAs(customerActor());
+    Customer::factory()->count(ExportLimit::PDF_CHUNKED + 1)->create();
+
+    $this->getJson('/customers/export/pdf')->assertUnprocessable();
+
+    expect(Activity::query()->where('description', 'customer.export_started')->exists())->toBeFalse();
+});
+
 it('lists with every filter combined, and rejects a bad one', function (): void {
     $this->actingAs(customerActor());
-    Customer::factory()->create(['first_name' => 'Alice', 'last_name' => 'Smith', 'email' => 'alice@example.com', 'cell_phone' => '+17135551234']);
-    $bob = Customer::factory()->create(['first_name' => 'Bob', 'last_name' => 'Jones', 'email' => 'bob@example.com', 'cell_phone' => '+12815559876']);
+    Customer::factory()->create(['first_name' => 'Alice', 'last_name' => 'Smith', 'email' => 'alice@example.com', 'cell_phone' => '+17135551234', 'occupation' => 'Adjuster']);
+    $bob = Customer::factory()->create(['first_name' => 'Bob', 'last_name' => 'Jones', 'email' => 'bob@example.com', 'cell_phone' => '+12815559876', 'occupation' => 'Adjuster']);
     $bob->forceFill(['created_at' => '2026-01-10 15:00:00'])->save();
     $gone = Customer::factory()->create(['email' => 'gone@example.com']);
     $gone->delete();
@@ -398,6 +429,7 @@ it('exports the filtered list as CSV, neutralises formulas and audits the export
     $csv = $this->get('/customers/export/csv?search=smith')->assertOk()->streamedContent();
 
     expect($csv)->toContain('First name')
+        ->toContain('Created at (UTC)')
         ->toContain("'=HYPERLINK")
         ->toContain('(713) 555-1234')
         ->not->toContain('bob@example.com');
@@ -527,4 +559,67 @@ it('tells the customer file whether addresses may be shown', function (): void {
     $this->actingAs(customerActor([PermissionName::ViewCustomer, PermissionName::ViewProperty]))
         ->get("/customers/{$customer->uuid}")
         ->assertInertia(fn (Assert $page) => $page->where('canViewProperties', true));
+});
+
+it('capitalizes names and the occupation on write, keeping mixed case and acronyms', function (): void {
+    $this->actingAs(customerActor())->post('/customers', [
+        'first_name' => 'maria josé',
+        'last_name' => "MCDONALD o'brien",
+        'email' => 'caps@example.com',
+        'occupation' => 'HVAC technician / roofer',
+    ])->assertRedirect();
+
+    $this->assertDatabaseHas('customers', [
+        'first_name' => 'Maria José',
+        'last_name' => "Mcdonald O'Brien",
+        'occupation' => 'HVAC Technician / Roofer',
+    ]);
+});
+
+it('shows a row stored in lower case capitalized, without rewriting it', function (): void {
+    $customer = Customer::factory()->create();
+    DB::table('customers')->where('id', $customer->id)
+        ->update(['first_name' => 'ana', 'last_name' => 'de la cruz', 'occupation' => 'nurse']);
+
+    $customer->refresh();
+
+    expect($customer->fullName())->toBe('Ana De La Cruz')
+        ->and($customer->occupation)->toBe('Nurse');
+    $this->assertDatabaseHas('customers', ['id' => $customer->id, 'first_name' => 'ana']);
+});
+
+it('counts customer and property screens against separate rate budgets', function (): void {
+    $this->actingAs(customerActor([...customerPermissions(), PermissionName::ViewAnyProperty]));
+
+    $this->get('/customers')->assertHeader('X-RateLimit-Remaining', '59');
+    $this->get('/properties')->assertHeader('X-RateLimit-Remaining', '59');
+    $this->get('/customers')->assertHeader('X-RateLimit-Remaining', '58');
+});
+
+it('refuses to save over a change made after the form was opened', function (): void {
+    $this->actingAs(customerActor());
+    $customer = Customer::factory()->create(['occupation' => 'Baker']);
+    $url = "/customers/{$customer->uuid}";
+    $opened = $customer->updated_at?->toIso8601String();
+    $this->travel(1)->minutes();
+
+    $this->put($url, ['occupation' => 'Welder', 'updated_at' => $opened])->assertSessionHasNoErrors();
+    $this->putJson($url, ['occupation' => 'Nurse', 'updated_at' => $opened])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrorFor('updated_at');
+    expect($customer->refresh()->occupation)->toBe('Welder');
+
+    $this->put($url, ['occupation' => 'Nurse', 'updated_at' => $customer->updated_at?->toIso8601String()])
+        ->assertSessionHasNoErrors();
+    expect($customer->refresh()->occupation)->toBe('Nurse');
+});
+
+it('answers the property picker with the new person instead of a redirect', function (): void {
+    $this->actingAs(customerActor());
+
+    $response = $this->postJson('/customers', ['first_name' => 'maria', 'last_name' => 'gomez', 'email' => 'maria@example.com'])
+        ->assertCreated();
+
+    $customer = Customer::query()->where('email', 'maria@example.com')->sole();
+    $response->assertExactJson(['value' => $customer->uuid, 'label' => 'Maria Gomez']);
 });

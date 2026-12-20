@@ -46,7 +46,8 @@ const initialsOf = (fullName: string): string => {
     return initials(first, rest.at(-1) ?? null);
 };
 
-const pending = shallowRef(false);
+/* The page holds its own Delete while a signer write is in flight: it would cancel it. */
+const pending = defineModel<boolean>('pending', { default: false });
 const error = shallowRef<string | null>(null);
 const picking = shallowRef<PropertyRole | null>(null);
 const confirming = shallowRef<{ kind: 'remove' | 'promote'; signer: Signer } | null>(null);

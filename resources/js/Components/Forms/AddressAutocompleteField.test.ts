@@ -81,3 +81,36 @@ describe('AddressAutocompleteField selection races', () => {
         wrapper.unmount();
     });
 });
+
+describe('AddressAutocompleteField pending search', () => {
+    it('does not pick a hidden suggestion while a newer search is pending', async () => {
+        const wrapper = mount(AddressAutocompleteField, {
+            attachTo: document.body,
+            props: {
+                label: 'Street address',
+                name: 'address',
+                apiKey: 'test-key',
+                modelValue: '',
+                'onUpdate:modelValue': (value: string) =>
+                    void wrapper.setProps({ modelValue: value }),
+            },
+        });
+        const input = wrapper.find<HTMLInputElement>('input[role="combobox"]');
+
+        input.element.focus();
+        await input.setValue('123 Main');
+        await vi.advanceTimersByTimeAsync(300);
+        expect(wrapper.find('[role="option"]').exists()).toBe(true);
+
+        // The next search is in flight, so the earlier answers are no longer listed.
+        fetchAddressSuggestions.mockImplementationOnce(() => new Promise(() => undefined));
+        await input.setValue('123 Main St');
+        await vi.advanceTimersByTimeAsync(300);
+        await input.trigger('keydown', { key: 'ArrowDown' });
+        await input.trigger('keydown', { key: 'Enter' });
+
+        expect(wrapper.find('[role="option"]').exists()).toBe(false);
+        expect(toAddressSelection).not.toHaveBeenCalled();
+        expect(input.attributes('aria-activedescendant')).toBeUndefined();
+    });
+});

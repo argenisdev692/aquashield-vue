@@ -40,11 +40,11 @@ The `.dark` class on `<html>`, and nothing else. No `data-theme`, no `.light`.
 
 - The first-paint script in `resources/views/app.blade.php` is authoritative: it reads `app:theme`
   and writes `.dark` before the stylesheet.
-- `useTheme()` in `resources/js/lib/theme.ts` owns persistence afterwards. No second theme store, and
-  no Pinia mirror of it.
-- Dark-first is the project policy: no stored preference means dark. Change the blade script and
-  `lib/theme.ts` together or the page flashes.
-- The storage key is `app:theme`. `theme` is a different key and will not persist.
+- `useTheme()` in `resources/js/lib/theme.ts` owns persistence afterwards. It is the only source of
+  truth; do not add a second theme store.
+- Light is the default: no stored preference means light. If you change that default,
+  change the blade script and `lib/theme.ts` together or the page flashes.
+- The storage key is `app:theme`. `app:theme` and `theme` are different stores.
 
 ## 2. Accessibility — WCAG 2.2 AA
 

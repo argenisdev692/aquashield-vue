@@ -20,7 +20,7 @@ import type { SimpleColumn } from '@/lib/data-table';
 import { formatDateTime } from '@/lib/date';
 import { useStableRowActions } from '@/lib/row-actions';
 import { tableDefaultsFrom, tableErrorFrom, type TableFilters } from '@/lib/table';
-import { useRecordActions } from '@/Modules/Customers/composables/useRecordActions';
+import { useRecordActions } from '@/lib/record-actions';
 import { VIEWER_TIME_ZONE, withViewerZone } from '@/Modules/Customers/viewerZone';
 
 /* Only a list with phones downloads libphonenumber. */
@@ -109,6 +109,7 @@ const {
     state,
     pending,
     error,
+    retry,
     activeFilterCount,
     hasActiveFilters,
     setFilters,
@@ -189,7 +190,10 @@ const selectionLabel = (row: Customer): string => row.full_name;
         :per-page="customers.per_page"
         :loading="pending"
         :busy="writing || deletePending"
-        :action-error="writeError ?? error ?? tableErrorFrom(errors) ?? filterError"
+        :error="error"
+        :retryable="error !== null"
+        :action-error="writeError ?? tableErrorFrom(errors) ?? filterError"
+        @retry="retry"
         title="All customers"
         description="People a claim is filed for."
         search-placeholder="Search name, email or phone…"

@@ -52,7 +52,7 @@ const accept = (): void => {
             <div>
                 <h2 class="text-aq-ink text-sm font-medium">We use cookies</h2>
                 <p class="text-aq-ink-soft mt-1 text-xs">{{ consent.message }}</p>
-                <p v-if="failed" role="status" class="text-aq-ink-muted mt-1 text-xs">
+                <p v-if="failed" role="alert" class="text-aq-ink-muted mt-1 text-xs">
                     We could not save your choice. Please try again.
                 </p>
             </div>

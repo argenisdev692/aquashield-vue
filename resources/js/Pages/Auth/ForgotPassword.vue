@@ -55,7 +55,7 @@ const send = (): void => submit(() => form.post('/forgot-password', handlers));
         <p class="text-aq-ink-muted mt-4 text-center text-sm">
             <Link
                 href="/login"
-                class="text-aq-accent focus-visible:outline-aq-accent underline-offset-4 transition-colors duration-150 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 motion-reduce:transition-none"
+                class="text-aq-accent-text focus-visible:outline-aq-accent underline-offset-4 transition-colors duration-150 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 motion-reduce:transition-none"
             >
                 Back to sign in
             </Link>

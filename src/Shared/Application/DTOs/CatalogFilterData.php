@@ -47,6 +47,7 @@ abstract class CatalogFilterData extends Data
     {
         $filter = $query['filter'] ?? [];
         $nested = is_array($filter) ? $filter : [];
+        $trashed = $nested['trashed'] ?? $query['trashed'] ?? false;
 
         return [
             'search' => $query['search'] ?? null,

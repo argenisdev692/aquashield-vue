@@ -209,7 +209,8 @@ const onKeydown = (event: KeyboardEvent): void => {
         return;
     }
 
-    const count = suggestions.value.length;
+    // Only what is listed can be picked: a search in flight hides the previous answers.
+    const count = options.value.length;
 
     if (!open.value || count === 0) {
         if (event.key === 'ArrowDown' && count > 0) {
@@ -227,7 +228,7 @@ const onKeydown = (event: KeyboardEvent): void => {
         event.preventDefault();
         activeIndex.value = (activeIndex.value <= 0 ? count : activeIndex.value) - 1;
     } else if (event.key === 'Enter') {
-        const suggestion = suggestions.value[activeIndex.value];
+        const suggestion = options.value[activeIndex.value];
 
         if (suggestion !== undefined) {
             event.preventDefault();

@@ -338,6 +338,23 @@ enum Permission: string
     case ViewTaxIdTaxDocument = 'VIEW_TAX_ID_TAX_DOCUMENT';
     case SignTaxDocument = 'SIGN_TAX_DOCUMENT';
 
+    // The scope sheet of a claim. Which claim is reached is the claim's rule.
+    case ViewScopeSheet = 'VIEW_SCOPE_SHEET';
+    case CreateScopeSheet = 'CREATE_SCOPE_SHEET';
+    case UpdateScopeSheet = 'UPDATE_SCOPE_SHEET';
+    case DeleteScopeSheet = 'DELETE_SCOPE_SHEET';
+
+    case ViewAnyClaim = 'VIEW_ANY_CLAIM';
+    case ViewClaim = 'VIEW_CLAIM';
+    case CreateClaim = 'CREATE_CLAIM';
+    case UpdateClaim = 'UPDATE_CLAIM';
+    case DeleteClaim = 'DELETE_CLAIM';
+    case RestoreClaim = 'RESTORE_CLAIM';
+    case BulkDeleteClaim = 'BULK_DELETE_CLAIM';
+    case BulkRestoreClaim = 'BULK_RESTORE_CLAIM';
+    case ExportClaim = 'EXPORT_CLAIM';
+    case ManageAllClaim = 'MANAGE_ALL_CLAIM';
+
     /**
      * @return list<string>
      */

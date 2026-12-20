@@ -8,6 +8,7 @@ import { computed, shallowRef } from 'vue';
 import { Link } from '@inertiajs/vue3';
 import { useIntervalFn } from '@vueuse/core';
 import { PanelsTopLeft } from '@lucide/vue';
+import LiveDot from '@/Components/LiveDot.vue';
 
 const HOUSTON = 'America/Chicago';
 const clock = new Intl.DateTimeFormat('en-US', {
@@ -38,10 +39,10 @@ const greeting = computed(() => {
 });
 
 const CAPABILITIES = [
-    'Live dispatch board',
-    'Jobs & work orders',
+    'Lead pipeline',
+    'Inspection calendar',
     'Customers & properties',
-    'Invoices & insurance claims',
+    'Insurance claims',
 ];
 const HEADLINE = ['Water wins', 'every minute', 'you wait.'];
 </script>
@@ -54,13 +55,15 @@ const HEADLINE = ['Water wins', 'every minute', 'you wait.'];
         <!-- Ambient field: a three-field gradient mesh under the grid. -->
         <div aria-hidden="true" class="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
             <div
-                class="aq-mesh-orb aq-mesh-aqua -top-44 left-1/2 h-152 w-248 -translate-x-1/2 animate-[aq-orb-drift_26s_ease-in-out_infinite] motion-reduce:animate-none"
+                class="aq-mesh-orb aq-orb-drift aq-mesh-aqua -top-44 left-1/2 h-152 w-248 -translate-x-1/2 opacity-50"
             />
             <div
-                class="aq-mesh-orb aq-mesh-navy top-[16%] -right-44 h-168 w-168 animate-[aq-orb-drift_31s_ease-in-out_-14s_infinite_reverse] motion-reduce:animate-none"
+                class="aq-mesh-orb aq-orb-drift aq-mesh-navy top-[16%] -right-44 h-168 w-168 opacity-50"
+                style="animation-duration: 31s; animation-delay: -14s; animation-direction: reverse"
             />
             <div
-                class="aq-mesh-orb aq-mesh-green -bottom-40 left-[6%] h-120 w-120 animate-[aq-orb-drift_37s_ease-in-out_-21s_infinite] motion-reduce:animate-none"
+                class="aq-mesh-orb aq-orb-drift aq-mesh-green -bottom-40 left-[6%] h-120 w-120 opacity-50"
+                style="animation-duration: 37s; animation-delay: -21s"
             />
             <div class="aq-grid-overlay absolute inset-0" />
         </div>
@@ -82,12 +85,7 @@ const HEADLINE = ['Water wins', 'every minute', 'you wait.'];
                 style="--aq-step: 1"
                 class="aq-enter text-aq-ink-muted inline-flex items-center gap-2.5 text-xs font-medium tracking-wide sm:text-sm"
             >
-                <span class="relative flex size-2" aria-hidden="true">
-                    <span
-                        class="bg-aq-success absolute inline-flex size-full animate-[aq-pulse-ring_2.4s_ease-out_infinite] rounded-full"
-                    />
-                    <span class="bg-aq-success relative inline-flex size-2 rounded-full" />
-                </span>
+                <LiveDot />
                 <span>
                     {{ greeting }} — workspace online ·
                     <span class="whitespace-nowrap">
@@ -98,7 +96,7 @@ const HEADLINE = ['Water wins', 'every minute', 'you wait.'];
 
             <h1
                 id="welcome-heading"
-                class="text-aq-ink mt-6 text-[clamp(2.5rem,min(9vw,10vh),7rem)] leading-[0.98] font-bold tracking-[-0.04em]"
+                class="text-aq-ink mt-6 text-[clamp(2.5rem,1rem_+_min(5vw,8vh),6.25rem)] leading-[0.98] font-bold tracking-[-0.04em]"
             >
                 <span class="sr-only">{{ HEADLINE.join(' ') }}</span>
                 <span
@@ -123,8 +121,8 @@ const HEADLINE = ['Water wins', 'every minute', 'you wait.'];
                 style="--aq-step: 2"
                 class="aq-enter text-aq-ink-soft mt-6 max-w-xl text-base leading-relaxed text-pretty sm:text-lg"
             >
-                The internal workspace for AquaShield operations — dispatch, jobs, customers,
-                invoicing and insurance claims in one place.
+                The internal workspace for AquaShield operations — leads, inspections, customers,
+                properties and insurance claims in one place.
             </p>
 
             <div class="aq-enter mt-8 flex justify-center" style="--aq-step: 3">
@@ -134,7 +132,7 @@ const HEADLINE = ['Water wins', 'every minute', 'you wait.'];
                 >
                     <span
                         aria-hidden="true"
-                        class="bg-aq-sheen/45 pointer-events-none absolute inset-y-0 -left-1/3 w-1/3 blur-sm transition-opacity duration-300 group-hover:animate-[aq-shine_1.1s_ease-out] group-hover:opacity-100 group-focus-visible:animate-[aq-shine_1.1s_ease-out] group-focus-visible:opacity-100 motion-reduce:animate-none"
+                        class="aq-cta-shine bg-aq-sheen/45 pointer-events-none absolute inset-y-0 -left-1/3 w-1/3 blur-sm"
                     />
                     <PanelsTopLeft class="size-4 shrink-0" aria-hidden="true" />
                     Open dashboard

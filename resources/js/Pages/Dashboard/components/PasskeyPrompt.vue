@@ -20,7 +20,7 @@ const titleId = useId();
         class="border-aq-content-line flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border bg-transparent px-3 py-2"
     >
         <span
-            class="bg-aq-accent/10 text-aq-accent grid size-7 shrink-0 place-items-center rounded-md"
+            class="bg-aq-accent/10 text-aq-accent-text grid size-7 shrink-0 place-items-center rounded-md"
         >
             <ScanFace class="size-4" aria-hidden="true" />
         </span>

@@ -26,7 +26,8 @@ const page = usePage();
 </script>
 
 <template>
-    <main
+    <div
+        data-consent-clearance
         :class="
             cn(
                 'dark bg-aq-void relative isolate flex min-h-svh w-full flex-col items-center overflow-x-hidden overflow-y-auto px-6 scheme-dark',
@@ -38,14 +39,18 @@ const page = usePage();
     >
         <div aria-hidden="true" class="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
             <div
-                class="bg-aq-accent/10 absolute -top-40 left-1/2 hidden h-120 w-3xl -translate-x-1/2 animate-[aq-orb-drift_24s_ease-in-out_infinite] rounded-full blur-[120px] sm:block"
+                class="bg-aq-accent/10 absolute -top-40 left-1/2 hidden h-120 w-3xl -translate-x-1/2 rounded-full opacity-50 blur-[120px] sm:block"
             />
             <div class="aq-grid-overlay absolute inset-0" />
         </div>
 
         <MotionToggle class="text-aq-ink-soft absolute top-3 right-3" />
 
-        <div :class="cn('w-full', width === 'md' ? 'max-w-md' : 'max-w-sm')">
+        <main
+            id="main"
+            tabindex="-1"
+            :class="cn('w-full focus:outline-none', width === 'md' ? 'max-w-md' : 'max-w-sm')"
+        >
             <div class="mb-6 flex justify-center">
                 <Link
                     href="/"
@@ -76,7 +81,7 @@ const page = usePage();
                 </div>
                 <div class="mt-6"><slot /></div>
             </div>
-        </div>
+        </main>
 
         <AppFooter
             social
@@ -91,5 +96,5 @@ const page = usePage();
             :keep-alive-endpoint="page.props.authIdle.keepAliveEndpoint"
             :logout-endpoint="page.props.authIdle.logoutEndpoint"
         />
-    </main>
+    </div>
 </template>

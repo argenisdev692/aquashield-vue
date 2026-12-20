@@ -24,7 +24,8 @@ export function useTableSearch(
     watch(
         () => toValue(search),
         (value) => {
-            if (value !== sent) {
+            // The echo arrives trimmed; taking it would eat the space being typed.
+            if (value.trim() !== sent.trim()) {
                 sent = value;
                 draft.value = value;
             }

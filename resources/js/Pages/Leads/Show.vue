@@ -234,7 +234,7 @@ const linkClass =
     <Head :title="`${lead.full_name} · Lead`" />
     <Link
         href="/leads"
-        class="text-surface-500 hover:text-aq-accent dark:text-surface-300 mb-3 inline-flex items-center gap-1 text-sm transition-colors duration-150 motion-reduce:transition-none"
+        class="text-surface-500 hover:text-aq-accent-text dark:text-surface-300 mb-3 inline-flex items-center gap-1 text-sm transition-colors duration-150 motion-reduce:transition-none"
     >
         <ArrowLeft class="size-4" aria-hidden="true" />
         Leads

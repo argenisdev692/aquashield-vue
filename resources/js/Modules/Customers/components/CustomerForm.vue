@@ -1,5 +1,6 @@
 <script setup lang="ts">
 /** Create and edit share this form. The server stays authoritative. */
+import { capitalizeWords } from '@/lib/names';
 import { computed, defineAsyncComponent, h, shallowRef, useTemplateRef } from 'vue';
 import { router } from '@inertiajs/vue3';
 import ChunkLoadError from '@/Components/ChunkLoadError.vue';
@@ -35,6 +36,8 @@ const { customer = undefined } = defineProps<{ customer?: Modules.Customers.Data
 
 /* One record per instance: the edit page keys this component by uuid. */
 const initial = customer;
+/* Read once: a refused save refreshes the props, and must not adopt the newer version. */
+const openedVersion = initial?.updated_at ?? null;
 
 const { form, errors, submit, submitAttempts, touch, setField } = useZodForm<CustomerFormValues>({
     initial: customerFormValues(initial),
@@ -76,7 +79,10 @@ const onSubmit = (): void => {
             return;
         }
 
-        form.put(`/customers/${initial.uuid}`, options);
+        form.transform((values) => ({ ...values, updated_at: openedVersion })).put(
+            `/customers/${initial.uuid}`,
+            options,
+        );
     });
 };
 </script>
@@ -89,7 +95,7 @@ const onSubmit = (): void => {
         @submit.prevent="onSubmit"
     >
         <div ref="alerts" class="flex flex-col gap-3 empty:hidden">
-            <FormAlert :message="submitError" />
+            <FormAlert :message="errors.updated_at ?? submitError" />
         </div>
 
         <Card>
@@ -124,9 +130,10 @@ const onSubmit = (): void => {
                         label="Occupation"
                         name="occupation"
                         maxlength="120"
+                        autocapitalize="words"
                         :model-value="form.occupation"
                         :error="errors.occupation"
-                        @update:model-value="setField('occupation', $event)"
+                        @update:model-value="setField('occupation', capitalizeWords($event))"
                         @blur="touch('occupation')"
                     />
                 </div>

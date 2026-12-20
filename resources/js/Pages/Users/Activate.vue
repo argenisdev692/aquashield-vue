@@ -114,7 +114,7 @@ const onSubmit = (): void => {
             </p>
             <Link
                 href="/login"
-                class="text-aq-accent hover:text-aq-accent-strong font-medium underline underline-offset-2 transition-colors duration-150 motion-reduce:transition-none"
+                class="text-aq-accent-text hover:text-aq-accent-strong font-medium underline underline-offset-2 transition-colors duration-150 motion-reduce:transition-none"
             >
                 Go to sign in
             </Link>

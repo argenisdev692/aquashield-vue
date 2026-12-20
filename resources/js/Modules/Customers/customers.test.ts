@@ -88,7 +88,9 @@ vi.mock('@/lib/http', async (importOriginal) => ({
 import CrudFilters from '@/Components/DataTable/CrudFilters.vue';
 import DataTableKit from '@/Components/DataTable/DataTableKit.vue';
 import AddressAutocompleteField from '@/Components/Forms/AddressAutocompleteField.vue';
+import CustomerForm from '@/Modules/Customers/components/CustomerForm.vue';
 import CustomerCreate from '@/Pages/Customers/Create.vue';
+import CustomerEdit from '@/Pages/Customers/Edit.vue';
 import CustomerIndex from '@/Pages/Customers/Index.vue';
 import CustomerShow from '@/Pages/Customers/Show.vue';
 import PropertyCreate from '@/Pages/Properties/Create.vue';
@@ -848,5 +850,84 @@ describe('pure rules', () => {
         const places = signersByRole([owner, coOwner, signer('co-2', 'Eva Cruz', 'co-owner')]);
 
         expect(places.map((place) => place.holders.length)).toEqual([1, 2, 0]);
+    });
+});
+
+describe('stale saves and typing', () => {
+    const LATER = '2026-12-02T09:00:00+00:00';
+    const OPENED = '2026-12-01T12:00:00+00:00';
+    const STALE = 'Someone else saved this record after you opened it.';
+    const submit = async (wrapper: Awaited<ReturnType<typeof render>>): Promise<void> => {
+        await wrapper.find('form').trigger('submit');
+        await flushPromises();
+    };
+
+    it('sends the customer version it opened with, even after the props refresh', async () => {
+        const wrapper = await render(CustomerEdit, {
+            customer: { ...customer, updated_at: OPENED },
+        });
+
+        await wrapper.setProps({ customer: { ...customer, updated_at: LATER } });
+        await submit(wrapper);
+
+        expect(submitted[0]).toMatchObject({ updated_at: OPENED });
+    });
+
+    it('sends the property version it opened with, even after the props refresh', async () => {
+        const wrapper = await render(PropertyEdit, {
+            property: { ...property, updated_at: OPENED },
+            googleMapsApiKey: '',
+        });
+
+        await wrapper.setProps({ property: { ...property, updated_at: LATER } });
+        await submit(wrapper);
+
+        expect(submitted[0]).toMatchObject({ updated_at: OPENED });
+    });
+
+    it('says why a stale save was refused', async () => {
+        put.mockImplementationOnce(() => undefined);
+        const wrapper = await render(CustomerEdit, { customer });
+        const form = wrapper.findComponent(CustomerForm).vm as unknown as {
+            $: { setupState: { form: { setError: (field: string, message: string) => void } } };
+        };
+
+        form.$.setupState.form.setError('updated_at', STALE);
+        await flushPromises();
+
+        expect(wrapper.find('[role="alert"]').text()).toContain(STALE);
+    });
+
+    it('capitalizes names and the occupation as they are typed', async () => {
+        const wrapper = await render(CustomerCreate, {});
+        const typed = async (name: string, value: string): Promise<string> => {
+            const input = wrapper.get(`input[name="${name}"]`);
+            await input.setValue(value);
+
+            return (input.element as HTMLInputElement).value;
+        };
+
+        expect(await typed('first_name', 'maria josé')).toBe('Maria José');
+        expect(await typed('last_name', "o'brien")).toBe("O'Brien");
+        expect(await typed('occupation', 'HVAC technician')).toBe('HVAC Technician');
+    });
+
+    it('holds the property delete while a signer change is saving', async () => {
+        await propertyShow([owner, coOwner]);
+        const remove = () => button('Delete')?.attributes('disabled');
+        expect(remove()).toBeUndefined();
+
+        await body()
+            .find('button[aria-label="Actions for John Perez"]')
+            .trigger('keydown', { key: 'Enter' });
+        await flushPromises();
+        await body()
+            .findAll('[role="menuitem"]')
+            .find((item) => item.text() === 'Move to additional signer')
+            ?.trigger('click');
+        await flushPromises();
+
+        // The mocked visit never finishes, so the change is still saving.
+        expect(remove()).toBeDefined();
     });
 });

@@ -44,7 +44,7 @@ final readonly class RestorePropertiesAction
                 PropertyOwnershipRule::assertAllHaveActiveOwner(
                     $propertyIds,
                     'uuids',
-                    'A property cannot return without an owner. Restore its owner first. If that is no longer possible, create the property again.',
+                    'A property cannot return without an owner. Restore its owner first. If another customer now uses the owner\'s e-mail, change that e-mail before restoring.',
                 );
 
                 return Property::query()->restoreEach($uuids);

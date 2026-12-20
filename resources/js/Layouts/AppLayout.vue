@@ -2,6 +2,7 @@
 /**
  * App shell — rail, header, palette. A persistent Inertia layout: it survives
  * navigation, so the sidebar, palette and idle clock are not rebuilt per page.
+ * Every page shares the gradient water behind its title.
  * Pages render their own `<Head>` and `<PageHeader>`.
  */
 import { computed, shallowRef, useId, useTemplateRef } from 'vue';
@@ -10,6 +11,7 @@ import { useEventListener } from '@vueuse/core';
 import { Menu, Search } from '@lucide/vue';
 import AppFooter from '@/Components/AppFooter.vue';
 import AppSidebar from '@/Components/AppSidebar.vue';
+import AqWaveBackground from '@/Components/AqWaveBackground.vue';
 import BrandLockup from '@/Components/BrandLockup.vue';
 import CommandPalette from '@/Components/CommandPalette.vue';
 import CookieConsentBanner from '@/Components/CookieConsentBanner.vue';
@@ -65,7 +67,7 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
 
 <template>
     <div
-        class="bg-surface-50 text-surface-700 dark:bg-surface-950 dark:text-surface-0 mx-auto flex min-h-dvh w-full max-w-384 overflow-x-clip"
+        class="aq-canvas bg-surface-50 text-surface-700 dark:bg-surface-950 dark:text-surface-0 mx-auto flex min-h-dvh w-full max-w-384 overflow-x-clip"
     >
         <a
             href="#main"
@@ -76,9 +78,9 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
 
         <AppSidebar v-model:open="navOpen" :current-path="currentPath" :panel-id="navPanelId" />
 
-        <div class="flex min-w-0 flex-1 flex-col">
+        <div data-consent-clearance class="flex min-w-0 flex-1 flex-col">
             <header
-                class="bg-surface-0/70 dark:bg-surface-950/65 sticky top-0 z-40 backdrop-blur-xl"
+                class="bg-surface-0/70 md:bg-surface-0/55 dark:bg-surface-950/65 sticky top-0 z-40 backdrop-blur-xl"
             >
                 <div
                     class="mx-auto flex h-16 w-full max-w-7xl items-center gap-2 px-4 sm:gap-3 sm:px-6 lg:px-8"
@@ -129,15 +131,19 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
                 </div>
             </header>
 
-            <!-- One content width at every rail state; tables scroll inside their card. -->
-            <main
-                id="main"
-                ref="main"
-                tabindex="-1"
-                class="mx-auto w-full max-w-7xl min-w-0 flex-1 px-4 py-8 sm:px-6 lg:px-8"
-            >
-                <slot />
-            </main>
+            <!-- Its own stacking context: the wave stays behind the page and under the header. -->
+            <div class="relative isolate flex flex-1 flex-col">
+                <AqWaveBackground />
+                <!-- One content width at every rail state; tables scroll inside their card. -->
+                <main
+                    id="main"
+                    ref="main"
+                    tabindex="-1"
+                    class="mx-auto w-full max-w-7xl min-w-0 flex-1 px-4 py-8 sm:px-6 lg:px-8"
+                >
+                    <slot />
+                </main>
+            </div>
 
             <AppFooter social />
         </div>

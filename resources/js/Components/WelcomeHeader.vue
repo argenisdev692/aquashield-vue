@@ -10,6 +10,7 @@ import { Link } from '@inertiajs/vue3';
 import { useWindowScroll } from '@vueuse/core';
 import { Menu, Phone, X } from '@lucide/vue';
 import { cn } from '@/lib/utils';
+import { formatUsPhone } from '@/lib/us-phone';
 
 const { company } = defineProps<{ company: Modules.CompanyData.Data.CompanyBrandingDto }>();
 
@@ -22,22 +23,13 @@ const brand = computed(() => {
     return { first, rest: rest.join(' ') };
 });
 
-/* Dependency-free US format: the public page must not pull the phone metadata. */
-const phoneLabel = computed(() => {
-    const phone = company.phone ?? '';
-    const digits = phone.replace(/\D/g, '');
-    const national = digits.length === 11 && digits.startsWith('1') ? digits.slice(1) : digits;
-
-    return national.length === 10
-        ? `(${national.slice(0, 3)}) ${national.slice(3, 6)}-${national.slice(6)}`
-        : phone;
-});
+const phoneLabel = computed(() => (company.phone ? formatUsPhone(company.phone) : ''));
 
 const links = computed(() => [
     ...(company.phone
         ? [{ href: `tel:${company.phone}`, label: 'Dispatch line', inApp: false }]
         : []),
-    { href: '#paths-heading', label: 'Workspace', inApp: false },
+    { href: '#workspace', label: 'Workspace', inApp: false },
     { href: '/login', label: 'Sign in', inApp: true },
 ]);
 
@@ -68,6 +60,7 @@ const navLink =
 
 <template>
     <header
+        data-fixed-header
         :class="
             cn(
                 'fixed inset-x-0 top-0 z-50 border-b transition-[background-color,border-color,box-shadow,backdrop-filter] duration-300 ease-out motion-reduce:transition-none',
@@ -127,7 +120,7 @@ const navLink =
                     {{ phoneLabel }}
                 </a>
                 <a
-                    href="#paths-heading"
+                    href="#workspace"
                     :class="[navLink, 'hidden items-center font-medium md:inline-flex']"
                 >
                     Workspace

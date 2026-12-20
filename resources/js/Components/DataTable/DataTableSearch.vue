@@ -3,7 +3,7 @@
  * The table's search box. It is its own component so a keystroke re-renders the
  * input and not the rows: the draft is state only this box reads.
  */
-import { useId } from 'vue';
+import { computed, useId } from 'vue';
 import { Search, X } from '@lucide/vue';
 import { Input } from '@/Components/ui/input';
 import { SEARCH_MIN_LENGTH, useTableSearch } from './useTableSearch';
@@ -16,6 +16,16 @@ const draft = useTableSearch(
     (value) => emit('commit', value),
 );
 const id = useId();
+
+/* The button goes with the text it cleared, so focus is handed to the box first. */
+const clear = (): void => {
+    document.getElementById(id)?.focus();
+    draft.value = '';
+};
+
+const tooShort = computed(
+    () => draft.value.trim().length > 0 && draft.value.trim().length < SEARCH_MIN_LENGTH,
+);
 </script>
 
 <template>
@@ -38,17 +48,20 @@ const id = useId();
             type="button"
             aria-label="Clear search"
             class="text-surface-500 hover:bg-surface-100 hover:text-surface-800 dark:hover:bg-surface-800 dark:hover:text-surface-100 absolute top-1/2 right-2 grid size-7 -translate-y-1/2 place-items-center rounded-md transition-colors duration-150 motion-reduce:transition-none"
-            @click="draft = ''"
+            @click="clear"
         >
             <X class="size-3.5" aria-hidden="true" />
         </button>
     </div>
 
+    <!-- Always mounted: a live region added with its text is often not read. -->
     <span
-        v-if="draft.trim().length > 0 && draft.trim().length < SEARCH_MIN_LENGTH"
         aria-live="polite"
-        class="text-surface-500 dark:text-surface-300 text-xs font-medium"
+        :class="[
+            'text-surface-500 dark:text-surface-300 text-xs font-medium',
+            !tooShort && 'sr-only',
+        ]"
     >
-        Type at least {{ SEARCH_MIN_LENGTH }} characters
+        {{ tooShort ? `Type at least ${SEARCH_MIN_LENGTH} characters` : '' }}
     </span>
 </template>

@@ -140,6 +140,7 @@ const {
     state,
     pending,
     error,
+    retry,
     activeFilterCount,
     hasActiveFilters,
     setFilters,
@@ -260,7 +261,7 @@ const rowState = (row: Template): 'default' | 'deleted' =>
 const selectionLabel = (row: Template): string => row.template_name;
 
 const NAME_LINK =
-    'text-surface-900 hover:text-aq-accent focus-visible:outline-aq-focus dark:text-surface-0 rounded-sm font-medium underline-offset-2 transition-colors duration-150 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 motion-reduce:transition-none';
+    'text-surface-900 hover:text-aq-accent-text focus-visible:outline-aq-focus dark:text-surface-0 rounded-sm font-medium underline-offset-2 transition-colors duration-150 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 motion-reduce:transition-none';
 /* Stable per page of rows, so a dialog opening does not re-render every row menu. */
 const actionsOf = useStableRowActions(() => templates.data, actionsFor);
 </script>
@@ -278,7 +279,10 @@ const actionsOf = useStableRowActions(() => templates.data, actionsFor);
         :per-page="templates.per_page"
         :loading="pending"
         :busy="writing || deletePending"
-        :action-error="writeError ?? error ?? tableErrorFrom(errors) ?? filterError"
+        :error="error"
+        :retryable="error !== null"
+        :action-error="writeError ?? tableErrorFrom(errors) ?? filterError"
+        @retry="retry"
         :title="`All ${kind.plural}`"
         :description="kind.description"
         :search-placeholder="`Search ${kind.plural}…`"

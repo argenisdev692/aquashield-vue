@@ -108,8 +108,17 @@ const filterDefs: CrudFilterDef[] = [
     },
 ];
 
-const { state, pending, error, activeFilterCount, hasActiveFilters, setFilters, reset, kitProps } =
-    useCrudTable({ endpoint: base, defaults: tableDefaultsFrom(filters) });
+const {
+    state,
+    pending,
+    error,
+    retry,
+    activeFilterCount,
+    hasActiveFilters,
+    setFilters,
+    reset,
+    kitProps,
+} = useCrudTable({ endpoint: base, defaults: tableDefaultsFrom(filters) });
 
 const subtitle = computed(() => {
     const matches = records.total === 1 ? 'record matches' : 'records match';
@@ -225,7 +234,10 @@ const actionsOf = useStableRowActions(() => records.data, actionsFor);
         :per-page="records.per_page"
         :loading="pending"
         :busy="writing || deletePending"
-        :action-error="writeError ?? error ?? tableErrorFrom(errors) ?? filterError"
+        :error="error"
+        :retryable="error !== null"
+        :action-error="writeError ?? tableErrorFrom(errors) ?? filterError"
+        @retry="retry"
         :title="`All ${catalog.plural}`"
         :description="catalog.description ?? 'Reference list used when a claim is taken.'"
         :search-placeholder="`Search ${catalog.plural}…`"

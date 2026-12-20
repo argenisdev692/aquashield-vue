@@ -44,13 +44,13 @@ const isThemeMode = (value: string | null): value is ThemeMode =>
     value === 'light' || value === 'dark';
 
 /**
- * Dark-first is the project policy: no stored preference means dark, matching
- * the first-paint script in `resources/views/app.blade.php`.
+ * Light is the default: no stored preference means light, matching the
+ * first-paint script in `resources/views/app.blade.php`.
  */
 const getInitialMode = (): ThemeMode => {
     const stored = readStorage(STORAGE_KEY);
 
-    return isThemeMode(stored) ? stored : 'dark';
+    return isThemeMode(stored) ? stored : 'light';
 };
 
 const mode = shallowRef<ThemeMode>(getInitialMode());
@@ -163,6 +163,21 @@ export interface SidebarState {
     /** Whether the viewport is at the desktop breakpoint (the rail renders). */
     isDesktop: Readonly<Ref<boolean>>;
 }
+
+/*
+ * Every page renders its own layout, so the rail can be rebuilt on a visit. The
+ * offset is held here and handed back to the new scroller.
+ */
+let railScrollTop = 0;
+
+export const railScroll = {
+    save: (node: HTMLElement): void => {
+        railScrollTop = node.scrollTop;
+    },
+    restore: (node: HTMLElement): void => {
+        node.scrollTop = railScrollTop;
+    },
+};
 
 const setCollapsed = (value: boolean): void => {
     collapsed.value = value;

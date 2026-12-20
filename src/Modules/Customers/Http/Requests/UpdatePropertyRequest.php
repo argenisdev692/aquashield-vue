@@ -7,6 +7,7 @@ namespace Modules\Customers\Http\Requests;
 use Illuminate\Foundation\Http\FormRequest;
 use Modules\Customers\Support\PropertyValidation;
 use Shared\Domain\Enums\Permission;
+use Shared\Support\StaleEditRule;
 
 /** Address fields only: who is linked changes through the ownership endpoints. */
 final class UpdatePropertyRequest extends FormRequest
@@ -19,7 +20,7 @@ final class UpdatePropertyRequest extends FormRequest
     /** @return array<string, array<int, mixed>> */
     public function rules(): array
     {
-        return PropertyValidation::rules(partial: true);
+        return [...PropertyValidation::rules(partial: true), ...StaleEditRule::rules()];
     }
 
     protected function prepareForValidation(): void

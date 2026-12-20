@@ -26,7 +26,7 @@ const date = computed(() => (field.kind === 'date' ? formatIsoDate(text.value) :
 const webAddress = computed(() => field.kind === 'url' && /^https?:\/\//i.test(text.value));
 
 const LINK =
-    'text-aq-accent break-all underline underline-offset-2 transition-opacity duration-150 hover:opacity-80 motion-reduce:transition-none';
+    'text-aq-accent-text break-all underline underline-offset-2 transition-opacity duration-150 hover:opacity-80 motion-reduce:transition-none';
 </script>
 
 <template>

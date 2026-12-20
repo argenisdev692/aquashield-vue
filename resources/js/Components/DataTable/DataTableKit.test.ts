@@ -101,6 +101,32 @@ describe('DataTableKit search', () => {
     });
 });
 
+describe('DataTableKit search box', () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+
+    it('keeps the space being typed when the server echoes the trimmed search', async () => {
+        const wrapper = render();
+
+        await wrapper.find('input').setValue('ada ');
+        await vi.advanceTimersByTimeAsync(300);
+        await wrapper.setProps({ search: 'ada' } as never);
+
+        expect(searchValue(wrapper)).toBe('ada ');
+    });
+
+    it('leaves focus in the box after clearing it', async () => {
+        const wrapper = render();
+        await wrapper.find('input').setValue('ada');
+        const clear = wrapper.find<HTMLButtonElement>('button[aria-label="Clear search"]');
+
+        clear.element.focus();
+        await clear.trigger('click');
+
+        expect(document.activeElement).toBe(wrapper.find('input').element);
+    });
+});
+
 describe('DataTableKit accessibility', () => {
     it('has no structural violations with selection, search and the toolbar', async () => {
         const wrapper = render(

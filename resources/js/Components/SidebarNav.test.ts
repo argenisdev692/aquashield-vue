@@ -57,27 +57,37 @@ describe('SidebarNav sections', () => {
             groups: groupedPrimaryNav(PERMISSIONS, CAPABILITIES),
             currentPath: '/dashboard',
         });
-        const organization = toggle(wrapper, 'Organization')!;
+        const administration = toggle(wrapper, 'Administration')!;
 
-        expect(organization.attributes('aria-expanded')).toBe('false');
+        expect(administration.attributes('aria-expanded')).toBe('false');
         expect(
-            document.getElementById(organization.attributes('aria-controls') ?? ''),
+            document.getElementById(administration.attributes('aria-controls') ?? ''),
         ).not.toBeNull();
         expect(links(wrapper)).not.toContain('Users');
 
-        await organization.trigger('click');
+        await administration.trigger('click');
 
-        expect(organization.attributes('aria-expanded')).toBe('true');
+        expect(administration.attributes('aria-expanded')).toBe('true');
         expect(links(wrapper)).toContain('Users');
         expect(JSON.parse(localStorage.getItem('aq:nav:sections') ?? '{}')).toEqual({
-            Organization: true,
+            Administration: true,
         });
         expect(await a11yViolations(wrapper.element as HTMLElement)).toEqual([]);
 
         await wrapper.setProps({ currentPath: '/leads' });
 
         expect(links(wrapper)).toContain('Users');
-        expect(toggle(wrapper, 'Workspace')!.attributes('aria-expanded')).toBe('true');
+        expect(toggle(wrapper, 'Sales')!.attributes('aria-expanded')).toBe('true');
+    });
+
+    it('starts the claims group open, for the daily work', () => {
+        const wrapper = render({
+            groups: groupedPrimaryNav(['VIEW_ANY_CLAIM', 'VIEW_ANY_CUSTOMER']),
+            currentPath: '/dashboard',
+        });
+
+        expect(toggle(wrapper, 'Claims')!.attributes('aria-expanded')).toBe('true');
+        expect(links(wrapper)).toContain('Customers');
     });
 
     it('keeps every destination reachable when collapsed to icons', () => {
@@ -87,7 +97,7 @@ describe('SidebarNav sections', () => {
             collapsed: true,
         });
 
-        expect(toggle(wrapper, 'Workspace')).toBeUndefined();
+        expect(toggle(wrapper, 'Sales')).toBeUndefined();
         expect(links(wrapper)).toEqual(expect.arrayContaining(['Users', 'Dashboard']));
     });
 });
@@ -116,9 +126,9 @@ describe('SidebarNav unread badge', () => {
         });
 
         expect(inboxLink(wrapper).exists()).toBe(false);
-        const workspace = wrapper.findAll('button').find((b) => b.text().includes('Workspace'))!;
-        expect(workspace.text()).toContain('99+');
-        expect(workspace.text()).toContain('120 unread');
+        const sales = wrapper.findAll('button').find((b) => b.text().includes('Sales'))!;
+        expect(sales.text()).toContain('99+');
+        expect(sales.text()).toContain('120 unread');
     });
 
     it('shows nothing when there is nothing unread', () => {

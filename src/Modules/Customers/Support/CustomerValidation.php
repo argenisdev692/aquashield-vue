@@ -15,8 +15,8 @@ final class CustomerValidation
 {
     /**
      * Applied before validation, so the uniqueness rule compares what would
-     * actually be written: capitalized names, a squished occupation, a lower-case
-     * e-mail, US phones in E.164.
+     * actually be written: capitalized names and occupation, a lower-case
+     * e-mail, E.164 phones.
      *
      * @param array<string, mixed> $input
      * @return array<string, mixed>
@@ -30,7 +30,7 @@ final class CustomerValidation
         }
 
         if (is_string($input['occupation'] ?? null)) {
-            $input['occupation'] = Str::squish($input['occupation']);
+            $input['occupation'] = self::capitalizeWords(Str::squish($input['occupation']));
         }
 
         if (is_string($input['email'] ?? null)) {
@@ -44,6 +44,20 @@ final class CustomerValidation
         }
 
         return $input;
+    }
+
+    /**
+     * Upper-cases the first letter of each word and leaves the rest as typed, so
+     * an acronym such as "HVAC" survives. Client mirror: `capitalizeWords` in
+     * `resources/js/lib/names.ts`.
+     */
+    public static function capitalizeWords(string $value): string
+    {
+        return (string) preg_replace_callback(
+            '/(^|[\s\-\/(])(\p{Ll})/u',
+            static fn (array $match): string => $match[1].mb_strtoupper($match[2]),
+            $value,
+        );
     }
 
     /** @return list<string> every key `normalize()` reads */

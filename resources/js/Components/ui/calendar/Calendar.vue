@@ -144,7 +144,7 @@ const navClass = buttonVariants({ variant: 'ghost', size: 'icon-sm' });
                         <CalendarCellTrigger
                             :day="date"
                             :month="month.value"
-                            class="hover:bg-surface-100 focus-visible:ring-aq-accent/50 data-[selected]:bg-aq-accent data-[selected]:text-aq-void data-[today]:bg-surface-100 data-[outside-view]:text-surface-500 dark:hover:bg-surface-800 dark:data-[today]:bg-surface-800 data-[selected]:data-[today]:bg-aq-accent flex size-8 cursor-pointer items-center justify-center rounded-md text-sm outline-none transition-colors focus-visible:ring-3 data-[disabled]:pointer-events-none data-[disabled]:opacity-50"
+                            class="hover:bg-surface-100 focus-visible:ring-aq-focus data-[selected]:bg-aq-accent data-[selected]:text-aq-void data-[today]:bg-surface-100 data-[outside-view]:text-surface-500 dark:hover:bg-surface-800 dark:data-[today]:bg-surface-800 data-[selected]:data-[today]:bg-aq-accent flex size-8 cursor-pointer items-center justify-center rounded-md text-sm outline-none transition-colors focus-visible:ring-3 data-[disabled]:pointer-events-none data-[disabled]:opacity-50"
                         />
                     </CalendarCell>
                 </CalendarGridRow>

@@ -1,18 +1,11 @@
 <script lang="ts">
-const LEGAL_LINKS = [
-    { label: 'Privacy Policy', href: 'https://aquashieldrestorationusa.com/privacy-policy' },
-    {
-        label: 'Terms & Conditions',
-        href: 'https://aquashieldrestorationusa.com/terms-and-conditions',
-    },
-] as const;
-
 const FOOTER_YEAR = new Date().getFullYear();
 </script>
 
 <script setup lang="ts">
 import type { HTMLAttributes } from 'vue';
 import SocialLinks from '@/Components/SocialLinks.vue';
+import { LEGAL_LINKS } from '@/lib/legal-links';
 
 const { social = true, class: className = undefined } = defineProps<{
     social?: boolean;

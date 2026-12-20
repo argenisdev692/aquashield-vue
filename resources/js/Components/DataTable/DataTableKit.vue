@@ -17,7 +17,7 @@ export type { SimpleColumn } from '@/lib/data-table';
  * Slots: `filters`, `views`, `actions`, `bulkActions`, `rowActions`, `empty`,
  * `emptyAction` and `cell-{columnId}`.
  */
-import { computed, shallowRef, useId, useSlots, watch } from 'vue';
+import { computed, shallowRef, useId, useSlots, watch, useTemplateRef } from 'vue';
 import {
     ChevronDown,
     ChevronLeft,
@@ -246,9 +246,35 @@ const hasBulkActions = computed(
 const showSelection = computed(() => hasBulkActions.value || selectable);
 const confirmDeleteOpen = shallowRef(false);
 
+/*
+ * A bulk action removes its own bar, and the focused button with it. The table
+ * region outlives the reload, so focus lands there.
+ */
+const region = useTemplateRef<HTMLElement>('region');
+let bulkConfirmed = false;
+
+const askBulkDelete = (): void => {
+    bulkConfirmed = false;
+    confirmDeleteOpen.value = true;
+};
+
 const confirmDelete = (): void => {
+    bulkConfirmed = true;
     confirmDeleteOpen.value = false;
     emit('bulkDelete', bulkDeleteRows.value);
+};
+
+const restoreSelected = (): void => {
+    region.value?.focus();
+    emit('bulkRestore', bulkRestoreRows.value);
+};
+
+/* Cancelled: back to the opener. Confirmed: the opener is about to go. */
+const onDeleteDialogClosed = (event: Event): void => {
+    if (bulkConfirmed) {
+        event.preventDefault();
+        region.value?.focus();
+    }
 };
 
 const { exporting, error: exportError, download } = useTableExport();
@@ -475,7 +501,7 @@ const rowsPerPageId = useId();
                         size="sm"
                         variant="outline"
                         :disabled="controlsDisabled"
-                        @click="emit('bulkRestore', bulkRestoreRows)"
+                        @click="restoreSelected"
                     >
                         <RefreshCw class="mr-1.5 size-3.5" aria-hidden="true" />
                         Restore
@@ -485,7 +511,7 @@ const rowsPerPageId = useId();
                         size="sm"
                         variant="destructive"
                         :disabled="controlsDisabled"
-                        @click="confirmDeleteOpen = true"
+                        @click="askBulkDelete"
                     >
                         <Trash2 class="mr-1.5 size-3.5" aria-hidden="true" />
                         Delete
@@ -495,6 +521,7 @@ const rowsPerPageId = useId();
         </div>
 
         <div
+            ref="region"
             role="region"
             :aria-label="title ?? 'Data table'"
             tabindex="0"
@@ -839,7 +866,7 @@ const rowsPerPageId = useId();
         </div>
 
         <Dialog v-model:open="confirmDeleteOpen">
-            <DialogContent class="sm:max-w-md">
+            <DialogContent class="sm:max-w-md" @close-auto-focus="onDeleteDialogClosed">
                 <DialogHeader>
                     <DialogTitle>
                         Delete {{ bulkDeleteRows.length }}

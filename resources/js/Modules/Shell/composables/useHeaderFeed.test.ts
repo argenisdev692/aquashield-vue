@@ -21,7 +21,13 @@ import { HEADER_FEED_POLL_INTERVAL_MS, useHeaderFeed } from './useHeaderFeed';
 
 const render = () =>
     renderComposable(
-        () => useHeaderFeed<string>({ key: ['feed'], url: '/feed', permission: 'SEE_FEED' }),
+        () =>
+            useHeaderFeed<string>({
+                key: ['feed'],
+                url: '/feed',
+                permission: 'SEE_FEED',
+                isItem: (value: unknown): value is string => typeof value === 'string',
+            }),
         [createPinia(), [PiniaColada, { plugins: [PiniaColadaAutoRefetch()] }] as never],
     );
 

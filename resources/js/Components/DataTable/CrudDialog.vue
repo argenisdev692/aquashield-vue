@@ -20,6 +20,7 @@ const {
     cancelLabel = 'Cancel',
     confirmVariant = 'default',
     error = undefined,
+    finalFocus = undefined,
 } = defineProps<{
     title: string;
     description?: string;
@@ -33,6 +34,8 @@ const {
     confirmVariant?: 'default' | 'destructive';
     /** A failed action, shown inside the dialog where it can be seen. */
     error?: string | null;
+    /** Where focus goes on close when the trigger is gone; null keeps the default. */
+    finalFocus?: () => HTMLElement | null;
 }>();
 
 const open = defineModel<boolean>('open', { required: true });
@@ -46,13 +49,26 @@ const onOpenChange = (next: boolean): void => {
 
     open.value = next;
 };
+
+const onCloseAutoFocus = (event: Event): void => {
+    const target = finalFocus?.();
+
+    if (target) {
+        event.preventDefault();
+        target.focus();
+
+        return;
+    }
+
+    focusPageIfLost();
+};
 </script>
 
 <template>
     <Dialog :open="open" @update:open="onOpenChange">
         <DialogContent
             class="sm:max-w-md"
-            @close-auto-focus="focusPageIfLost"
+            @close-auto-focus="onCloseAutoFocus"
             v-bind="description ? {} : { 'aria-describedby': undefined }"
         >
             <DialogHeader>

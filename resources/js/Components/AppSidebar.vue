@@ -1,14 +1,18 @@
 <script setup lang="ts">
-/** Primary navigation rail plus the mobile drawer. */
-import { computed, useId, watch } from 'vue';
+/**
+ * Primary navigation rail plus the mobile drawer. Both are dark in both themes,
+ * with water at the foot and no dividing lines (`.aq-rail` in globals.css).
+ */
+import { computed, nextTick, onMounted, useId, useTemplateRef, watch } from 'vue';
 import { usePage } from '@inertiajs/vue3';
 import BrandLockup from '@/Components/BrandLockup.vue';
 import CollapseControl from '@/Components/CollapseControl.vue';
 import SidebarAccountFooter from '@/Components/SidebarAccountFooter.vue';
 import SidebarNav from '@/Components/SidebarNav.vue';
+import SidebarWater from '@/Components/SidebarWater.vue';
 import { Sheet, SheetContent, SheetTitle } from '@/Components/ui/sheet';
 import { CONTACT_INBOX_PATH, groupedPrimaryNav } from '@/lib/navigation';
-import { useSidebar } from '@/lib/theme';
+import { railScroll, useSidebar } from '@/lib/theme';
 import { cn } from '@/lib/utils';
 import { useUnreadContacts } from '@/Modules/ContactSupport/composables/useUnreadContacts';
 
@@ -40,6 +44,27 @@ const closeDrawer = (): void => {
     }
 };
 
+const rail = useTemplateRef<HTMLElement>('rail');
+const scroller = useTemplateRef<HTMLElement>('scroller');
+
+onMounted(() => {
+    if (scroller.value) {
+        railScroll.restore(scroller.value);
+    }
+});
+
+const keepScroll = (event: Event): void => railScroll.save(event.currentTarget as HTMLElement);
+
+/*
+ * The two states render different buttons, so the pressed one is gone after the
+ * toggle and focus would fall to `<body>`. Only a toggle made here moves focus.
+ */
+const toggle = async (): Promise<void> => {
+    toggleCollapsed();
+    await nextTick();
+    rail.value?.querySelector<HTMLElement>('[aria-expanded][aria-controls]')?.focus();
+};
+
 // Crossing to desktop with the drawer open would leave a modal over the rail.
 watch([() => currentPath, isDesktop], () => {
     open.value = false;
@@ -49,10 +74,11 @@ watch([() => currentPath, isDesktop], () => {
 <template>
     <aside
         :id="railId"
+        ref="rail"
         aria-label="Main navigation"
         :class="
             cn(
-                'bg-aq-card border-aq-content-line/80 dark:from-aq-card dark:via-aq-card dark:to-surface-950 sticky top-0 hidden h-dvh shrink-0 flex-col border-e shadow-(--aq-shadow-rail) transition-[width] duration-200 ease-out motion-reduce:transition-none lg:flex dark:bg-linear-to-b',
+                'aq-rail dark sticky top-0 isolate hidden h-dvh shrink-0 flex-col shadow-(--aq-shadow-rail) transition-[width] duration-200 ease-out motion-reduce:transition-none lg:flex',
                 collapsed ? 'w-18' : 'w-64',
             )
         "
@@ -66,10 +92,14 @@ watch([() => currentPath, isDesktop], () => {
             "
         >
             <BrandLockup v-if="!collapsed" class="min-w-0 flex-1" />
-            <CollapseControl :collapsed="collapsed" :controls="railId" @toggle="toggleCollapsed" />
+            <CollapseControl :collapsed="collapsed" :controls="railId" @toggle="toggle" />
         </div>
 
-        <div class="aq-scroll-quiet min-h-0 flex-1 overflow-y-auto p-3">
+        <div
+            ref="scroller"
+            class="aq-scroll-quiet min-h-0 flex-1 overflow-y-auto p-3"
+            @scroll.passive="keepScroll"
+        >
             <SidebarNav
                 :groups="groups"
                 :current-path="currentPath"
@@ -79,9 +109,12 @@ watch([() => currentPath, isDesktop], () => {
             />
         </div>
 
+        <SidebarWater />
+
+        <!-- A tinted panel keeps the account text readable over the water. -->
         <div
             :class="
-                cn('shrink-0', collapsed ? 'p-2' : 'border-aq-content-line mx-3 mb-3 border-t p-2')
+                cn('aq-rail-panel mb-3 shrink-0 rounded-xl', collapsed ? 'mx-2 py-2' : 'mx-3 p-2')
             "
         >
             <SidebarAccountFooter :collapsed="collapsed" />
@@ -92,7 +125,7 @@ watch([() => currentPath, isDesktop], () => {
         <SheetContent
             :id="panelId"
             side="left"
-            class="w-80 max-w-[85vw] gap-0 p-0"
+            class="aq-rail dark bg-aq-base text-surface-0 w-80 max-w-[85vw] gap-0 p-0 data-[side=left]:border-r-0"
             :aria-describedby="undefined"
         >
             <SheetTitle class="sr-only">Navigation</SheetTitle>
@@ -107,7 +140,9 @@ watch([() => currentPath, isDesktop], () => {
                     @navigate="closeDrawer"
                 />
             </div>
-            <div class="border-aq-content-line mx-3 mb-3 shrink-0 border-t p-2">
+            <SidebarWater />
+
+            <div class="aq-rail-panel mx-3 mb-3 shrink-0 rounded-xl p-2">
                 <SidebarAccountFooter />
             </div>
         </SheetContent>

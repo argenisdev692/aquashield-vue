@@ -1,7 +1,8 @@
 <script setup lang="ts">
 /**
  * The shield as a cloud of water, sampled from the logo's own alpha channel.
- * The cycle is deliberately slow: assemble, hold, drain, rest.
+ * It assembles once and holds: motion that starts by itself must end within
+ * five seconds (WCAG 2.2.2). After that only the pointer moves it.
  *
  * The buffers are plain variables: they change every frame and must never be
  * reactive. This component owns the GPU resources and releases them.
@@ -25,7 +26,7 @@ const emit = defineEmits<{ ready: [] }>();
 const MARK_SRC = '/img/logo-mark.webp';
 const ART_HEIGHT = 4;
 const SAMPLE_STEP = 2;
-const CYCLE_SECONDS = 12;
+const ASSEMBLE_SECONDS = 2.4;
 
 const cloud = shallowRef<Points<BufferGeometry, PointsMaterial> | null>(null);
 
@@ -33,6 +34,9 @@ let targets: Float32Array | null = null;
 let scatters: Float32Array | null = null;
 let seeds: Float32Array | null = null;
 let disposed = false;
+/* When the cloud first rendered, and whether every drop has landed. */
+let startedAt: number | null = null;
+let settled = false;
 
 /* Tokens, not literals, so the cloud follows a palette change. */
 const cssToken = (name: string): string =>
@@ -183,31 +187,34 @@ onBeforeRender(({ elapsed }) => {
         return;
     }
 
-    const attribute = points.geometry.getAttribute('position') as BufferAttribute;
-    const positions = attribute.array as Float32Array;
-    const time = elapsed % CYCLE_SECONDS;
-    const assemble = smoothstep(0, 2.4, time) * (1 - smoothstep(8.4, 10.8, time));
-    const drift = (1 - assemble) * 0.22;
+    startedAt ??= elapsed;
+    const time = elapsed - startedAt;
 
-    for (let index = 0; index < seeds.length; index += 1) {
-        const offset = index * 3;
-        const seed = seeds[index]!;
-        const from = (axis: number): number => scatters![offset + axis]!;
-        const to = (axis: number): number => targets![offset + axis]!;
+    if (!settled) {
+        const attribute = points.geometry.getAttribute('position') as BufferAttribute;
+        const positions = attribute.array as Float32Array;
+        const assemble = smoothstep(0, ASSEMBLE_SECONDS, time);
+        const drift = (1 - assemble) * 0.22;
 
-        positions[offset] =
-            from(0) + (to(0) - from(0)) * assemble + Math.sin(time * 0.7 + seed) * drift;
-        positions[offset + 1] =
-            from(1) + (to(1) - from(1)) * assemble + Math.cos(time * 0.6 + seed) * drift;
-        positions[offset + 2] = from(2) + (to(2) - from(2)) * assemble;
+        for (let index = 0; index < seeds.length; index += 1) {
+            const offset = index * 3;
+            const seed = seeds[index]!;
+            const from = (axis: number): number => scatters![offset + axis]!;
+            const to = (axis: number): number => targets![offset + axis]!;
+
+            positions[offset] =
+                from(0) + (to(0) - from(0)) * assemble + Math.sin(time * 0.7 + seed) * drift;
+            positions[offset + 1] =
+                from(1) + (to(1) - from(1)) * assemble + Math.cos(time * 0.6 + seed) * drift;
+            positions[offset + 2] = from(2) + (to(2) - from(2)) * assemble;
+        }
+
+        attribute.needsUpdate = true;
+        settled = assemble === 1;
     }
 
-    attribute.needsUpdate = true;
-
-    const yaw = pointer.x * 0.22 + Math.sin(time * 0.4) * 0.05;
-    const pitch = -pointer.y * 0.16 + Math.cos(time * 0.35) * 0.03;
-    points.rotation.y += (yaw - points.rotation.y) * 0.06;
-    points.rotation.x += (pitch - points.rotation.x) * 0.06;
+    points.rotation.y += (pointer.x * 0.22 - points.rotation.y) * 0.06;
+    points.rotation.x += (-pointer.y * 0.16 - points.rotation.x) * 0.06;
 });
 
 onMounted(() => {

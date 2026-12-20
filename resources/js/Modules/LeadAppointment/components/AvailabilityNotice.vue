@@ -87,7 +87,7 @@ const shortDay = (value: string): string =>
                         v-for="day in nextOpen"
                         :key="day.date"
                         type="button"
-                        class="border-surface-300 text-surface-800 hover:border-aq-accent hover:text-aq-accent focus-visible:outline-aq-focus dark:border-surface-600 dark:text-surface-100 rounded-full border px-2 py-1 font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 motion-reduce:transition-none"
+                        class="border-surface-300 text-surface-800 hover:border-aq-accent hover:text-aq-accent-text focus-visible:outline-aq-focus dark:border-surface-600 dark:text-surface-100 rounded-full border px-2 py-1 font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 motion-reduce:transition-none"
                         @click="emit('pickDate', day.date)"
                     >
                         {{ shortDay(day.date) }}

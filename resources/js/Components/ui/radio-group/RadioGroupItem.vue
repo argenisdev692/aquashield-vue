@@ -17,7 +17,7 @@ const {
         :disabled="disabled"
         :class="
             cn(
-                'group/radio-group-item peer border-surface-300 focus-visible:border-aq-accent focus-visible:ring-aq-accent/50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 aria-invalid:aria-checked:border-aq-accent dark:bg-surface-950/30 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 data-checked:border-aq-accent data-checked:bg-aq-accent data-checked:text-aq-void dark:data-checked:bg-aq-accent relative flex aspect-square size-4 shrink-0 rounded-full border outline-none after:absolute after:-inset-x-3 after:-inset-y-2 focus-visible:ring-3 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:ring-3',
+                'group/radio-group-item peer border-surface-300 aria-invalid:border-destructive aria-invalid:ring-destructive/20 aria-invalid:aria-checked:border-aq-accent dark:bg-surface-950/30 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 data-checked:border-aq-accent data-checked:bg-aq-accent data-checked:text-aq-void dark:data-checked:bg-aq-accent relative flex aspect-square size-4 shrink-0 rounded-full border after:absolute after:-inset-x-3 after:-inset-y-2 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:ring-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-aq-focus',
                 className,
             )
         "

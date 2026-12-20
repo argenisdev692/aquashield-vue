@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Models\Permission;
 use App\Models\User;
+use Illuminate\Database\Eloquent\MassAssignmentException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -232,7 +233,7 @@ it('does not block deleting the owner of a property that is itself deleted, and 
 
     $this->patchJson("/properties/{$property->uuid}/restore")
         ->assertUnprocessable()
-        ->assertJsonPath('errors.uuids.0', 'A property cannot return without an owner. Restore its owner first. If that is no longer possible, create the property again.');
+        ->assertJsonPath('errors.uuids.0', 'A property cannot return without an owner. Restore its owner first. If another customer now uses the owner\'s e-mail, change that e-mail before restoring.');
     expect(Property::onlyTrashed()->count())->toBe(1);
 
     // Once its owner is back, so is the property.
@@ -329,7 +330,7 @@ it('names the customer and the property on every link audit entry, including the
 
     $this->put("/properties/{$property->uuid}/customers/{$newcomer->uuid}", ['role' => 'additional-signer'])->assertRedirect();
     $this->put("/properties/{$property->uuid}/customers/{$b->uuid}", ['role' => 'owner'])->assertRedirect();
-    // b is the owner now and a took the co-owner place, so a is the one who can leave.
+    // The hand-over moved the previous owner to the co-owner's place; take them off.
     $this->delete("/properties/{$property->uuid}/customers/{$a->uuid}")->assertRedirect();
 
     // The link row is hard-deleted, so the entry must carry the identifiers itself.
@@ -360,7 +361,7 @@ it('holds the rule at the action boundary, not only at the form', function (): v
     expect(Customer::query()->count())->toBe(1);
 });
 
-it('keeps one co-owner and one additional signer, so three signers at most', function (): void {
+it('keeps one co-owner and one additional signer, so three people at most', function (): void {
     [$property, ['partner' => $partner]] = ownershipProperty([
         'owner' => PropertyRole::Owner,
         'partner' => PropertyRole::CoOwner,
@@ -375,7 +376,7 @@ it('keeps one co-owner and one additional signer, so three signers at most', fun
         ->and(ownershipRole($property, $partner))->toBe(PropertyRole::CoOwner);
 });
 
-it('hands the owner place over and keeps the previous owner as a signer', function (
+it('hands the owner place over and keeps the previous owner on the property', function (
     ?PropertyRole $newcomerHolds,
     PropertyRole $previousOwnerGets,
 ): void {
@@ -398,7 +399,7 @@ it('hands the owner place over and keeps the previous owner as a signer', functi
     'the additional signer: the two swap' => [PropertyRole::AdditionalSigner, PropertyRole::AdditionalSigner],
 ]);
 
-it('refuses a fourth signer arriving as owner', function (): void {
+it('refuses a fourth person arriving as owner', function (): void {
     [$property, ['owner' => $owner]] = ownershipProperty([
         'owner' => PropertyRole::Owner,
         'partner' => PropertyRole::CoOwner,
@@ -414,18 +415,41 @@ it('refuses a fourth signer arriving as owner', function (): void {
         ->and(CustomerProperty::query()->where('property_id', $property->id)->count())->toBe(3);
 });
 
-it('frees the place of a deleted customer for somebody else', function (): void {
+it('gives the place of a deleted customer to somebody else, and restores them without it', function (): void {
     [$property, ['partner' => $partner]] = ownershipProperty([
         'owner' => PropertyRole::Owner,
         'partner' => PropertyRole::CoOwner,
     ]);
-    $partner->delete();
+    $this->delete("/customers/{$partner->uuid}")->assertRedirect();
     $replacement = Customer::factory()->create();
 
     $this->put("/properties/{$property->uuid}/customers/{$replacement->uuid}", ['role' => 'co-owner'])->assertRedirect();
+    $this->patch("/customers/{$partner->uuid}/restore")->assertRedirect();
 
     expect(ownershipRole($property, $replacement))->toBe(PropertyRole::CoOwner)
         ->and(ownershipRole($property, $partner))->toBeNull();
+});
+
+it('never lets a link be mass assigned', function (): void {
+    (new CustomerProperty)->fill(['customer_id' => 1, 'property_id' => 1, 'role' => 'owner']);
+})->throws(MassAssignmentException::class);
+
+it('explains how to bring back a property whose owner lost their e-mail to someone else', function (): void {
+    [$property, ['owner' => $owner]] = ownershipProperty(['owner' => PropertyRole::Owner]);
+    $this->delete("/properties/{$property->uuid}")->assertRedirect();
+    $this->delete("/customers/{$owner->uuid}")->assertRedirect();
+    $heir = Customer::factory()->create(['email' => $owner->email]);
+
+    $this->patchJson("/customers/{$owner->uuid}/restore")->assertUnprocessable();
+    $this->patchJson("/properties/{$property->uuid}/restore")
+        ->assertUnprocessable()
+        ->assertJsonPath('errors.uuids.0', 'A property cannot return without an owner. Restore its owner first. If another customer now uses the owner\'s e-mail, change that e-mail before restoring.');
+
+    // The path the message describes works.
+    $this->put("/customers/{$heir->uuid}", ['email' => 'heir@example.test'])->assertRedirect();
+    $this->patch("/customers/{$owner->uuid}/restore")->assertRedirect();
+    $this->patch("/properties/{$property->uuid}/restore")->assertRedirect();
+    expect(Property::query()->count())->toBe(1);
 });
 
 it('creates no property with two signers in one role', function (): void {

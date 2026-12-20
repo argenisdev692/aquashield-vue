@@ -68,6 +68,8 @@ export interface CrudTable {
     pending: Readonly<Ref<boolean>>;
     /** A failed/timed-out table visit the page can surface next to the rows. */
     error: Readonly<Ref<string | null>>;
+    /** Clears `error` and repeats the visit that failed. */
+    retry: () => void;
     activeFilterCount: ComputedRef<number>;
     hasActiveFilters: ComputedRef<boolean>;
     /** Merge one filter; a blank value removes the key. Resets to page 1. */
@@ -119,6 +121,8 @@ export function useCrudTable({ endpoint, defaults }: CrudTableOptions): CrudTabl
     const pending = shallowRef(false);
     const error = shallowRef<string | null>(null);
     let pendingCount = 0;
+    /* The visit `error` is about, so a retry asks for it and not for the view before it. */
+    let failedVisit: { next: TableState; replace: boolean } | null = null;
 
     const urlState = computed(() => parseTableParams(page.url, parseDefaults()));
     const state = computed(() => desired.value ?? urlState.value);
@@ -180,6 +184,7 @@ export function useCrudTable({ endpoint, defaults }: CrudTableOptions): CrudTabl
                 },
                 onCancel: () => {
                     if (timedOut) {
+                        failedVisit = { next, replace };
                         error.value =
                             'The request is taking too long. Check your connection and try again.';
                     }
@@ -189,6 +194,12 @@ export function useCrudTable({ endpoint, defaults }: CrudTableOptions): CrudTabl
         } catch (cause) {
             finish();
             throw cause;
+        }
+    };
+
+    const retry = (): void => {
+        if (failedVisit !== null) {
+            visit(failedVisit.next, failedVisit.replace);
         }
     };
 
@@ -279,6 +290,7 @@ export function useCrudTable({ endpoint, defaults }: CrudTableOptions): CrudTabl
         state,
         pending: readonly(pending),
         error: readonly(error),
+        retry,
         activeFilterCount,
         hasActiveFilters: computed(
             () => activeFilterCount.value > 0 || state.value.search.trim() !== '',

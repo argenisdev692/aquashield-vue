@@ -3,9 +3,10 @@
  * The one navigation list, rendered by the desktop rail and the mobile drawer.
  *
  * Section headings are disclosures (`<button aria-expanded>` controlling a
- * list). A section opens while it owns the current route or because the user
- * left it open. Active state is never colour only: accent bar, tinted row and
- * `aria-current="page"`.
+ * list). A section opens while it owns the current route, because it is marked
+ * `defaultOpen`, or because the user left it open. Active state is never colour
+ * only: accent bar, tinted and outlined row (`data-active`, styled by
+ * `.aq-rail-item`) and `aria-current="page"`.
  */
 import { computed, useId } from 'vue';
 import { Link } from '@inertiajs/vue3';
@@ -59,7 +60,8 @@ const sections = computed(() =>
             open:
                 collapsed ||
                 !collapsible ||
-                (sectionOverrides.value[group.label ?? ''] ?? hasActiveItem),
+                (sectionOverrides.value[group.label ?? ''] ??
+                    (hasActiveItem || group.defaultOpen === true)),
         };
     }),
 );
@@ -75,27 +77,23 @@ const onActivate = (item: NavItem, event: MouseEvent): void => {
 
 const rowClass = (item: NavItem): string =>
     cn(
-        'group focus-visible:outline-aq-focus relative flex h-10 items-center gap-3 rounded-lg text-sm font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 motion-reduce:transition-none',
+        'aq-rail-item group focus-visible:outline-aq-focus relative flex h-10 items-center gap-3 rounded-lg text-sm font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 motion-reduce:transition-none',
         collapsed ? 'justify-center px-0' : 'px-2.5',
         active(item.href)
-            ? 'bg-aq-accent/10 text-surface-900 dark:bg-aq-accent/15 dark:text-surface-0'
-            : 'text-surface-600 hover:bg-surface-100 hover:text-surface-900 dark:text-surface-300 dark:hover:bg-surface-800 dark:hover:text-surface-0',
+            ? 'text-surface-900 dark:text-surface-0'
+            : 'text-surface-600 hover:text-surface-900 dark:text-surface-300 dark:hover:text-surface-0',
     );
 </script>
 
 <template>
     <nav aria-label="Primary" class="flex flex-col gap-3">
-        <div
-            v-for="(section, index) in sections"
-            :key="section.label ?? `group-${index}`"
-            :class="index > 0 ? 'border-aq-content-line/60 border-t pt-3' : undefined"
-        >
+        <div v-for="(section, index) in sections" :key="section.label ?? `group-${index}`">
             <button
                 v-if="section.label !== undefined && section.collapsible && !collapsed"
                 type="button"
                 :aria-expanded="section.open"
                 :aria-controls="section.panelId"
-                class="text-surface-600 hover:bg-surface-100 hover:text-surface-900 focus-visible:outline-aq-focus dark:text-surface-300 dark:hover:bg-surface-800 dark:hover:text-surface-0 mb-0.5 flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-xs font-semibold tracking-[0.16em] uppercase transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 motion-reduce:transition-none"
+                class="aq-rail-item text-surface-600 hover:text-surface-900 focus-visible:outline-aq-focus dark:text-surface-300 dark:hover:text-surface-0 mb-0.5 flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-xs font-semibold tracking-wider uppercase transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 motion-reduce:transition-none"
                 @click="setSectionOpen(section.label, !section.open)"
             >
                 <span>{{ section.label }}</span>
@@ -137,6 +135,7 @@ const rowClass = (item: NavItem): string =>
                     :class="
                         cn(
                             'flex flex-col gap-0.5',
+                            section.collapsible && !collapsed && 'aq-rail-submenu',
                             section.collapsible &&
                                 !collapsed &&
                                 'animate-in fade-in-0 slide-in-from-top-1 motion-reduce:animate-none',
@@ -152,6 +151,7 @@ const rowClass = (item: NavItem): string =>
                                     :aria-current="
                                         !item.anchor && active(item.href) ? 'page' : undefined
                                     "
+                                    :data-active="active(item.href) || undefined"
                                     :class="rowClass(item)"
                                     @click="onActivate(item, $event)"
                                 >

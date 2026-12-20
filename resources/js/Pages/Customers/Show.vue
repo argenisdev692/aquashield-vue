@@ -14,7 +14,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/Components/ui/card';
 import { Tag } from '@/Components/ui/tag';
 import { formatDateTime } from '@/lib/date';
 import DetailItem from '@/Modules/Customers/components/DetailItem.vue';
-import { useRecordActions } from '@/Modules/Customers/composables/useRecordActions';
+import { useRecordActions } from '@/lib/record-actions';
 import { cityLine, initials, mailtoHref, streetLine, telHref } from '@/Modules/Customers/contact';
 
 const PhoneText = defineAsyncComponent(() => import('@/Modules/Catalogs/components/PhoneText.vue'));

@@ -45,10 +45,10 @@ describe('Welcome', () => {
 
         expect(wrapper.get('h1').text()).toContain('Water wins every minute you wait.');
         expect(wrapper.text()).toContain('(713) 587-6423');
-        expect(wrapper.text()).toContain('Today at AquaShield');
+        expect(wrapper.text()).toContain('In the workspace');
         expect(wrapper.text()).toContain('One shield. Every job.');
         expect(wrapper.find('a[href="/login"]').exists()).toBe(true);
-        expect(wrapper.find('a[href="/dashboard#kpis"]').exists()).toBe(true);
+        expect(wrapper.find('a[href="/claims"]').exists()).toBe(true);
         // Registration is not a Fortify feature here, so it must not be offered.
         expect(wrapper.find('a[href="/register"]').exists()).toBe(false);
     });

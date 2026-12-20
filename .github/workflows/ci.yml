@@ -141,5 +141,14 @@ jobs:
       - name: Run TaxDocuments suite on PostgreSQL
         run: vendor/bin/pest --configuration=phpunit.pgsql.xml src/Modules/TaxDocuments
 
+      - name: Run Customers suite on PostgreSQL
+        run: vendor/bin/pest --configuration=phpunit.pgsql.xml src/Modules/Customers
+
+      # Its own process: this test commits rows and runs migrate:fresh.
+      - name: Run Customers ownership concurrency test
+        env:
+          CUSTOMERS_PG_CONCURRENCY: '1'
+        run: vendor/bin/pest --configuration=phpunit.pgsql.xml src/Modules/Customers/Tests/Concurrency
+
       - name: Run architecture suite on PostgreSQL
         run: vendor/bin/pest --configuration=phpunit.pgsql.xml tests/Architecture

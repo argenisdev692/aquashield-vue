@@ -15,6 +15,8 @@
     "vendor",
     "node_modules",
     "src/volt",
-    "MODULO-LEAD-APPOINMENT"
-  ]
+    "MODULO-LEAD-APPOINMENT",
+    "backend-vgeneral-contractors-WITH-I-LOVE-PDF"
+  ],
+  "notName": ["scope_sheet_view.blade.php"]
 }

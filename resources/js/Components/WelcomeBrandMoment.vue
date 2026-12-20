@@ -9,13 +9,14 @@
 import { computed, defineAsyncComponent, onErrorCaptured, shallowRef, useTemplateRef } from 'vue';
 import { useIntersectionObserver, useMediaQuery } from '@vueuse/core';
 import { ArrowDown, Check } from '@lucide/vue';
+import LiveDot from '@/Components/LiveDot.vue';
 import { useMotionPause } from '@/lib/motion-pause';
 import { cn } from '@/lib/utils';
 
 // `three` is large; the dynamic import keeps it out of the Welcome chunk.
 const BrandMarkScene = defineAsyncComponent(() => import('./BrandMarkScene.vue'));
 
-const PILLS = ['Live Dispatch', 'Claim Tracking', 'Instant Invoicing'];
+const PILLS = ['Lead Pipeline', 'Claim Tracking', 'Inspection Scheduling'];
 
 type BudgetNavigator = Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } };
 
@@ -103,8 +104,8 @@ onErrorCaptured(() => {
                     One shield. Every job.
                 </h2>
                 <p class="text-aq-ink-soft mt-5 max-w-md leading-relaxed text-pretty">
-                    Dispatch, jobs, customers, invoices and claims — one surface. The shield is the
-                    reminder that every ticket is someone's home.
+                    Leads, inspections, customers and claims — one surface. The shield is the
+                    reminder that every claim is someone's home.
                 </p>
 
                 <ul
@@ -146,7 +147,7 @@ onErrorCaptured(() => {
                     <div
                         :class="
                             cn(
-                                'absolute inset-0 flex items-center justify-center transition-opacity duration-500 motion-reduce:transition-none',
+                                'absolute inset-0 flex items-center justify-center transition-opacity duration-300 motion-reduce:transition-none',
                                 ready && showScene ? 'opacity-0' : 'opacity-100',
                             )
                         "
@@ -160,7 +161,7 @@ onErrorCaptured(() => {
                         v-if="showScene"
                         :class="
                             cn(
-                                'absolute inset-0 transition-opacity duration-700 motion-reduce:transition-none',
+                                'absolute inset-0 transition-opacity duration-300 motion-reduce:transition-none',
                                 ready ? 'opacity-100' : 'opacity-0',
                             )
                         "
@@ -173,13 +174,8 @@ onErrorCaptured(() => {
                         aria-hidden="true"
                         class="border-aq-line bg-aq-base/75 text-aq-ink-soft shadow-aq-void/50 pointer-events-none absolute top-3 right-2 hidden items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-medium shadow-lg backdrop-blur-md sm:inline-flex"
                     >
-                        <span class="relative flex size-2 shrink-0">
-                            <span
-                                class="bg-aq-success absolute inline-flex size-full animate-[aq-pulse-ring_2.4s_ease-out_infinite] rounded-full"
-                            />
-                            <span class="bg-aq-success relative inline-flex size-2 rounded-full" />
-                        </span>
-                        <span class="tabular-nums">Job · 4082 · Active Mitigation</span>
+                        <LiveDot />
+                        <span class="tabular-nums">Inspection · Scheduled</span>
                     </div>
 
                     <div
@@ -187,7 +183,7 @@ onErrorCaptured(() => {
                         class="border-aq-line bg-aq-base/75 text-aq-ink-soft shadow-aq-void/50 pointer-events-none absolute bottom-3 left-2 hidden items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-medium shadow-lg backdrop-blur-md sm:inline-flex"
                     >
                         <Check class="text-aq-accent size-3.5 shrink-0" />
-                        <span>Claim &amp; Invoice Synced</span>
+                        <span>Claim · Tracked</span>
                     </div>
                 </div>
             </div>

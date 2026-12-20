@@ -203,7 +203,7 @@ const rowState = (row: Product): 'default' | 'deleted' =>
 const selectionLabel = (row: Product): string => row.product_name;
 
 const NAME_LINK =
-    'text-surface-900 hover:text-aq-accent focus-visible:outline-aq-focus dark:text-surface-0 rounded-sm font-medium underline-offset-2 transition-colors duration-150 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 motion-reduce:transition-none';
+    'text-surface-900 hover:text-aq-accent-text focus-visible:outline-aq-focus dark:text-surface-0 rounded-sm font-medium underline-offset-2 transition-colors duration-150 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 motion-reduce:transition-none';
 const actionsOf = useStableRowActions(() => products.data, actionsFor);
 </script>
 

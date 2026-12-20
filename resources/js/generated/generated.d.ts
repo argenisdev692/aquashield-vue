@@ -699,6 +699,87 @@ declare namespace Modules {
             };
         }
     }
+    namespace Claims {
+        namespace Data {
+            export type ClaimAllianceData = {
+                alliance_company: Shared.Application.DTOs.SelectOptionData;
+                assignment_date: string;
+            };
+            export type ClaimCollectionData = {
+                data: Modules.Claims.Data.ClaimData[];
+                current_page: number;
+                per_page: number;
+                total: number;
+            };
+            export type ClaimData = {
+                uuid: string;
+                claim_internal_id: string;
+                claim_number: string | null;
+                policy_number: string;
+                date_of_loss: string | null;
+                claim_status: Shared.Application.DTOs.SelectOptionData;
+                claim_status_color: string | null;
+                type_damage: Shared.Application.DTOs.SelectOptionData;
+                customer: Shared.Application.DTOs.SelectOptionData | null;
+                property: Shared.Application.DTOs.SelectOptionData;
+                insurance_company: Shared.Application.DTOs.SelectOptionData | null;
+                referred_by: Shared.Application.DTOs.SelectOptionData;
+                created_at: string | null;
+                updated_at: string | null;
+                deleted_at: string | null;
+            };
+            export type ClaimDetailData = {
+                summary: Modules.Claims.Data.ClaimData;
+                customer_email: string | null;
+                customer_cell_phone: string | null;
+                public_company: Shared.Application.DTOs.SelectOptionData | null;
+                mortgage_company: Shared.Application.DTOs.SelectOptionData | null;
+                description_of_loss: string | null;
+                damage_description: string | null;
+                scope_of_work: string | null;
+                number_of_floors: number | null;
+                claim_date: string | null;
+                work_date: string | null;
+                customer_reviewed: boolean | null;
+                causes_of_loss: Shared.Application.DTOs.SelectOptionData[];
+                alliances: Modules.Claims.Data.ClaimAllianceData[];
+                public_adjuster: Modules.Claims.Data.ClaimPublicAdjusterData | null;
+                agreement_ready: boolean;
+                signers: Modules.Claims.Data.ClaimSignerData[];
+            };
+            export type ClaimDocumentLinkData = {
+                url: string;
+                expires_at: string;
+            };
+            export type ClaimFilterData = {
+                claimStatus: string | null;
+                typeDamage: string | null;
+                insuranceCompany: string | null;
+                dateOfLossFrom: string | null;
+                dateOfLossTo: string | null;
+                createdFrom: string | null;
+                createdTo: string | null;
+                timezone: string | null;
+                search: string | null;
+                trashed: boolean;
+                sort: string;
+                page: number;
+                perPage: number;
+            };
+            export type ClaimPublicAdjusterData = {
+                uuid: string;
+                name: string;
+                assigned_at: string | null;
+                document_ready: boolean;
+            };
+            export type ClaimSignerData = {
+                customer_uuid: string;
+                name: string;
+                role: string | null;
+                is_claimant: boolean;
+            };
+        }
+    }
     namespace CompanyData {
         namespace Data {
             export type CompanyAssetsDto = {
@@ -2070,6 +2151,51 @@ declare namespace Modules {
             };
         }
     }
+    namespace ScopeSheets {
+        namespace Data {
+            export type ScopeSheetData = {
+                uuid: string;
+                description: string | null;
+                created_by: string;
+                updated_at: string | null;
+                front_house_photos: Modules.ScopeSheets.Data.ScopeSheetPhotoData[];
+                house_number_photos: Modules.ScopeSheets.Data.ScopeSheetPhotoData[];
+                zones: Modules.ScopeSheets.Data.ScopeSheetZoneData[];
+                registered_at: string | null;
+                pdf_current: boolean;
+            };
+            export type ScopeSheetLinkData = {
+                url: string;
+                expires_at: string;
+            };
+            export type ScopeSheetPageData = {
+                claim_uuid: string;
+                claim_reference: string;
+                claimant_name: string;
+                address: string;
+                max_front_house_photos: number;
+                max_house_number_photos: number;
+                max_zones: number;
+                max_zone_photos: number;
+                max_total_zone_photos: number;
+                max_upload_batch: number;
+            };
+            export type ScopeSheetPhotoData = {
+                uuid: string;
+                url: string;
+            };
+            export type ScopeSheetZoneData = {
+                uuid: string;
+                zone_name: string;
+                position: number;
+                notes: string | null;
+                photos: Modules.ScopeSheets.Data.ScopeSheetPhotoData[];
+            };
+        }
+        namespace Enums {
+            export type PresentationPhotoType = 'front_house' | 'house_number';
+        }
+    }
     namespace ServiceCategories {
         namespace Data {
             export type ServiceCategoryCollectionData = {
@@ -3035,7 +3161,21 @@ declare namespace Shared {
                 | 'DELETE_TAX_DOCUMENT'
                 | 'DOWNLOAD_TAX_DOCUMENT'
                 | 'VIEW_TAX_ID_TAX_DOCUMENT'
-                | 'SIGN_TAX_DOCUMENT';
+                | 'SIGN_TAX_DOCUMENT'
+                | 'VIEW_SCOPE_SHEET'
+                | 'CREATE_SCOPE_SHEET'
+                | 'UPDATE_SCOPE_SHEET'
+                | 'DELETE_SCOPE_SHEET'
+                | 'VIEW_ANY_CLAIM'
+                | 'VIEW_CLAIM'
+                | 'CREATE_CLAIM'
+                | 'UPDATE_CLAIM'
+                | 'DELETE_CLAIM'
+                | 'RESTORE_CLAIM'
+                | 'BULK_DELETE_CLAIM'
+                | 'BULK_RESTORE_CLAIM'
+                | 'EXPORT_CLAIM'
+                | 'MANAGE_ALL_CLAIM';
             export type Role = 'SUPER_ADMIN' | 'ADMIN' | 'PUBLIC_ADJUSTER';
             export type Severity = 'low' | 'medium' | 'high';
         }

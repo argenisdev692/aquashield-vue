@@ -24,6 +24,11 @@ export interface HeaderFeedOptions {
     permission: string;
 }
 
+interface FeedQueryOptions<TItem> extends HeaderFeedOptions {
+    /** Narrows one row of the payload; a row it rejects fails the whole read. */
+    isItem: (value: unknown) => value is TItem;
+}
+
 const isFeed = (value: unknown): value is HeaderFeed<unknown> =>
     typeof value === 'object' &&
     value !== null &&
@@ -32,7 +37,7 @@ const isFeed = (value: unknown): value is HeaderFeed<unknown> =>
     'latest' in value &&
     Array.isArray(value.latest);
 
-export function useHeaderFeed<TItem>({ key, url, permission }: HeaderFeedOptions): {
+export function useHeaderFeed<TItem>({ key, url, permission, isItem }: FeedQueryOptions<TItem>): {
     allowed: ComputedRef<boolean>;
     count: ComputedRef<number>;
     latest: ComputedRef<TItem[]>;
@@ -46,11 +51,11 @@ export function useHeaderFeed<TItem>({ key, url, permission }: HeaderFeedOptions
         query: async ({ signal }): Promise<HeaderFeed<TItem>> => {
             const payload = await requestJson(url, { signal });
 
-            if (!isFeed(payload)) {
+            if (!isFeed(payload) || !payload.latest.every(isItem)) {
                 throw new Error('The header feed payload is not readable.');
             }
 
-            return payload as HeaderFeed<TItem>;
+            return { count: payload.count, latest: payload.latest };
         },
         staleTime: 30_000,
         gcTime: 300_000,

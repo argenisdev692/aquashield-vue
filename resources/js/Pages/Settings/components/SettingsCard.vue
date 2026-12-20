@@ -12,7 +12,7 @@ defineProps<{ title: string; description?: string }>();
         >
             <span
                 v-if="$slots.icon"
-                class="bg-aq-accent/10 text-aq-accent grid size-9 shrink-0 place-items-center rounded-xl"
+                class="bg-aq-accent/10 text-aq-accent-text grid size-9 shrink-0 place-items-center rounded-xl"
             >
                 <slot name="icon" />
             </span>

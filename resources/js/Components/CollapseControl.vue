@@ -19,7 +19,7 @@ const emit = defineEmits<{ toggle: [] }>();
         aria-label="Expand navigation"
         aria-expanded="false"
         :aria-controls="controls"
-        class="group text-surface-500 hover:bg-surface-100 hover:text-surface-900 focus-visible:outline-aq-focus dark:text-surface-300 dark:hover:bg-surface-800 dark:hover:text-surface-0 relative grid size-10 place-items-center rounded-lg transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 motion-reduce:transition-none"
+        class="aq-rail-item group text-surface-500 hover:text-surface-900 focus-visible:outline-aq-focus dark:text-surface-300 dark:hover:text-surface-0 relative grid size-10 place-items-center rounded-lg transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 motion-reduce:transition-none"
         @click="emit('toggle')"
     >
         <BrandMark
@@ -38,7 +38,7 @@ const emit = defineEmits<{ toggle: [] }>();
                 aria-label="Collapse navigation"
                 aria-expanded="true"
                 :aria-controls="controls"
-                class="text-surface-500 hover:bg-surface-100 hover:text-surface-900 focus-visible:outline-aq-focus dark:text-surface-300 dark:hover:bg-surface-800 dark:hover:text-surface-0 grid size-8 shrink-0 place-items-center rounded-md transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 motion-reduce:transition-none"
+                class="aq-rail-item text-surface-500 hover:text-surface-900 focus-visible:outline-aq-focus dark:text-surface-300 dark:hover:text-surface-0 grid size-8 shrink-0 place-items-center rounded-lg transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 motion-reduce:transition-none"
                 @click="emit('toggle')"
             >
                 <PanelLeftClose class="size-4 shrink-0" aria-hidden="true" />

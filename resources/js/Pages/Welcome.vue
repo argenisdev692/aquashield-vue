@@ -10,7 +10,6 @@ import WelcomeBrandMoment from '@/Components/WelcomeBrandMoment.vue';
 import WelcomeFooter from '@/Components/WelcomeFooter.vue';
 import WelcomeHeader from '@/Components/WelcomeHeader.vue';
 import WelcomeHero from '@/Components/WelcomeHero.vue';
-import WelcomeMockup from '@/Components/WelcomeMockup.vue';
 import WelcomePaths from '@/Components/WelcomePaths.vue';
 import WelcomeWhy from '@/Components/WelcomeWhy.vue';
 
@@ -22,18 +21,18 @@ const { company } = defineProps<{ company: Modules.CompanyData.Data.CompanyBrand
 <template>
     <Head :title="`${company.name} Operations`" />
 
-    <div class="bg-aq-void min-h-screen">
+    <div data-consent-clearance class="bg-aq-void min-h-screen">
         <WelcomeHeader :company="company" />
 
         <main id="main">
             <WelcomeHero />
             <WelcomeWhy />
-            <WelcomeMockup />
+            <!-- `WelcomeMockup` stays out until it has a current screenshot. -->
             <WelcomeBrandMoment />
             <WelcomePaths />
         </main>
 
-        <WelcomeFooter />
+        <WelcomeFooter :company="company" />
         <CookieConsentBanner />
         <CursorOrb />
     </div>

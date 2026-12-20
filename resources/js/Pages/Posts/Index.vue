@@ -139,14 +139,23 @@ const filterDefs = computed<CrudFilterDef[]>(() => [
     },
 ]);
 
-const { state, pending, error, activeFilterCount, hasActiveFilters, setFilters, reset, kitProps } =
-    useCrudTable({
-        endpoint: '/posts',
-        defaults: {
-            perPage: posts.meta.per_page,
-            sort: { field: filters.sort_field, order: filters.sort_order === 1 ? 1 : -1 },
-        },
-    });
+const {
+    state,
+    pending,
+    error,
+    retry,
+    activeFilterCount,
+    hasActiveFilters,
+    setFilters,
+    reset,
+    kitProps,
+} = useCrudTable({
+    endpoint: '/posts',
+    defaults: {
+        perPage: posts.meta.per_page,
+        sort: { field: filters.sort_field, order: filters.sort_order === 1 ? 1 : -1 },
+    },
+});
 
 const urlError = computed(() => tableErrorFrom(errors) ?? Object.values(errors ?? {})[0] ?? null);
 const hasRowActions = computed(() => canView || canUpdate || canDelete || canRestore);
@@ -275,7 +284,10 @@ const actionsOf = useStableRowActions(() => posts.data, actionsFor);
         :total="posts.meta.total"
         :loading="pending"
         :busy="mutating || deletePending"
-        :action-error="actionError ?? error ?? urlError"
+        :error="error"
+        :retryable="error !== null"
+        :action-error="actionError ?? urlError"
+        @retry="retry"
         title="All posts"
         :description="
             filters.trashed

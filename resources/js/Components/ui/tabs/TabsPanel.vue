@@ -25,7 +25,7 @@ const {
         :force-mount="keepMounted || undefined"
         :class="
             cn(
-                'focus-visible:outline-aq-focus flex flex-col bg-transparent outline-none focus-visible:outline-2 focus-visible:outline-offset-2 motion-reduce:transition-none data-[state=inactive]:hidden',
+                'focus-visible:outline-aq-focus flex flex-col bg-transparent focus-visible:outline-2 focus-visible:outline-offset-2 motion-reduce:transition-none data-[state=inactive]:hidden',
                 padded ? 'px-[1.125rem] pt-[0.875rem] pb-[1.125rem]' : 'p-0',
                 className,
             )

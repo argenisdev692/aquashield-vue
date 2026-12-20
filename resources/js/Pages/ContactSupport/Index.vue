@@ -87,8 +87,17 @@ const filterDefs: CrudFilterDef[] = [
     },
 ];
 
-const { state, pending, error, activeFilterCount, hasActiveFilters, setFilters, reset, kitProps } =
-    useCrudTable({ endpoint: '/contact-supports', defaults: tableDefaultsFrom(filters) });
+const {
+    state,
+    pending,
+    error,
+    retry,
+    activeFilterCount,
+    hasActiveFilters,
+    setFilters,
+    reset,
+    kitProps,
+} = useCrudTable({ endpoint: '/contact-supports', defaults: tableDefaultsFrom(filters) });
 
 const {
     busy,
@@ -159,7 +168,10 @@ const actionsOf = useStableRowActions(() => messages.data, actionsFor);
         :per-page="messages.per_page"
         :loading="pending"
         :busy="busy || deletePending"
-        :action-error="actionError ?? error ?? tableErrorFrom(errors)"
+        :error="error"
+        :retryable="error !== null"
+        :action-error="actionError ?? tableErrorFrom(errors)"
+        @retry="retry"
         title="Messages"
         description="Sent through the public contact form."
         search-placeholder="Search name, email or subject…"

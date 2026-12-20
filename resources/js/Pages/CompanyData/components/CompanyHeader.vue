@@ -23,7 +23,7 @@ const websiteHref = computed(() =>
 );
 
 const LINK_CLASS =
-    'text-surface-700 hover:text-aq-accent focus-visible:outline-aq-accent dark:text-surface-200 underline-offset-2 transition-colors duration-150 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 motion-reduce:transition-none';
+    'text-surface-700 hover:text-aq-accent-text focus-visible:outline-aq-accent dark:text-surface-200 underline-offset-2 transition-colors duration-150 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 motion-reduce:transition-none';
 </script>
 
 <template>

@@ -165,7 +165,7 @@ const PANEL =
     'border-surface-200 bg-surface-0 dark:border-surface-800 dark:bg-surface-900 rounded-xl border p-4';
 const TERM = 'text-surface-500 dark:text-surface-300 text-xs font-medium';
 const CONTACT_LINK =
-    'text-surface-700 hover:text-aq-accent dark:text-surface-200 flex items-center gap-2 text-sm break-all transition-colors duration-150';
+    'text-surface-700 hover:text-aq-accent-text dark:text-surface-200 flex items-center gap-2 text-sm break-all transition-colors duration-150';
 const CONTACT_EMPTY = 'text-surface-500 dark:text-surface-300 flex items-center gap-2 text-sm';
 </script>
 

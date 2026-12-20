@@ -180,6 +180,17 @@ arguments is a dumb pass-through and fails `DesignSmellsTest`. Multi-step flows 
 merge, status transitions) still get an Action. Extracting `DeleteLeadAction` around
 `LeadRepository::delete()` is ceremony, not a use case.
 
+### Declared exceptions
+
+A module may break a `review` row only when it is listed here and in its own `ARCHITECTURE.md`. One
+entry is one module; it is not a precedent for another.
+
+| Module        | Rule                                         | What is allowed                                                                                                                              | Since      |
+| ------------- | -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| `Claims`      | §2 cross-module row                          | imports other modules' Eloquent models for relations and reference catalogues; reads and guards customers and properties that claims hang on | 2026-12-17 |
+| `Claims`      | invariant 12 (one aggregate per transaction) | filing writes claimant, property, companies and claim in one transaction, so a refused claim leaves nothing behind                           | 2026-12-17 |
+| `ScopeSheets` | §2 cross-module row                          | imports the `Zones` model for the relation of an area and the catalogue list of the screen                                                   | 2026-12-19 |
+
 ### Transport, not business state
 
 Invariant 3 does **not** forbid one route serving two transports. In this stack a single route
@@ -337,7 +348,7 @@ Rules:
   no consumer is dead code.** The catalogue above is the record of where each
   one goes when the need arrives, not a licence to pre-build the next one.
 - **Declared exception, dated 2026-11-22.** `AI/` and `Research/` stay without a
-  consumer: they are the tooling the Claim + Scope Sheet modules will call.
+  consumer: they were built for the Claim + Scope Sheet modules, which exist and do not call them yet.
   Review due **2027-05-19** with the LeadAppointment bet — if no module consumes
   them by then, delete them. The same rule removed `Infrastructure/Docs/` and
   `Infrastructure/Speech/` (and their `Domain/Ports`) on 2026-11-22; git history

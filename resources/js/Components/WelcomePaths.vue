@@ -1,38 +1,37 @@
 <script setup lang="ts">
-/** The workspace surfaces: four entries into the same board. */
+/** Four entries, one per working screen. */
 import { Link } from '@inertiajs/vue3';
-import { ArrowRight, CalendarDays, Columns3, ReceiptText, Users } from '@lucide/vue';
+import { ArrowRight, Calendar, FileText, SquareKanban, Users } from '@lucide/vue';
 import { vReveal } from '@/lib/reveal';
 
 const SURFACES = [
     {
-        title: 'Dispatch board',
-        body: 'The live pipeline: every lead, every job, every stage — from first call to close-out.',
+        title: 'Lead pipeline',
+        body: 'Every lead and its stage, from first contact onward.',
         action: 'Open pipeline',
-        href: '/dashboard#pipeline',
-        icon: Columns3,
+        href: '/leads/board',
+        icon: SquareKanban,
     },
     {
-        title: 'Jobs & work orders',
-        body: "Today's crews, the next visit and the work that is already on the calendar.",
-        action: 'Open schedule',
-        // The schedule lives in the dashboard pipeline section (calendar view).
-        href: '/dashboard#pipeline',
-        icon: CalendarDays,
+        title: 'Inspections',
+        body: 'The appointment calendar: what is booked, and when.',
+        action: 'Open appointments',
+        href: '/appointments',
+        icon: Calendar,
     },
     {
         title: 'Customers & properties',
-        body: 'Contacts, addresses and job history, attached to the work order they belong to.',
-        action: 'Open workspace',
-        href: '/dashboard',
+        body: 'Contacts and addresses, with the properties that belong to each customer.',
+        action: 'Open customers',
+        href: '/customers',
         icon: Users,
     },
     {
-        title: 'Invoices & claims',
-        body: 'Revenue, outstanding balances and insurance claims in the same view.',
-        action: 'Open revenue',
-        href: '/dashboard#kpis',
-        icon: ReceiptText,
+        title: 'Insurance claims',
+        body: 'Each claim with its status, documents and public adjuster.',
+        action: 'Open claims',
+        href: '/claims',
+        icon: FileText,
     },
 ];
 </script>
@@ -53,11 +52,10 @@ const SURFACES = [
                     id="paths-heading"
                     class="text-aq-ink mt-4 text-3xl font-bold tracking-[-0.02em] text-balance sm:text-4xl"
                 >
-                    From intake to payout on one board.
+                    From first call to claim, in one place.
                 </h2>
                 <p class="text-aq-ink-soft mt-4 max-w-xl leading-relaxed">
-                    The board is the front door. Each surface below opens the same live job — not a
-                    copy of it.
+                    Each card opens the screen where that work happens.
                 </p>
             </div>
 

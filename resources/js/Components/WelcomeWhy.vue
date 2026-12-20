@@ -1,12 +1,12 @@
 <script setup lang="ts">
-/** The floating "Today at AquaShield" bar: categories, not invented counters. */
-import { CircleDollarSign, Clock, Users } from '@lucide/vue';
+/** The floating "In the workspace" bar: categories, not invented counters. */
+import { Clock, FileText, Users } from '@lucide/vue';
 import { vReveal } from '@/lib/reveal';
 
 const TODAY = [
-    { icon: Clock, label: 'On-call rotation' },
-    { icon: CircleDollarSign, label: 'Claims in flight' },
-    { icon: Users, label: 'Crews today' },
+    { icon: Clock, label: 'Scheduled inspections' },
+    { icon: FileText, label: 'Claims in progress' },
+    { icon: Users, label: 'Customer records' },
 ];
 </script>
 
@@ -21,14 +21,14 @@ const TODAY = [
                     id="welcome-why-heading"
                     class="text-aq-ink-muted text-xs font-semibold tracking-[0.18em] uppercase"
                 >
-                    Today at AquaShield
+                    In the workspace
                 </h2>
 
                 <ul class="flex flex-wrap items-center gap-3">
                     <li
                         v-for="(signal, index) in TODAY"
                         :key="signal.label"
-                        class="border-aq-line bg-aq-elevated/60 flex animate-[aq-levitate_6s_ease-in-out_infinite] items-center gap-2.5 rounded-xl border px-4 py-3 motion-reduce:animate-none"
+                        class="aq-levitate border-aq-line bg-aq-elevated/60 shadow-aq-void/50 flex items-center gap-2.5 rounded-xl border px-4 py-3 shadow-lg"
                         :style="{ animationDelay: `${index * -2}s` }"
                     >
                         <component

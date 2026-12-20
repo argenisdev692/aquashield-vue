@@ -6,14 +6,13 @@ namespace Modules\Customers\Exports;
 
 use Modules\Customers\Models\Customer;
 use Modules\Customers\Queries\CustomerBuilder;
+use Shared\Infrastructure\Export\ExportRows;
 use Shared\Support\PhoneFormatter;
 use Shared\Support\SpreadsheetCell;
 
 /** Row to column map of the customer exports. Streaming and rendering stay behind `ExportPort`. */
 final readonly class CustomerExportTransformer
 {
-    private const int CHUNK = 500;
-
     /** @return list<string> */
     public function headers(): array
     {
@@ -29,14 +28,8 @@ final readonly class CustomerExportTransformer
      */
     public function rows(CustomerBuilder $query, int $limit): iterable
     {
-        $written = 0;
-
         /** @var Customer $customer */
-        foreach ($query->withPropertiesCount()->lazy(self::CHUNK) as $customer) {
-            if ($written++ >= $limit) {
-                return;
-            }
-
+        foreach (ExportRows::inListOrder($query->withPropertiesCount(), $limit) as $customer) {
             yield [
                 'first_name' => SpreadsheetCell::sanitise($customer->first_name),
                 'last_name' => SpreadsheetCell::sanitise($customer->last_name),

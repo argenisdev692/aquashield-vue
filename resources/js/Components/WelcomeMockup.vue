@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LiveDot from '@/Components/LiveDot.vue';
 /** Product band: the app shown, not described, with a one-shot specular pass. */
 import { vReveal } from '@/lib/reveal';
 
@@ -33,14 +34,7 @@ const mockup = '/img/mockup.webp';
                             <span class="bg-aq-ink-disabled size-2.5 rounded-full" />
                         </span>
                         <span class="flex min-w-0 items-center gap-2">
-                            <span aria-hidden="true" class="relative flex size-2 shrink-0">
-                                <span
-                                    class="bg-aq-success absolute inline-flex size-full animate-[aq-pulse-ring_2.4s_ease-out_infinite] rounded-full"
-                                />
-                                <span
-                                    class="bg-aq-success relative inline-flex size-2 rounded-full"
-                                />
-                            </span>
+                            <LiveDot />
                             <span class="text-aq-ink-muted truncate text-xs font-medium">
                                 AquaShield · Operations workspace
                             </span>

@@ -274,7 +274,9 @@ const totp = computed(() => {
                         :src="user.profile_photo_url"
                         :alt="user.name"
                     />
-                    <AvatarFallback class="bg-aq-accent/15 text-aq-accent text-lg font-semibold">
+                    <AvatarFallback
+                        class="bg-aq-accent/15 text-aq-accent-text text-lg font-semibold"
+                    >
                         {{ initials }}
                     </AvatarFallback>
                 </Avatar>

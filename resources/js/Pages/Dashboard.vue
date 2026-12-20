@@ -35,7 +35,6 @@ import {
 } from '@/Modules/LeadAppointment/composables/useCalendarEvents';
 import { useLeadAppointmentInvalidator } from '@/Modules/LeadAppointment/composables/useLeadAppointmentInvalidator';
 import AppointmentDetailSheet from './Dashboard/components/AppointmentDetailSheet.vue';
-import AqWaveBackground from './Dashboard/components/AqWaveBackground.vue';
 import CalendarSkeleton from './Dashboard/components/CalendarSkeleton.vue';
 import KpiRow from './Dashboard/components/KpiRow.vue';
 import LeadDetailSheet from './Dashboard/components/LeadDetailSheet.vue';
@@ -269,7 +268,6 @@ const canScheduleNow = computed(() => props.canScheduleAppointment && !scopePend
     <Head title="Dashboard" />
     <!-- The stacking context keeps the wave behind this page's content and above the shell. -->
     <div class="relative isolate">
-        <AqWaveBackground />
         <PageHeader title="Dashboard" subtitle="Your lead pipeline and scheduled inspections.">
             <template v-if="canCreate" #actions>
                 <Button

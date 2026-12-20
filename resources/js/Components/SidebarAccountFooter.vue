@@ -52,13 +52,13 @@ const signOut = (event: MouseEvent): void => {
                     :href="SETTINGS_NAV.href"
                     :aria-label="collapsed ? `Account settings for ${user.name}` : undefined"
                     :aria-current="onSettings ? 'page' : undefined"
+                    :data-active="onSettings || undefined"
                     :class="
                         cn(
-                            'focus-visible:outline-aq-focus transition-[box-shadow,background-color] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 motion-reduce:transition-none',
+                            'aq-rail-item focus-visible:outline-aq-focus rounded-lg transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 motion-reduce:transition-none',
                             collapsed
-                                ? 'hover:ring-aq-accent/50 rounded-full hover:ring-2'
-                                : 'hover:bg-surface-0 dark:hover:bg-surface-800 flex min-w-0 flex-1 items-center gap-2.5 rounded-lg p-1',
-                            onSettings && 'ring-aq-accent ring-2',
+                                ? 'grid size-11 place-items-center'
+                                : 'flex min-w-0 flex-1 items-center gap-2.5 p-1',
                         )
                     "
                 >
@@ -69,7 +69,7 @@ const signOut = (event: MouseEvent): void => {
                             class="object-cover"
                         />
                         <AvatarFallback
-                            class="bg-aq-accent/15 text-aq-action text-xs font-semibold"
+                            class="bg-aq-accent/15 text-aq-action dark:text-surface-0 text-xs font-semibold"
                         >
                             {{ initials }}
                         </AvatarFallback>
@@ -98,7 +98,7 @@ const signOut = (event: MouseEvent): void => {
                 <button
                     type="button"
                     aria-label="Sign out"
-                    class="text-surface-500 hover:bg-surface-0 hover:text-surface-900 focus-visible:outline-aq-focus dark:text-surface-300 dark:hover:bg-surface-800 dark:hover:text-surface-0 grid size-9 shrink-0 place-items-center rounded-md transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 motion-reduce:transition-none"
+                    class="aq-rail-item text-surface-500 hover:text-surface-900 focus-visible:outline-aq-focus dark:text-surface-300 dark:hover:text-surface-0 grid size-9 shrink-0 place-items-center rounded-lg transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 motion-reduce:transition-none"
                     @click="signOut"
                 >
                     <LogOut class="size-4" aria-hidden="true" />

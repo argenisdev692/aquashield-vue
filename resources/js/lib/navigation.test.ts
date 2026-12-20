@@ -49,30 +49,29 @@ describe('visiblePrimaryNav access catalogue', () => {
 });
 
 describe('customers and properties', () => {
-    it('are two rows right after Leads, each behind its own list permission', () => {
+    it('sit in the Claims group, above Leads, each behind its own list permission', () => {
         const hrefs = (permissions: string[]) =>
             visiblePrimaryNav(permissions).map((item) => item.href);
 
         expect(hrefs(['VIEW_ANY_LEAD', 'VIEW_ANY_CUSTOMER', 'VIEW_ANY_PROPERTY'])).toEqual([
             '/dashboard',
-            '/leads',
             '/customers',
             '/properties',
+            '/leads',
         ]);
         expect(hrefs(['VIEW_ANY_PROPERTY'])).toEqual(['/dashboard', '/properties']);
     });
 });
 
 describe('groupedPrimaryNav', () => {
-    it('leads with the unlabelled Dashboard row and folds the work destinations under Workspace', () => {
+    it('leads with the unlabelled Dashboard row and groups the rest by the job at hand', () => {
         const groups = groupedPrimaryNav(allPermissions, manageBoth);
 
         expect(groups.map((group) => group.label)).toEqual([
             undefined,
-            'Workspace',
-            'Content',
-            'Organization',
-            'System',
+            'Sales',
+            'Marketing',
+            'Administration',
         ]);
         expect(groups[0].items.map((item) => item.href)).toEqual(['/dashboard']);
         expect(groups[1].items.map((item) => item.href)).toEqual([
@@ -81,13 +80,14 @@ describe('groupedPrimaryNav', () => {
             '/availability',
         ]);
         expect(groups[2].items.map((item) => item.href)).toEqual([
-            '/blog-categories',
             '/posts',
+            '/blog-categories',
             '/social-media',
             '/campaigns',
         ]);
-        expect(groups[3].items.map((item) => item.href)).toEqual(['/company-data/edit', '/users']);
-        expect(groups[4].items.map((item) => item.href)).toEqual([
+        expect(groups[3].items.map((item) => item.href)).toEqual([
+            '/company-data/edit',
+            '/users',
             '/roles',
             '/permissions',
             '/backups',
@@ -109,10 +109,9 @@ describe('rail groups', () => {
 
         expect(groups.map((group) => group.label)).toEqual([
             undefined,
-            'Workspace',
-            'Content',
-            'Organization',
-            'System',
+            'Sales',
+            'Marketing',
+            'Administration',
         ]);
         expect(groups.flatMap((group) => group.items.map((item) => item.href))).not.toContain(
             '/settings/profile',
@@ -136,7 +135,7 @@ describe('catalog groups', () => {
         'EMAIL_DATA',
     ].map((module) => `VIEW_ANY_${module}`);
 
-    it('splits the catalogs into companies, claim setup and products', () => {
+    it('splits the catalogs into partners and setup', () => {
         const groups = groupedPrimaryNav(catalogPermissions).map((group) => [
             group.label,
             group.items.map((item) => item.href),
@@ -144,17 +143,27 @@ describe('catalog groups', () => {
 
         expect(groups.slice(1)).toEqual([
             [
-                'Companies',
+                'Partners',
                 [
                     '/insurance-companies',
                     '/public-companies',
-                    '/alliance-companies',
                     '/mortgage-companies',
+                    '/alliance-companies',
                 ],
             ],
-            ['Claim setup', ['/claim-statuses', '/type-damages', '/cause-of-losses', '/zones']],
-            ['Products & services', ['/products', '/category-products', '/service-categories']],
-            ['Organization', ['/email-data']],
+            [
+                'Setup',
+                [
+                    '/claim-statuses',
+                    '/type-damages',
+                    '/cause-of-losses',
+                    '/zones',
+                    '/products',
+                    '/category-products',
+                    '/service-categories',
+                ],
+            ],
+            ['Administration', ['/email-data']],
         ]);
     });
 });

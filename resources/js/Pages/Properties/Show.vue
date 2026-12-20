@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** The property file: where it is and who signs for it. */
-import { computed } from 'vue';
+import { computed, shallowRef } from 'vue';
 import { Head, Link } from '@inertiajs/vue3';
 import { ArrowLeft, ExternalLink, Pencil, RotateCcw, Trash2 } from '@lucide/vue';
 import AppLayout from '@/layouts/AppLayout.vue';
@@ -13,7 +13,7 @@ import { Tag } from '@/Components/ui/tag';
 import { formatDateTime } from '@/lib/date';
 import DetailItem from '@/Modules/Customers/components/DetailItem.vue';
 import SignersCard from '@/Modules/Customers/components/SignersCard.vue';
-import { useRecordActions } from '@/Modules/Customers/composables/useRecordActions';
+import { useRecordActions } from '@/lib/record-actions';
 import { cityLine, directionsHref, fullAddress, streetLine } from '@/Modules/Customers/contact';
 
 defineOptions({ layout: AppLayout, inheritAttrs: false });
@@ -44,6 +44,7 @@ const {
     confirmDelete,
     restore,
 } = useRecordActions('/properties', 'property');
+const savingSigners = shallowRef(false);
 </script>
 
 <template>
@@ -84,6 +85,7 @@ const {
                 v-if="canDelete"
                 variant="outline"
                 class="text-aq-danger-strong"
+                :disabled="savingSigners"
                 @click="askDelete({ uuid: record.uuid, name: address })"
             >
                 <Trash2 class="size-4" aria-hidden="true" />
@@ -105,6 +107,7 @@ const {
             :can-manage="canUpdate"
             :can-open-customer="canOpenCustomer"
             :can-create-customer="canCreateCustomer"
+            v-model:pending="savingSigners"
         />
 
         <Card>
