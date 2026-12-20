@@ -23,7 +23,8 @@ const facts = computed(() => [
 
 <template>
     <aside aria-label="Claim overview" class="lg:sticky lg:top-20">
-        <Card class="overflow-hidden pb-0">
+        <!-- The image closes the card flush; without it the padding stays. -->
+        <Card class="overflow-hidden lg:pb-0 lg:dark:pb-(--card-spacing)">
             <CardContent class="flex flex-col gap-4">
                 <h2
                     class="text-surface-900 dark:text-surface-0 flex items-center gap-2 text-lg font-bold"
@@ -63,7 +64,7 @@ const facts = computed(() => [
                 width="480"
                 height="300"
                 decoding="async"
-                class="hidden w-full lg:block dark:opacity-75 dark:brightness-75"
+                class="hidden w-full lg:block lg:dark:hidden"
             />
         </Card>
     </aside>

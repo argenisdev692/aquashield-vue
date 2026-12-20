@@ -178,8 +178,8 @@
        remains the fill/decorative colour, while this darker pair carries
        links, selected tabs and focus rings. `.dark` flips it to the lighter
        accent. */
-    --color-aq-accent-text: #00708f;
-    --color-aq-focus: #00708f;
+    --color-aq-accent-text: #006ba1;
+    --color-aq-focus: #006ba1;
 
     /* Specular sweep for a light-on-fill hover. Named so a `bg-white/45`
        cannot creep back in at a call site — a sheen is a brand decision, and
@@ -265,8 +265,8 @@
 
     /* Primary action on a light ground: brand blue, white label (5.6:1). The
        hover rung darkens so the label stays legible while pressed. */
-    --aq-action: #00708f;
-    --aq-action-hover: #005a73;
+    --aq-action: #006ba1;
+    --aq-action-hover: #005a87;
     --aq-action-ink: #ffffff;
 
     /* One neutral hairline: table rows, card edges and the few dividers that

@@ -192,9 +192,10 @@ const propertyText = computed(() =>
     <form class="mt-6" novalidate :inert="form.processing" @submit.prevent="onSubmit">
         <div class="relative flex flex-col gap-6">
             <div ref="heading" tabindex="-1" class="focus:outline-none">
+                <!-- From `sm` up it rides beside the page title. -->
                 <p
                     role="status"
-                    class="bg-surface-0/90 text-surface-900 ring-aq-accent/50 dark:bg-surface-900/90 dark:text-surface-0 ms-auto mb-3 w-fit rounded-full px-5 py-2 text-sm font-semibold ring-1"
+                    class="bg-surface-0/90 text-surface-900 ring-aq-accent/50 dark:bg-surface-900/90 dark:text-surface-0 ms-auto mb-3 w-fit rounded-full px-5 py-2 text-sm font-semibold ring-1 sm:absolute sm:end-0 sm:-top-18 sm:mb-0"
                 >
                     Step {{ current + 1 }} of {{ STEPS.length }}
                     <span class="sr-only">: {{ STEPS[current]?.label }}</span>
