@@ -20,6 +20,8 @@ use Modules\ContactSupport\Providers\ContactSupportServiceProvider;
 use Modules\Customers\Providers\CustomersServiceProvider;
 use Modules\DocumentTemplates\Providers\DocumentTemplatesServiceProvider;
 use Modules\EmailData\Providers\EmailDataServiceProvider;
+use Modules\Estimates\Providers\EstimatesServiceProvider;
+use Modules\Invoices\Providers\InvoicesServiceProvider;
 use Modules\EsxFiles\Providers\EsxFilesServiceProvider;
 use Modules\InsuranceCompanies\Providers\InsuranceCompaniesServiceProvider;
 use Modules\LeadAppointment\Providers\LeadAppointmentServiceProvider;
@@ -73,4 +75,6 @@ return [
     CustomersServiceProvider::class,
     ClaimsServiceProvider::class,
     ScopeSheetsServiceProvider::class,
+    EstimatesServiceProvider::class,
+    InvoicesServiceProvider::class,
 ];

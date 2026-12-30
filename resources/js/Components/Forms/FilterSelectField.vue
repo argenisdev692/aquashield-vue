@@ -19,6 +19,7 @@ const {
     options,
     selectedLabel = undefined,
     error = undefined,
+    hint = undefined,
     required = false,
     disabled = false,
     loading = false,
@@ -26,6 +27,7 @@ const {
     placeholder = 'Select…',
     searchPlaceholder = 'Search…',
     emptyText = 'No results found.',
+    finalFocus = undefined,
 } = defineProps<{
     label: string;
     name: string;
@@ -33,6 +35,7 @@ const {
     /** Names the chosen value once the search no longer lists it. */
     selectedLabel?: string;
     error?: string;
+    hint?: string;
     required?: boolean;
     disabled?: boolean;
     loading?: boolean;
@@ -40,6 +43,8 @@ const {
     placeholder?: string;
     searchPlaceholder?: string;
     emptyText?: string;
+    /** Where focus goes on close; null keeps the field itself. */
+    finalFocus?: () => HTMLElement | null;
 }>();
 
 const model = defineModel<string | null>({ required: true });
@@ -69,6 +74,15 @@ const choose = (value: string): void => {
     model.value = value;
     open.value = false;
 };
+
+const onCloseAutoFocus = (event: Event): void => {
+    const target = finalFocus?.();
+
+    if (target) {
+        event.preventDefault();
+        target.focus();
+    }
+};
 </script>
 
 <template>
@@ -77,6 +91,7 @@ const choose = (value: string): void => {
         :label="label"
         :name="name"
         :error="error"
+        :hint="hint"
         :required="required"
     >
         <Popover v-model:open="open">
@@ -112,6 +127,7 @@ const choose = (value: string): void => {
                 class="w-(--reka-popover-trigger-width) min-w-64 p-0"
                 align="start"
                 :aria-label="`${label} options`"
+                @close-auto-focus="onCloseAutoFocus"
             >
                 <Command ref="command" v-model:search="search">
                     <CommandInput :label="`Search ${label}`" :placeholder="searchPlaceholder" />

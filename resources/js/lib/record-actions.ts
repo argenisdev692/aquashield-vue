@@ -1,6 +1,7 @@
 /**
  * Delete, restore and bulk writes of one resource (customers, properties,
- * claims), shared by its list and its record screen. One write at a time: a second visit would cancel the first.
+ * claims, estimates, invoices), shared by its list and its record screen. One
+ * write at a time: a second visit would cancel the first.
  */
 import { shallowRef } from 'vue';
 import { router } from '@inertiajs/vue3';
@@ -11,7 +12,9 @@ export interface RecordRef {
     name: string;
 }
 
-export function useRecordActions(base: '/customers' | '/properties' | '/claims', singular: string) {
+type RecordBase = '/customers' | '/properties' | '/claims' | '/estimates' | '/invoices';
+
+export function useRecordActions(base: RecordBase, singular: string) {
     const writing = shallowRef(false);
     const writeError = shallowRef<string | null>(null);
     const pendingDelete = shallowRef<RecordRef | null>(null);

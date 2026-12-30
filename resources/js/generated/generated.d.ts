@@ -1133,6 +1133,91 @@ declare namespace Modules {
             };
         }
     }
+    namespace Estimates {
+        namespace Data {
+            export type EstimateCollectionData = {
+                data: Modules.Estimates.Data.EstimateData[];
+                current_page: number;
+                per_page: number;
+                total: number;
+            };
+            export type EstimateData = {
+                uuid: string;
+                number: string;
+                type: string;
+                status: string;
+                parent_uuid: string | null;
+                claim_uuid: string;
+                claim_reference: string;
+                claimant: string | null;
+                property_address: string;
+                total: string;
+                net: string;
+                created_by: string;
+                created_at: string | null;
+                updated_at: string | null;
+                deleted_at: string | null;
+            };
+            export type EstimateDetailData = {
+                summary: Modules.Estimates.Data.EstimateData;
+                notes: string | null;
+                scope_sheet_revision: number | null;
+                overhead_percent: string;
+                profit_percent: string;
+                tax_percent: string;
+                subtotal: string;
+                overhead: string;
+                profit: string;
+                tax: string;
+                total: string;
+                depreciation: string;
+                actual_cash_value: string;
+                deductible: string;
+                net: string;
+                sent_at: string | null;
+                decided_at: string | null;
+                decided_by: string | null;
+                items: Modules.Estimates.Data.EstimateItemData[];
+            };
+            export type EstimateFilterData = {
+                status: string | null;
+                type: string | null;
+                claim: string | null;
+                createdFrom: string | null;
+                createdTo: string | null;
+                timezone: string | null;
+                search: string | null;
+                trashed: boolean;
+                sort: string;
+                page: number;
+                perPage: number;
+            };
+            export type EstimateItemData = {
+                uuid: string;
+                product_uuid: string | null;
+                section: string | null;
+                name: string;
+                description: string | null;
+                unit: string;
+                quantity: string;
+                unit_price: string;
+                amount: string;
+                depreciation: string;
+                taxable: boolean;
+            };
+            export type EstimateProductOptionData = {
+                uuid: string;
+                name: string;
+                unit: string | null;
+                price: string | null;
+                description: string | null;
+            };
+        }
+        namespace Enums {
+            export type EstimateStatus = 'draft' | 'sent' | 'approved' | 'rejected';
+            export type EstimateType = 'mitigation' | 'reconstruction';
+        }
+    }
     namespace EsxFiles {
         namespace Data {
             export type EsxFileCollectionData = {
@@ -1202,6 +1287,114 @@ declare namespace Modules {
                 page: number;
                 perPage: number;
             };
+        }
+    }
+    namespace Invoices {
+        namespace Data {
+            export type InvoiceCollectionData = {
+                data: Modules.Invoices.Data.InvoiceData[];
+                current_page: number;
+                per_page: number;
+                total: number;
+            };
+            export type InvoiceData = {
+                uuid: string;
+                number: string;
+                status: string;
+                claim_uuid: string;
+                claim_reference: string;
+                bill_to_name: string;
+                property_address: string;
+                estimate_uuid: string;
+                estimate_number: string;
+                invoice_date: string;
+                total: string;
+                amount_paid: string;
+                balance_due: string;
+                created_by: string;
+                created_at: string | null;
+                updated_at: string | null;
+                deleted_at: string | null;
+            };
+            export type InvoiceDetailData = {
+                summary: Modules.Invoices.Data.InvoiceData;
+                bill_to_address: string;
+                bill_to_phone: string | null;
+                bill_to_email: string | null;
+                claim_number: string | null;
+                policy_number: string | null;
+                insurance_company: string | null;
+                date_of_loss: string | null;
+                type_of_loss: string | null;
+                date_received: string | null;
+                date_inspected: string | null;
+                date_entered: string | null;
+                price_list_code: string | null;
+                notes: string | null;
+                overhead_percent: string;
+                profit_percent: string;
+                tax_percent: string;
+                subtotal: string;
+                overhead: string;
+                profit: string;
+                tax: string;
+                sent_at: string | null;
+                paid_at: string | null;
+                items: Modules.Invoices.Data.InvoiceItemData[];
+            };
+            export type InvoiceEstimateOptionData = {
+                uuid: string;
+                number: string;
+                type: string;
+                total: string;
+            };
+            export type InvoiceFilterData = {
+                status: string | null;
+                claim: string | null;
+                dateFrom: string | null;
+                dateTo: string | null;
+                search: string | null;
+                trashed: boolean;
+                sort: string;
+                page: number;
+                perPage: number;
+            };
+            export type InvoiceItemData = {
+                uuid: string;
+                service_date: string | null;
+                service_name: string;
+                description: string | null;
+                unit: string;
+                quantity: string;
+                rate: string;
+                amount: string;
+                taxable: boolean;
+            };
+            export type InvoiceSourceData = {
+                claim_uuid: string;
+                claim_reference: string;
+                estimate_uuid: string;
+                estimates: Modules.Invoices.Data.InvoiceEstimateOptionData[];
+                bill_to_name: string;
+                bill_to_address: string;
+                bill_to_phone: string | null;
+                bill_to_email: string | null;
+                overhead_percent: string;
+                profit_percent: string;
+                tax_percent: string;
+                items: Modules.Invoices.Data.InvoiceSourceLineData[];
+            };
+            export type InvoiceSourceLineData = {
+                service_name: string;
+                description: string | null;
+                unit: string;
+                quantity: string;
+                rate: string;
+                taxable: boolean;
+            };
+        }
+        namespace Enums {
+            export type InvoiceStatus = 'draft' | 'sent' | 'paid' | 'cancelled';
         }
     }
     namespace LeadAppointment {
@@ -3162,6 +3355,25 @@ declare namespace Shared {
                 | 'DOWNLOAD_TAX_DOCUMENT'
                 | 'VIEW_TAX_ID_TAX_DOCUMENT'
                 | 'SIGN_TAX_DOCUMENT'
+                | 'VIEW_ANY_ESTIMATE'
+                | 'VIEW_ESTIMATE'
+                | 'CREATE_ESTIMATE'
+                | 'UPDATE_ESTIMATE'
+                | 'DELETE_ESTIMATE'
+                | 'RESTORE_ESTIMATE'
+                | 'BULK_DELETE_ESTIMATE'
+                | 'BULK_RESTORE_ESTIMATE'
+                | 'EXPORT_ESTIMATE'
+                | 'APPROVE_ESTIMATE'
+                | 'VIEW_ANY_INVOICE'
+                | 'VIEW_INVOICE'
+                | 'CREATE_INVOICE'
+                | 'UPDATE_INVOICE'
+                | 'DELETE_INVOICE'
+                | 'RESTORE_INVOICE'
+                | 'BULK_DELETE_INVOICE'
+                | 'BULK_RESTORE_INVOICE'
+                | 'EXPORT_INVOICE'
                 | 'VIEW_SCOPE_SHEET'
                 | 'CREATE_SCOPE_SHEET'
                 | 'UPDATE_SCOPE_SHEET'

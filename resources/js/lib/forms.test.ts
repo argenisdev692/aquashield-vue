@@ -56,6 +56,28 @@ describe('useZodForm field writes', () => {
         expect(form.nestedErrors.value['items.0.title']).toBeUndefined();
     });
 
+    it('keeps the messages of the rows a partial list write did not touch', () => {
+        const nestedSchema = z.object({
+            items: z.array(z.object({ title: z.string().min(1, 'Required') })),
+        });
+        const { result: form } = renderComposable(() =>
+            useZodForm({
+                initial: { items: [{ title: '' }, { title: '' }] },
+                schema: nestedSchema,
+            }),
+        );
+        form.submit(() => undefined);
+        form.form.setError({ 'items.0.title': 'Taken', 'items.1.title': 'Taken' } as never);
+
+        form.setFieldAt('items', [{ title: 'Fixed' }, { title: '' }], ['items.0.title']);
+
+        expect(form.form.items[0]?.title).toBe('Fixed');
+        expect(form.clientErrors.value.items).toBeUndefined();
+        expect(form.fieldError('items.0.title')).toBeUndefined();
+        expect(form.fieldError('items.1.title')).toBe('Required');
+        expect(form.form.errors).toEqual({ 'items.1.title': 'Taken' });
+    });
+
     it('applies a multi-field patch in one write', () => {
         const form = harness();
 

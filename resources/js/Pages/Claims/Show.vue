@@ -21,6 +21,16 @@ const props = defineProps<{
     propertyPhotoUrl?: string | null;
     scopeSheetPhotos?: string[];
     scopeSheetRegisteredAt?: string | null;
+    estimateCount?: number | null;
+    latestEstimateUuid?: string | null;
+    estimateApproved?: boolean;
+    canCreateEstimate?: boolean;
+    estimateReady?: boolean;
+    invoiceCount?: number | null;
+    latestInvoiceUuid?: string | null;
+    invoiceIssued?: boolean;
+    canCreateInvoice?: boolean;
+    invoiceReady?: boolean;
 }>();
 
 const title = computed(() => `Claim ${props.claim.summary.claim_internal_id}`);

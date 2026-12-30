@@ -4,7 +4,7 @@ import type * as Inertia from '@inertiajs/vue3';
 import { PiniaColada } from '@pinia/colada';
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
 import { createPinia } from 'pinia';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { Component } from 'vue';
 
 const { router, post, requestJson, transformed } = vi.hoisted(() => ({
@@ -199,6 +199,9 @@ describe('Availability pages', () => {
     });
 
     it('sends no window for a closed day', async () => {
+        // The form refuses past days, so the day it sends must stay in the future.
+        vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-01T18:00:00Z') });
+        onTestFinished(() => void vi.useRealTimers());
         const wrapper = await render(Create, {
             defaults: { date: '2026-12-24', is_available: false },
             timezone: 'America/Chicago',

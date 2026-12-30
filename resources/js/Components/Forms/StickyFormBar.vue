@@ -22,6 +22,7 @@ const {
     idleTone = 'success',
     processingLabel = 'Saving changes…',
     disabled = false,
+    allowCleanSubmit = false,
     class: className = undefined,
 } = defineProps<{
     summary: string;
@@ -39,6 +40,8 @@ const {
     idleTone?: 'success' | 'neutral';
     processingLabel?: string;
     disabled?: boolean;
+    /** Submits a form nobody edited: a prefilled draft that is right as it is. */
+    allowCleanSubmit?: boolean;
     class?: HTMLAttributes['class'];
 }>();
 
@@ -105,7 +108,7 @@ const status = computed(() => {
                 type="submit"
                 class="min-w-28"
                 :loading="processing"
-                :disabled="disabled || !isDirty"
+                :disabled="disabled || (!isDirty && !allowCleanSubmit)"
             >
                 {{ submitLabel }}
             </AppButton>

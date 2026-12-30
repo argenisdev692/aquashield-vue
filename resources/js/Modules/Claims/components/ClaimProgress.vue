@@ -1,8 +1,8 @@
 <script setup lang="ts">
 /**
- * The path of a claim from agreement to closing. The agreement and the scope
- * sheet are recorded today; the later stages show their name until their modules
- * exist.
+ * The path of a claim from agreement to closing. The agreement, the scope sheet,
+ * the estimate and the invoice are recorded today; the later stages show their
+ * name until their modules exist.
  */
 import { computed, type Component } from 'vue';
 import {
@@ -28,10 +28,36 @@ interface Stage {
     done?: boolean;
 }
 
-const { agreementReady, scopeSheetRegisteredAt = null } = defineProps<{
+const {
+    agreementReady,
+    scopeSheetRegisteredAt = null,
+    estimateCount = null,
+    estimateApproved = false,
+    invoiceCount = null,
+    invoiceIssued = false,
+} = defineProps<{
     agreementReady: boolean;
     scopeSheetRegisteredAt?: string | null;
+    /** Null when this person may not see the claim's estimates. */
+    estimateCount?: number | null;
+    estimateApproved?: boolean;
+    /** Null when this person may not see the claim's invoices. */
+    invoiceCount?: number | null;
+    invoiceIssued?: boolean;
 }>();
+
+/** Where a counted stage stands; `done` is its word once it is settled. */
+const countedNote = (count: number | null, settled: boolean, done: string): string => {
+    if (count === null) {
+        return 'Not available';
+    }
+
+    if (settled) {
+        return done;
+    }
+
+    return count === 0 ? 'Pending' : 'In progress';
+};
 
 const stages = computed<Stage[]>(() => [
     {
@@ -46,8 +72,18 @@ const stages = computed<Stage[]>(() => [
         note: scopeSheetRegisteredAt === null ? undefined : formatDateTime(scopeSheetRegisteredAt),
         done: scopeSheetRegisteredAt !== null,
     },
-    { label: 'Estimate', icon: ReceiptText },
-    { label: 'Invoice', icon: FileText },
+    {
+        label: 'Estimate',
+        icon: ReceiptText,
+        note: countedNote(estimateCount, estimateApproved, 'Approved'),
+        done: estimateApproved,
+    },
+    {
+        label: 'Invoice',
+        icon: FileText,
+        note: countedNote(invoiceCount, invoiceIssued, 'Issued'),
+        done: invoiceIssued,
+    },
     { label: 'Payment', icon: CreditCard },
     { label: 'Work in progress', icon: Wrench },
     { label: 'Claim closed', icon: CheckCheck },

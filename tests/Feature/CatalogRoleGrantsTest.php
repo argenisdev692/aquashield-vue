@@ -6,6 +6,7 @@ use App\Models\Role;
 use Database\Seeders\CatalogRoleGrantsSeeder;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Shared\Domain\Enums\Permission;
 
 uses(RefreshDatabase::class);
 
@@ -50,4 +51,41 @@ it('never restores a removed grant on re-seed, and grants again only through the
 
     $this->seed(CatalogRoleGrantsSeeder::class);
     expect(catalogRole('TECHNICAL_SERVICES')->hasPermissionTo('VIEW_ANY_TYPE_DAMAGE'))->toBeTrue();
+});
+
+it('lets MANAGER sign off estimates on every claim, and gives the claim screens to no one new', function (): void {
+    $this->seed(RolePermissionSeeder::class);
+
+    $manager = catalogRole('MANAGER');
+    $inspector = catalogRole('TECHNICAL_SERVICES');
+
+    // The author never approves their own estimate, so the approver has to reach other people's claims.
+    expect($manager->hasPermissionTo('APPROVE_ESTIMATE'))->toBeTrue()
+        ->and($manager->hasPermissionTo('MANAGE_ALL_CLAIM'))->toBeTrue()
+        ->and($manager->hasPermissionTo('VIEW_ANY_ESTIMATE'))->toBeTrue()
+        ->and($manager->hasPermissionTo('EXPORT_ESTIMATE'))->toBeTrue()
+        ->and($manager->hasPermissionTo('DELETE_ESTIMATE'))->toBeFalse()
+        ->and($manager->hasPermissionTo('VIEW_ANY_CLAIM'))->toBeFalse()
+        ->and($inspector->hasPermissionTo('APPROVE_ESTIMATE'))->toBeFalse()
+        ->and($inspector->hasPermissionTo('MANAGE_ALL_CLAIM'))->toBeFalse()
+        ->and($inspector->hasPermissionTo('UPDATE_ESTIMATE'))->toBeTrue();
+});
+
+it('gives the invoices to ADMIN only, and again through the one-off to an existing install', function (): void {
+    $this->seed(RolePermissionSeeder::class);
+    $invoiceRights = array_values(array_filter(
+        array_map(static fn (Permission $permission): string => $permission->value, Permission::cases()),
+        static fn (string $name): bool => str_ends_with($name, '_INVOICE'),
+    ));
+
+    expect($invoiceRights)->toHaveCount(9)
+        ->and(catalogRole('ADMIN')->hasAllPermissions($invoiceRights))->toBeTrue()
+        ->and(catalogRole('SUPER_ADMIN')->hasAllPermissions($invoiceRights))->toBeTrue()
+        ->and(catalogRole('MANAGER')->hasAnyPermission($invoiceRights))->toBeFalse()
+        ->and(catalogRole('TECHNICAL_SERVICES')->hasAnyPermission($invoiceRights))->toBeFalse();
+
+    catalogRole('ADMIN')->revokePermissionTo($invoiceRights);
+    $this->seed(CatalogRoleGrantsSeeder::class);
+
+    expect(catalogRole('ADMIN')->hasAllPermissions($invoiceRights))->toBeTrue();
 });

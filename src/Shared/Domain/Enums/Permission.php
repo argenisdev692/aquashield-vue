@@ -338,6 +338,28 @@ enum Permission: string
     case ViewTaxIdTaxDocument = 'VIEW_TAX_ID_TAX_DOCUMENT';
     case SignTaxDocument = 'SIGN_TAX_DOCUMENT';
 
+    // The estimates of a claim. Which claim is reached is the claim's rule.
+    case ViewAnyEstimate = 'VIEW_ANY_ESTIMATE';
+    case ViewEstimate = 'VIEW_ESTIMATE';
+    case CreateEstimate = 'CREATE_ESTIMATE';
+    case UpdateEstimate = 'UPDATE_ESTIMATE';
+    case DeleteEstimate = 'DELETE_ESTIMATE';
+    case RestoreEstimate = 'RESTORE_ESTIMATE';
+    case BulkDeleteEstimate = 'BULK_DELETE_ESTIMATE';
+    case BulkRestoreEstimate = 'BULK_RESTORE_ESTIMATE';
+    case ExportEstimate = 'EXPORT_ESTIMATE';
+    // Approving or rejecting is apart from writing: the author does not sign off.
+    case ApproveEstimate = 'APPROVE_ESTIMATE';
+    // The invoices of a claim. Which claim is reached is the claim's rule.
+    case ViewAnyInvoice = 'VIEW_ANY_INVOICE';
+    case ViewInvoice = 'VIEW_INVOICE';
+    case CreateInvoice = 'CREATE_INVOICE';
+    case UpdateInvoice = 'UPDATE_INVOICE';
+    case DeleteInvoice = 'DELETE_INVOICE';
+    case RestoreInvoice = 'RESTORE_INVOICE';
+    case BulkDeleteInvoice = 'BULK_DELETE_INVOICE';
+    case BulkRestoreInvoice = 'BULK_RESTORE_INVOICE';
+    case ExportInvoice = 'EXPORT_INVOICE';
     // The scope sheet of a claim. Which claim is reached is the claim's rule.
     case ViewScopeSheet = 'VIEW_SCOPE_SHEET';
     case CreateScopeSheet = 'CREATE_SCOPE_SHEET';

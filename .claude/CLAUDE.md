@@ -32,16 +32,18 @@ Simple FLAT CRUD is generated: `npm run module:make` (`GUIDE/module-make.md`, `s
 
 ## Current state
 
-- `src/Modules/` has 29 modules (checked 2026-12-19): `Backups`, `Campaigns`, `LeadAppointment`,
+- `src/Modules/` has 31 modules (checked 2026-12-30): `Backups`, `Campaigns`, `LeadAppointment`,
   `Post` and `SocialMedia` are PROGRESSIVE; `AccessControl`, `ActivityLog`, `AllianceCompanies`,
   `Blog`, `CauseOfLosses`, `Claims`, `ClaimStatuses`, `CompanyData`, `ContactSupport`, `Customers`,
-  `DocumentTemplates`, `EmailData`, `EsxFiles`, `InsuranceCompanies`, `MortgageCompanies`,
+  `DocumentTemplates`, `EmailData`, `Estimates`, `EsxFiles`, `InsuranceCompanies`, `Invoices`, `MortgageCompanies`,
   `Portfolios`, `Products`, `PublicCompanies`, `ScopeSheets`, `ServiceCategories`, `TaxDocuments`,
   `TypeDamages`, `Users` and `Zones` are FLAT. Each has an `ARCHITECTURE.md` and tests.
 - `DocumentTemplates` and `TaxDocuments` (W-9) have Vue screens (`Modules/DocumentTemplates`, `Modules/TaxDocuments`), not yet checked in a browser.
 - `Customers` (customers and properties) has Vue screens (`Modules/Customers`), not yet checked in a browser.
 - `Claims` and its scope sheet have Vue screens (`Modules/Claims`, `Pages/Claims`), ported from the
-  React repo up to `b5d2495`, not yet checked in a browser.
+  React repo up to `0a9e6c3`, not yet checked in a browser.
+- `Estimates` and `Invoices` have Vue screens (`Modules/Estimates`, `Modules/Invoices` and their
+  `Pages`), ported from the React repo up to `0a9e6c3`, not yet checked in a browser.
 - `src/Shared/` holds ports, adapters and DTOs. `app/` is the framework shell.
 - `resources/js/` is Vue: shadcn-vue on Reka UI in `Components/ui`, table and form kits, Pinia
   Colada queries in `Modules/*/composables`, generated types in `generated/`. Not yet checked in a

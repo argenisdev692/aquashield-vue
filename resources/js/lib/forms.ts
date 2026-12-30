@@ -56,6 +56,8 @@ export interface ZodForm<T extends FormDataType<T>> {
     clearError: (field: FieldName<T>) => void;
     clearErrors: (fields: readonly string[]) => void;
     setField: <K extends FieldName<T>>(field: K, value: T[K]) => void;
+    /** Writes part of a list; only the messages of `changed` (`items.0.rate`) go. */
+    setFieldAt: <K extends FieldName<T>>(field: K, value: T[K], changed: readonly string[]) => void;
     setFields: (patch: Partial<T>) => void;
     submit: (action: () => void) => void;
 }
@@ -93,18 +95,20 @@ const firstMessage = (raw: unknown): string | undefined => {
 const isErrorBag = (value: unknown): value is Record<string, unknown> =>
     typeof value === 'object' && value !== null && !Array.isArray(value);
 
+/** Drops these exact keys; keeps identity if none was there. */
+const withoutKeys = (current: FormErrorMap, keys: readonly string[]): FormErrorMap =>
+    keys.some((key) => key in current)
+        ? Object.fromEntries(Object.entries(current).filter(([key]) => !keys.includes(key)))
+        : current;
+
 /** Drops the given fields and their dotted children; keeps identity if nothing matched. */
-const withoutFields = (current: FormErrorMap, fields: readonly string[]): FormErrorMap => {
-    const stale = Object.keys(current).filter((key) =>
-        fields.some((field) => key === field || key.startsWith(`${field}.`)),
+const withoutFields = (current: FormErrorMap, fields: readonly string[]): FormErrorMap =>
+    withoutKeys(
+        current,
+        Object.keys(current).filter((key) =>
+            fields.some((field) => key === field || key.startsWith(`${field}.`)),
+        ),
     );
-
-    if (stale.length === 0) {
-        return current;
-    }
-
-    return Object.fromEntries(Object.entries(current).filter(([key]) => !stale.includes(key)));
-};
 
 export function useZodForm<T extends FormDataType<T>>(options: UseZodFormOptions<T>): ZodForm<T> {
     const { schema, initial } = options;
@@ -251,6 +255,30 @@ export function useZodForm<T extends FormDataType<T>>(options: UseZodFormOptions
         clearError(field);
     };
 
+    /**
+     * A write to part of a list. `setField` drops every message under the field,
+     * which hides the errors of the rows that were not touched; this drops the
+     * list's own message and those of `changed` only.
+     */
+    const setFieldAt = <K extends FieldName<T>>(
+        field: K,
+        value: T[K],
+        changed: readonly string[],
+    ): void => {
+        Object.assign(form, { [field]: value });
+        clientErrors.value = withoutKeys(clientErrors.value, [field]);
+        nestedErrors.value = withoutKeys(nestedErrors.value, changed);
+
+        const stale = Object.keys(serverErrors()).filter(
+            (key) => key === field || changed.includes(key),
+        );
+
+        // Without arguments `clearErrors` would drop the whole bag.
+        if (stale.length > 0) {
+            form.clearErrors(...(stale as FormDataKeys<T>[]));
+        }
+    };
+
     /*
      * `submit` does not focus here: the `aria-invalid` attributes are not in the
      * DOM yet. `FormErrorSummary` or `useFocusFirstInvalid` focuses once the
@@ -283,6 +311,7 @@ export function useZodForm<T extends FormDataType<T>>(options: UseZodFormOptions
         clearError,
         clearErrors,
         setField,
+        setFieldAt,
         setFields,
         submit,
     };

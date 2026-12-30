@@ -662,7 +662,8 @@ describe('claim screen', () => {
 
         expect(heading('Claim #AQ-000123')).toBeTruthy();
         expect(heading('Claim progress')).toBeTruthy();
-        expect((button(/view estimate/i) as HTMLButtonElement).disabled).toBe(true);
+        // No estimate permission: no estimate action at all.
+        expect(all('button, a').filter((item) => /estimate/i.test(nameOf(item)))).toEqual([]);
         expect(wrapper.text()).not.toContain('$');
     });
 
@@ -681,14 +682,62 @@ describe('claim screen', () => {
         expect(all('img[alt="Damage 2"]').length).toBeGreaterThan(0);
     });
 
-    it('keeps View estimate disabled until there is an estimate', async () => {
+    it.each([
+        {
+            kind: 'estimate',
+            props: { estimateCount: 0, canCreateEstimate: true },
+            ready: { estimateReady: true },
+            hint: 'Register the scope sheet to generate the estimate.',
+        },
+        {
+            kind: 'invoice',
+            props: { invoiceCount: 0, canCreateInvoice: true },
+            ready: { invoiceReady: true },
+            hint: 'Approve an estimate to generate the invoice.',
+        },
+    ])('generates an $kind only once it may exist', async ({ kind, props, ready, hint }) => {
+        const wrapper = await show({ ...READER, ...props });
+        const blocked = button(`Generate ${kind}`) as HTMLButtonElement;
+
+        expect(blocked.disabled).toBe(true);
+        expect(text(document.getElementById(blocked.getAttribute('aria-describedby') ?? '')!)).toBe(
+            hint,
+        );
+
+        await wrapper.setProps(ready);
+
+        expect(named('a', `Generate ${kind}`).getAttribute('href')).toBe(
+            `/${kind}s/create?claim=claim-1`,
+        );
+    });
+
+    it('opens the one estimate, or the list when there are several', async () => {
+        const wrapper = await show({
+            ...READER,
+            latestEstimateUuid: 'estimate-1',
+            estimateCount: 1,
+        });
+
+        expect(named('a', 'View estimate').getAttribute('href')).toBe('/estimates/estimate-1');
+
+        await wrapper.setProps({ estimateCount: 2 });
+
+        expect(named('a', 'View estimates (2)').getAttribute('href')).toBe(
+            '/estimates?filter[claim]=claim-1',
+        );
+    });
+
+    it('says where the estimate and the invoice stand in the progress', async () => {
         const wrapper = await show(READER);
+        const stage = (name: string): string =>
+            text(all('ol li').find((item) => text(item).startsWith(name))!).slice(name.length);
 
-        expect((button(/view estimate/i) as HTMLButtonElement).disabled).toBe(true);
+        expect(stage('Estimate')).toBe('Not available');
 
-        await wrapper.setProps({ estimateUrl: '/estimates/1' });
+        await wrapper.setProps({ estimateCount: 2, estimateApproved: true, invoiceCount: 0 });
 
-        expect(named('a', 'View estimate').getAttribute('href')).toBe('/estimates/1');
+        expect(stage('Estimate')).toBe('Approved');
+        expect(stage('Invoice')).toBe('Pending');
     });
 
     it('keeps the focus on the claim when Restore takes its own button away', async () => {

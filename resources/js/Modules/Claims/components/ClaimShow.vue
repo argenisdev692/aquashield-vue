@@ -4,9 +4,10 @@
  * actions and the progress line. Money, activity and notes have their place
  * already and say "Coming soon" until the backend records them.
  */
-import { computed, shallowRef, useTemplateRef } from 'vue';
+import { computed, shallowRef, useId, useTemplateRef } from 'vue';
 import { Link } from '@inertiajs/vue3';
 import {
+    Calculator,
     Camera,
     Download,
     Droplet,
@@ -16,6 +17,7 @@ import {
     Mail,
     Pencil,
     Phone,
+    ReceiptText,
     RotateCcw,
     Ruler,
     ShieldCheck,
@@ -34,6 +36,8 @@ import { formatDateTime } from '@/lib/date';
 import { formatPhoneDisplay } from '@/lib/phone';
 import { useRecordActions } from '@/lib/record-actions';
 import { cn } from '@/lib/utils';
+import { estimateUrl } from '@/Modules/Estimates/definitions';
+import { invoiceUrl } from '@/Modules/Invoices/definitions';
 import { useClaimDocuments } from '../composables/useClaimDocuments';
 import {
     CLAIMS,
@@ -66,7 +70,16 @@ const {
     propertyPhotoUrl = null,
     scopeSheetPhotos = [],
     scopeSheetRegisteredAt = null,
-    estimateUrl = undefined,
+    estimateCount = null,
+    latestEstimateUuid = null,
+    estimateApproved = false,
+    canCreateEstimate = false,
+    estimateReady = false,
+    invoiceCount = null,
+    latestInvoiceUuid = null,
+    invoiceIssued = false,
+    canCreateInvoice = false,
+    invoiceReady = false,
 } = defineProps<{
     claim: ClaimDetail;
     canUpdate: boolean;
@@ -82,8 +95,22 @@ const {
     scopeSheetPhotos?: readonly string[];
     /** When its PDF was written; null before the sheet is registered. */
     scopeSheetRegisteredAt?: string | null;
-    /** Where the estimate opens. None until estimates exist. */
-    estimateUrl?: string;
+    /** How many estimates the claim has; null when this person may not list them. */
+    estimateCount?: number | null;
+    latestEstimateUuid?: string | null;
+    /** Whether one of them is approved. */
+    estimateApproved?: boolean;
+    canCreateEstimate?: boolean;
+    /** The scope sheet is registered, so an estimate may be created. */
+    estimateReady?: boolean;
+    /** How many invoices the claim has; null when this person may not list them. */
+    invoiceCount?: number | null;
+    latestInvoiceUuid?: string | null;
+    /** Whether one of them was sent or paid. */
+    invoiceIssued?: boolean;
+    canCreateInvoice?: boolean;
+    /** An estimate is approved, so it may be invoiced. */
+    invoiceReady?: boolean;
 }>();
 
 const MUTED = 'text-surface-600 dark:text-surface-300';
@@ -151,6 +178,26 @@ const roleName = (role: string | null): string =>
 const scopeSheetLink = computed(() =>
     canViewScopeSheet ? scopeSheetUrl(summary.value.uuid) : null,
 );
+const estimateHintId = useId();
+const invoiceHintId = useId();
+
+/** One record opens directly; several open the list of this claim. */
+const recordsLink = (
+    urlOf: (uuid?: string, tail?: string) => string,
+    count: number | null,
+    latest: string | null,
+): string | null => {
+    if (count === null || count === 0) {
+        return null;
+    }
+
+    return count === 1 && latest !== null
+        ? urlOf(latest)
+        : urlOf(undefined, `?filter[claim]=${summary.value.uuid}`);
+};
+const estimatesLink = computed(() => recordsLink(estimateUrl, estimateCount, latestEstimateUuid));
+const invoicesLink = computed(() => recordsLink(invoiceUrl, invoiceCount, latestInvoiceUuid));
+
 const others = computed(() => claim.signers.filter((signer) => !signer.is_claimant));
 const notes = computed(() =>
     [
@@ -383,21 +430,6 @@ const agreement = computed(() => ({
 
                     <ClaimSection :icon="Zap" title="Quick actions" fill>
                         <div class="flex flex-col gap-2">
-                            <Button v-if="estimateUrl" as-child>
-                                <a :href="estimateUrl">
-                                    <Eye class="size-4" aria-hidden="true" />
-                                    View estimate
-                                </a>
-                            </Button>
-                            <Button
-                                v-else
-                                type="button"
-                                disabled
-                                class="bg-surface-200 text-surface-600 dark:bg-surface-800 dark:text-surface-300 disabled:opacity-100"
-                            >
-                                <Eye class="size-4" aria-hidden="true" />
-                                View estimate (coming soon)
-                            </Button>
                             <Button
                                 v-if="scopeSheetLink"
                                 as-child
@@ -409,6 +441,82 @@ const agreement = computed(() => ({
                                     Scope sheet
                                 </Link>
                             </Button>
+                            <Button v-if="estimatesLink" as-child>
+                                <Link :href="estimatesLink">
+                                    <Eye class="size-4" aria-hidden="true" />
+                                    {{
+                                        estimateCount === 1
+                                            ? 'View estimate'
+                                            : `View estimates (${estimateCount})`
+                                    }}
+                                </Link>
+                            </Button>
+                            <Button
+                                v-if="canCreateEstimate && estimateReady"
+                                as-child
+                                :variant="estimatesLink === null ? 'default' : 'outline'"
+                                :class="estimatesLink === null ? undefined : OUTLINE_ACCENT"
+                            >
+                                <Link
+                                    :href="estimateUrl(undefined, `/create?claim=${summary.uuid}`)"
+                                >
+                                    <Calculator class="size-4" aria-hidden="true" />
+                                    {{
+                                        estimatesLink === null
+                                            ? 'Generate estimate'
+                                            : 'New estimate'
+                                    }}
+                                </Link>
+                            </Button>
+                            <div v-else-if="canCreateEstimate" class="flex flex-col gap-1">
+                                <Button
+                                    disabled
+                                    :aria-describedby="estimateHintId"
+                                    class="bg-surface-200 text-surface-600 dark:bg-surface-800 dark:text-surface-300 disabled:opacity-100"
+                                >
+                                    <Calculator class="size-4" aria-hidden="true" />
+                                    Generate estimate
+                                </Button>
+                                <p :id="estimateHintId" :class="['text-xs', MUTED]">
+                                    Register the scope sheet to generate the estimate.
+                                </p>
+                            </div>
+                            <Button v-if="invoicesLink" as-child>
+                                <Link :href="invoicesLink">
+                                    <Eye class="size-4" aria-hidden="true" />
+                                    {{
+                                        invoiceCount === 1
+                                            ? 'View invoice'
+                                            : `View invoices (${invoiceCount})`
+                                    }}
+                                </Link>
+                            </Button>
+                            <Button
+                                v-if="canCreateInvoice && invoiceReady"
+                                as-child
+                                :variant="invoicesLink === null ? 'default' : 'outline'"
+                                :class="invoicesLink === null ? undefined : OUTLINE_ACCENT"
+                            >
+                                <Link
+                                    :href="invoiceUrl(undefined, `/create?claim=${summary.uuid}`)"
+                                >
+                                    <ReceiptText class="size-4" aria-hidden="true" />
+                                    {{ invoicesLink === null ? 'Generate invoice' : 'New invoice' }}
+                                </Link>
+                            </Button>
+                            <div v-else-if="canCreateInvoice" class="flex flex-col gap-1">
+                                <Button
+                                    disabled
+                                    :aria-describedby="invoiceHintId"
+                                    class="bg-surface-200 text-surface-600 dark:bg-surface-800 dark:text-surface-300 disabled:opacity-100"
+                                >
+                                    <ReceiptText class="size-4" aria-hidden="true" />
+                                    Generate invoice
+                                </Button>
+                                <p :id="invoiceHintId" :class="['text-xs', MUTED]">
+                                    Approve an estimate to generate the invoice.
+                                </p>
+                            </div>
                             <AgreementAction
                                 v-bind="agreement"
                                 @download="documents.download('agreement')"
@@ -457,6 +565,10 @@ const agreement = computed(() => ({
                 <ClaimProgress
                     :agreement-ready="claim.agreement_ready"
                     :scope-sheet-registered-at="scopeSheetRegisteredAt"
+                    :estimate-count="estimateCount"
+                    :estimate-approved="estimateApproved"
+                    :invoice-count="invoiceCount"
+                    :invoice-issued="invoiceIssued"
                 />
             </TabsPanel>
 

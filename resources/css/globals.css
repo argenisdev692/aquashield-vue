@@ -142,7 +142,7 @@
     --color-aq-accent-deep: #0090b8;
 
     /* Theme-adaptive primary action. Light mode fills with the brand blue and
-       white text (5.6:1); dark mode fills with aqua and the void navy label
+       white text (5.8:1); dark mode fills with aqua and the void navy label
        (7.4:1). A single aqua fill in both themes is why the primary button
        looked frozen when the shell switched to light — the surface moved and
        the action did not. The bridge mirrors --color-aq-shell-line. */
@@ -263,7 +263,7 @@
     --aq-line: rgb(0 181 226 / 0.22);
     --aq-line-strong: rgb(0 181 226 / 0.4);
 
-    /* Primary action on a light ground: brand blue, white label (5.6:1). The
+    /* Primary action on a light ground: brand blue, white label (5.8:1). The
        hover rung darkens so the label stays legible while pressed. */
     --aq-action: #006ba1;
     --aq-action-hover: #005a87;
