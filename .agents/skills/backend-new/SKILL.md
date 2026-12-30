@@ -67,11 +67,14 @@ exist. Test behaviour. Never weaken a test to pass.
 
 ## 6. Verify
 
-- `npm run module:codegen` when a `Data` class, enum, model or controller changed; otherwise
-  `npm run module:done` (`docs/agent/gate.md`).
-- Separate failures you caused from baseline failures, with evidence.
+Test order: `.opencode/rules/rules.md`, "When tests run". No test before the change; only the module's
+tests while iterating.
+
 - Review the diff: no unrelated changes, secrets, debug code or dependency drift; authorization and
   migrations checked; no unjustified layer.
+- Last, one of these, once: `npm run module:codegen` when a `Data` class, enum, model or controller
+  changed (it includes `module:done`); otherwise `npm run module:done` (`docs/agent/gate.md`).
+- Update the "Last gate" record in `docs/agent/gate.md`.
 - Re-index changed symbols.
 
 ## 7. Report

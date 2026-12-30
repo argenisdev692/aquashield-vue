@@ -28,6 +28,7 @@ A first request ("go to X", "fix Y", "review Z") is an orientation request, not 
 - Retrieve by symbol. Read a whole file when you will edit it or the graph cannot address it
   (Blade, `routes/*.php`, config, `.md`, `.vue` templates).
 - Ask `search_graph` for names only (`fields`, `detail: "ids"`); check `has_more`.
+- After an edit, inspect `git diff` or the changed section instead of re-reading the whole file.
 - Wide exploration can go to the `codebase-memory-scout`, `codebase-memory` or
   `codebase-memory-auditor` subagents **when your tool allows subagents and the user has not
   restricted them**. Give the project, tier, scope and question.
@@ -35,6 +36,8 @@ A first request ("go to X", "fix Y", "review Z") is an orientation request, not 
 ## Reliability
 
 - Coverage is best-effort. Confirm a negative claim with `search_code` or grep.
+- Zero callers in the graph does not mean unused: Actions and Queries are injected by the container.
+  Search their call sites with `search_code` or grep.
 - Routes are runtime closures the indexer cannot resolve: read `routes/*.php`.
 - A Blade view is not evidence of a backend feature.
 - `parse_partial` on these is a parser limit, not a defect; never rewrite source to silence it:
@@ -53,4 +56,5 @@ Re-index when a symbol, route or `implements` was added, renamed or removed:
 and `check_index_coverage` on changed paths. Uncommitted edits are invisible to git-based change
 detection.
 
-Report the tier and the graph tools actually used. Never claim a call that was not made.
+Report the tier, the graph tools actually used, and which files were read directly and why. Never
+claim a call that was not made.

@@ -11,7 +11,7 @@ description: Audits a module or the whole backend against the architecture, secu
 
 **Read-only.** Do not edit, create or delete files, install dependencies, change schema, or run codegen
 or `module:done` (both rewrite files). Allowed: `composer analyse`, `composer pint:test`,
-`composer audit`, `php artisan test`.
+`composer audit`. Tests run only in §4, as the last step before the report.
 
 ## 0. Mandatory first step: codebase memory
 
@@ -56,12 +56,25 @@ concurrency · **MEDIUM** reliability, query inefficiency, architecture · **LOW
 
 Never invent findings, measurements or tool results. Preferences are not defects.
 
-## 4. Report
+## 4. Tests — last
+
+Run no test until the checklist and the findings are written. Then:
+
+- **Module target:** `php artisan config:clear`, then `npm run test:module -- {Module}`.
+- **Whole backend:** if the "Last gate" record in `docs/agent/gate.md` covers the current code, run
+  nothing and cite it. Otherwise `php artisan config:clear`, then
+  `php artisan test --parallel --compact`, once.
+
+A failing test is a finding: add it before reporting. Do not update the record; an audit does not run
+the gate.
+
+## 5. Report
 
 1. Summary and score.
 2. Checklist.
 3. Findings by severity.
 4. Action plan: security and integrity, performance, reliability, structure, optional.
-5. What is well done, and what was not verified (commands run, graph tools, docs consulted).
+5. What is well done, and what was not verified (commands run, tests run or record cited, graph
+   tools, docs consulted).
 
 End with: "Would you like me to apply the fixes phase by phase?"

@@ -43,6 +43,18 @@ npm run module:codegen   # also when a Data class, enum, model or controller cha
 - Steps and known environment traps (including the `Composer autoload works` timeout):
   `docs/agent/gate.md`.
 
+### When tests run
+
+- **Before the change: none.** No baseline run: the previous gate is the baseline
+  (`docs/agent/gate.md`, "Last gate").
+- **While working:** only the module touched. `php artisan config:clear`, then
+  `npm run test:module -- {Module}`. A cached config ignores `phpunit.xml` and can reach the shared
+  database.
+- **At the end:** the gate, once, after the last edit. Run it again only if something changed since.
+  Then update the "Last gate" record.
+- **A failure outside your diff:** rerun only that test and report it with its output. The gate still
+  has not passed.
+
 ## Exploring the code
 
 **Mandatory:** consult the codebase graph before reading, planning or editing code. If the tool is

@@ -22,7 +22,8 @@ unit tests, build and `composer gate`. `codegen:check` fails when a `Data` class
 regenerating `generated.d.ts`; the type check cannot see that drift.
 
 While iterating: `vendor/bin/pint --dirty` · `composer analyse` ·
-`npm run test:module -- Booking` · `npm run types:watch` · `npm run dev:async`.
+`npm run test:module -- {Module}` · `npm run types:watch` · `npm run dev:async`. When to run tests:
+`.opencode/rules/rules.md`, "When tests run".
 
 ## Reading output
 
@@ -62,7 +63,20 @@ While iterating: `vendor/bin/pint --dirty` · `composer analyse` ·
 `spatie/laravel-honeypot`, `resend/resend-laravel`, `laravel/socialite`,
 `propaganistas/laravel-phone`, `league/flysystem-aws-s3-v3`. Their rules are the vendor's docs.
 
-## Last recorded full run (2026-11-29, historical)
+## Last gate
 
-All steps green: 1170 Pest tests passed, PHPStan 0 errors. `phpunit.xml` sets `memory_limit=1G`.
-Re-run the gate; do not quote this as the current state.
+The baseline for the next task: read it instead of running the suite. Replace the `Last gate:` line
+after every gate run, pass or fail, and commit it with the work it verified. Format: date, base commit,
+command, result.
+
+Last gate: not recorded yet.
+
+The record **covers the current code** only when all of these hold:
+
+1. It says the gate passed.
+2. `git log -1 --format=%h -G"^Last gate:" -- docs/agent/gate.md` gives the commit that recorded it.
+3. `git diff --stat <commit> -- app src routes database config bootstrap resources tests composer.lock package-lock.json`
+   is empty, and `git status --short` lists no untracked file in those paths.
+
+Historical, not a baseline: on 2026-11-29 all steps were green (1170 Pest tests, PHPStan 0 errors).
+`phpunit.xml` sets `memory_limit=1G`.
