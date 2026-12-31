@@ -10,6 +10,9 @@ import CrudDialog from '@/Components/DataTable/CrudDialog.vue';
 import FormAlert from '@/Components/Forms/FormAlert.vue';
 import SortableList from '@/Components/Forms/SortableList.vue';
 import { isImageFile } from '@/Components/Forms/useFilePreviews';
+import ImageLightbox from '@/Components/ImageLightbox.vue';
+import ImagePreview from '@/Components/ImagePreview.vue';
+import { PHOTO_GRID } from '@/lib/photo-grid';
 import { cn } from '@/lib/utils';
 import type { ScopeSheetWrites } from '../composables/useScopeSheet';
 
@@ -28,8 +31,6 @@ const { name, photos, max, batch, url, writes, canEdit } = defineProps<{
     canEdit: boolean;
 }>();
 
-const PHOTO = 'aspect-4/3 w-full rounded-lg bg-surface-100 object-cover dark:bg-surface-800';
-
 const { busy: writing, failure: writeFailure } = writes;
 const inputId = useId();
 const order = shallowRef<readonly string[] | null>(null);
@@ -46,6 +47,10 @@ const items = computed(() => {
 
     return arranged.map((photo) => ({ id: photo.uuid, url: photo.url }));
 });
+const viewing = shallowRef<number | null>(null);
+const slides = computed(() =>
+    items.value.map((item, index) => ({ url: item.url, alt: `${name} ${index + 1}` })),
+);
 const remaining = computed(() => Math.max(0, max - photos.length));
 const busy = computed(() => writing.value !== null);
 const uploading = computed(() => writing.value === url);
@@ -112,9 +117,14 @@ const photoNumber = (id: string): number => items.value.findIndex((item) => item
         <p v-if="photos.length === 0" class="text-surface-600 dark:text-surface-300 text-sm">
             No photos.
         </p>
-        <ul v-else class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4" :aria-label="name">
+        <ul v-else :class="PHOTO_GRID" :aria-label="name">
             <li v-for="(photo, index) in photos" :key="photo.uuid">
-                <img :src="photo.url" :alt="`${name} ${index + 1}`" loading="lazy" :class="PHOTO" />
+                <ImagePreview
+                    :src="photo.url"
+                    :alt="`${name} ${index + 1}`"
+                    :view-label="`View ${name} photo ${index + 1}`"
+                    @view="viewing = index"
+                />
             </li>
         </ul>
     </template>
@@ -132,12 +142,12 @@ const photoNumber = (id: string): number => items.value.findIndex((item) => item
             @update:items="arrange"
         >
             <template #default="{ item, index }">
-                <img
+                <ImagePreview
                     :src="item.url"
                     :alt="`${name} ${index + 1}`"
-                    loading="lazy"
-                    draggable="false"
-                    :class="[PHOTO, 'select-none']"
+                    :view-label="`View ${name} photo ${index + 1}`"
+                    class="cursor-grab active:cursor-grabbing"
+                    @view="viewing = index"
                 />
             </template>
             <template #actions="{ item, index }">
@@ -212,4 +222,6 @@ const photoNumber = (id: string): number => items.value.findIndex((item) => item
             @confirm="remove"
         />
     </div>
+
+    <ImageLightbox v-model:index="viewing" :images="slides" :title="name" />
 </template>

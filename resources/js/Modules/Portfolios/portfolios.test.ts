@@ -360,6 +360,18 @@ describe('PortfolioGalleryManager', () => {
         expect(wrapper.get('img').classes()).not.toContain('object-cover');
     });
 
+    it('opens an image large without saving anything, and never drags from that button', async () => {
+        const wrapper = await render(PortfolioGalleryManager, { portfolioUuid: UUID, images });
+        const view = wrapper.get('button[aria-label="View image 2"]');
+
+        expect(view.attributes('data-sortable-controls')).toBeDefined();
+        await view.trigger('click');
+        await flushPromises();
+
+        expect(document.body.textContent).toContain('Image 2 of 3');
+        expect(put).not.toHaveBeenCalled();
+    });
+
     it('uploads the images the moment they are chosen', async () => {
         const wrapper = await render(PortfolioGalleryManager, { portfolioUuid: UUID, images });
         const input = wrapper.get('input[type="file"]').element;

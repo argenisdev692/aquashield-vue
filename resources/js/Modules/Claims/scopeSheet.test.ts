@@ -227,6 +227,17 @@ describe('scope sheet screen', () => {
         );
     });
 
+    it('opens a photo large', async () => {
+        await show();
+
+        await click(button('View Front of the house photo 1'));
+
+        expect(document.body.querySelector('[data-lightbox-stage] img')?.getAttribute('src')).toBe(
+            '/front.webp',
+        );
+        expect(routerDelete).not.toHaveBeenCalled();
+    });
+
     it('asks before removing a photo', async () => {
         await show();
 

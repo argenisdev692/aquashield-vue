@@ -5,6 +5,9 @@
  */
 import { computed, shallowRef, useId, useTemplateRef } from 'vue';
 import { ArrowLeft, ArrowRight, GripVertical, Image as ImageIcon, X } from '@lucide/vue';
+import ImageLightbox from '@/Components/ImageLightbox.vue';
+import ImagePreview from '@/Components/ImagePreview.vue';
+import { PHOTO_GRID } from '@/lib/photo-grid';
 import FieldShell from './FieldShell.vue';
 import { isImageFile, useFilePreviews } from './useFilePreviews';
 import { useSortableReorder } from './useSortableReorder';
@@ -34,6 +37,8 @@ const id = `${name.replace(/[^a-zA-Z0-9_-]/g, '-')}-${useId()}`;
 const previews = useFilePreviews(files);
 const previewList = useTemplateRef<HTMLElement>('previewList');
 const announcement = shallowRef('');
+const viewing = shallowRef<number | null>(null);
+const slides = computed(() => previews.value.map(({ url, file }) => ({ url, alt: file.name })));
 const full = computed(() => maxFiles !== undefined && files.value.length >= maxFiles);
 
 const signature = (file: File): string => `${file.name}|${file.size}|${file.lastModified}`;
@@ -133,23 +138,26 @@ const MOVE_CLASS =
             <ul
                 v-if="previews.length > 0"
                 ref="previewList"
-                class="flex flex-wrap gap-2"
+                :class="PHOTO_GRID"
                 :aria-label="`${label} images`"
             >
                 <li
                     v-for="(preview, index) in previews"
                     :key="preview.url"
                     data-sortable-item
-                    class="border-aq-shell-line bg-surface-100 dark:bg-surface-800 relative size-24 cursor-grab overflow-hidden rounded-lg border active:cursor-grabbing"
+                    class="border-aq-shell-line relative overflow-hidden rounded-lg border"
                 >
-                    <img
+                    <ImagePreview
                         :src="preview.url"
                         :alt="`Preview ${index + 1}`"
-                        draggable="false"
-                        class="size-full object-contain select-none"
+                        :view-label="`View ${preview.file.name}`"
+                        fit="contain"
+                        class="cursor-grab rounded-none active:cursor-grabbing"
+                        button-class="right-auto left-1.5"
+                        @view="viewing = index"
                     />
                     <GripVertical
-                        class="text-aq-ink pointer-events-none absolute top-1 left-1 size-4 drop-shadow-sm"
+                        class="text-aq-ink pointer-events-none absolute top-2 left-1/2 size-5 -translate-x-1/2 drop-shadow-sm"
                         aria-hidden="true"
                     />
                     <button
@@ -191,4 +199,6 @@ const MOVE_CLASS =
             <p class="sr-only" aria-live="polite">{{ announcement }}</p>
         </div>
     </FieldShell>
+
+    <ImageLightbox v-model:index="viewing" :images="slides" :title="label" />
 </template>

@@ -10,6 +10,7 @@
  */
 import { computed, nextTick, shallowRef, useId, useTemplateRef, type HTMLAttributes } from 'vue';
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, GripVertical } from '@lucide/vue';
+import { PHOTO_GRID } from '@/lib/photo-grid';
 import { cn } from '@/lib/utils';
 import { useSortableReorder } from './useSortableReorder';
 
@@ -102,13 +103,7 @@ const ICON_BUTTON =
         <ul
             ref="list"
             :aria-label="label"
-            :class="
-                grid
-                    ? 'grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5'
-                    : stack
-                      ? 'flex flex-col gap-4'
-                      : 'flex flex-col gap-2'
-            "
+            :class="grid ? PHOTO_GRID : stack ? 'flex flex-col gap-4' : 'flex flex-col gap-2'"
         >
             <li
                 v-for="(item, index) in items"

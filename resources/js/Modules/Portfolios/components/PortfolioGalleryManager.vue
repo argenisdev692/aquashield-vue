@@ -11,6 +11,8 @@ import CrudDialog from '@/Components/DataTable/CrudDialog.vue';
 import FormAlert from '@/Components/Forms/FormAlert.vue';
 import ImagesDropzone from '@/Components/Forms/ImagesDropzone.vue';
 import SortableList from '@/Components/Forms/SortableList.vue';
+import ImageLightbox from '@/Components/ImageLightbox.vue';
+import ImagePreview from '@/Components/ImagePreview.vue';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/Components/ui/card';
 import { Tag } from '@/Components/ui/tag';
 import { usePortfolioGallery, type GalleryItem } from '../composables/usePortfolioGallery';
@@ -41,6 +43,11 @@ const chosen = computed<File[]>({
         uploadError.value = gallery.upload(files) ?? undefined;
     },
 });
+
+const viewing = shallowRef<number | null>(null);
+const slides = computed(() =>
+    items.value.map((item, index) => ({ url: item.url, alt: `Gallery image ${index + 1}` })),
+);
 
 const position = (item: GalleryItem): number => items.value.indexOf(item) + 1;
 const itemLabel = (item: GalleryItem): string => `image ${position(item)}`;
@@ -88,19 +95,14 @@ const sizeHint = `JPEG, PNG or WebP, up to ${PORTFOLIO_MAX_IMAGE_MB} MB each.`;
                 @update:items="gallery.arrange"
             >
                 <template #default="{ item, index }">
-                    <div
-                        class="bg-surface-100 dark:bg-surface-800 relative aspect-4/3 cursor-grab overflow-hidden rounded-md active:cursor-grabbing"
+                    <ImagePreview
+                        :src="item.url"
+                        :alt="`Gallery image ${index + 1}`"
+                        :view-label="`View image ${index + 1}`"
+                        fit="contain"
+                        class="cursor-grab active:cursor-grabbing"
+                        @view="viewing = index"
                     >
-                        <img
-                            :src="item.url"
-                            :alt="`Gallery image ${index + 1}`"
-                            width="320"
-                            height="240"
-                            loading="lazy"
-                            decoding="async"
-                            draggable="false"
-                            class="size-full object-contain select-none"
-                        />
                         <Tag v-if="index === 0" class="bg-surface-0 absolute top-1.5 left-1.5">
                             Cover
                         </Tag>
@@ -110,7 +112,7 @@ const sizeHint = `JPEG, PNG or WebP, up to ${PORTFOLIO_MAX_IMAGE_MB} MB each.`;
                         >
                             {{ index + 1 }}
                         </span>
-                    </div>
+                    </ImagePreview>
                 </template>
                 <template #actions="{ item }">
                     <button
@@ -155,6 +157,8 @@ const sizeHint = `JPEG, PNG or WebP, up to ${PORTFOLIO_MAX_IMAGE_MB} MB each.`;
             </div>
         </CardContent>
     </Card>
+
+    <ImageLightbox v-model:index="viewing" :images="slides" title="Gallery" />
 
     <CrudDialog
         :open="pendingRemoval !== null"

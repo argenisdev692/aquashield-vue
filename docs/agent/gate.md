@@ -69,7 +69,7 @@ The baseline for the next task: read it instead of running the suite. Replace th
 after every gate run, pass or fail, and commit it with the work it verified. Format: date, base commit,
 command, result.
 
-Last gate: not recorded yet.
+Last gate: 2026-12-30, base 8d4979f (+ photo lightbox, uncommitted), `npm run module:done` with `NODE_ENV` unset: NOT passed. Vitest 977/977, build, doctor, PHPStan, Pint and audit green; Pest 3553 of 3562 with 1 error outside the diff (`EsxFileUploadTest`, `ZipArchive::close()` permission denied on Windows; alone it passes 18/18).
 
 The record **covers the current code** only when all of these hold:
 
