@@ -8,7 +8,6 @@ import { LogOut, Moon, Sun } from '@lucide/vue';
 import { useLogout } from '@/lib/auth';
 import type { Command } from '@/lib/commands';
 import {
-    DASHBOARD_PATH,
     DASHBOARD_SECTIONS,
     jumpToSection,
     sectionId,
@@ -17,7 +16,7 @@ import {
 } from '@/lib/navigation';
 import { useTheme } from '@/lib/theme';
 
-export function useAppCommands(currentPath: ComputedRef<string>): ComputedRef<Command[]> {
+export function useAppCommands(): ComputedRef<Command[]> {
     const page = usePage();
     const { isDark, toggleTheme } = useTheme();
     const logout = useLogout();
@@ -38,8 +37,9 @@ export function useAppCommands(currentPath: ComputedRef<string>): ComputedRef<Co
             run: () => router.visit(item.href),
         }));
 
+        // `/dashboard` is also the generic home, which has none of these sections.
         const sections: Command[] =
-            currentPath.value === DASHBOARD_PATH
+            page.component === 'Dashboard'
                 ? DASHBOARD_SECTIONS.map((item) => ({
                       id: `jump-${sectionId(item.href)}`,
                       group: 'On this page',

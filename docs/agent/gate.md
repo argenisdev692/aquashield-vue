@@ -69,7 +69,7 @@ The baseline for the next task: read it instead of running the suite. Replace th
 after every gate run, pass or fail, and commit it with the work it verified. Format: date, base commit,
 command, result.
 
-Last gate: 2026-12-31, base d7812ea (+ lightbox audit fixes and `composer update`, uncommitted), `npm run module:done` with `NODE_ENV` unset: passed (exit 0). Vitest 984/984, build, doctor, PHPStan 0 errors, Pint, `composer audit` with no advisories, Pest 3554 passed and 8 skipped of 3562.
+Last gate: 2026-12-31, base 3ebbc73 (+ generic dashboard home, uncommitted), `npm run module:codegen` with `NODE_ENV` unset: FAILED (exit 1). Codegen (no generated changes), Vitest, build, doctor, PHPStan 0 errors, Pint and `composer audit` passed; Pest 3555 passed, 1 failed of 3564: `W9ApiTest` "keeps a vendor file and its signature from an admin who cannot see numbers", DivisionByZeroError in dompdf `Cpdf::addSvgFromFile` (outside the diff; the W9ApiTest file passed 45/45 when rerun alone).
 
 The record **covers the current code** only when all of these hold:
 

@@ -122,14 +122,11 @@ describe('Dashboard', () => {
         expect(document.querySelector('[role="dialog"]')?.textContent).toContain('Schedule visit');
     });
 
-    it('explains an empty period and a role without any view', async () => {
+    it('explains an empty period', async () => {
         const empty = await render({
             columns: [{ status: 'new', label: 'New', total: 0, leads: [] }],
         });
         expect(empty.text()).toContain('No leads in this period');
-
-        const none = await render({ canViewLeads: false, canViewCalendar: false });
-        expect(none.text()).toContain('Pipeline unavailable');
     });
 
     it('has no structural accessibility violations', async () => {

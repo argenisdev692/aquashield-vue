@@ -1,8 +1,10 @@
 <script setup lang="ts">
 /**
  * The operations view: four period metrics, then the pipeline as board, table
- * or calendar. Columns and stats are server props; the calendar fetches the
- * visible month. Period and scope filters live in the URL.
+ * or calendar. The server renders it only for an account that may list leads or
+ * appointments; everyone else gets `Dashboard/Home`. Columns and stats are
+ * server props; the calendar fetches the visible month. Period and scope filters
+ * live in the URL.
  *
  * Each view mounts the first time it is opened and is then only hidden, so the
  * calendar keeps its month and the table its page. Hidden views fetch nothing.
@@ -24,7 +26,6 @@ import {
     endTableVisit,
     reloadCurrentPage,
 } from '@/lib/visits';
-import { usePasskeyPrompt } from '@/Modules/Auth/composables/usePasskeyPrompt';
 import LeadKanban from '@/Modules/LeadAppointment/components/LeadKanban.vue';
 import type { LeadFormOptions } from '@/Modules/LeadAppointment/components/LeadForm.vue';
 import { useAppointmentDetail } from '@/Modules/LeadAppointment/composables/useAppointmentDetail';
@@ -97,12 +98,6 @@ const props = defineProps<{
 const page = usePage();
 const { isDark } = useTheme();
 const invalidate = useLeadAppointmentInvalidator();
-const {
-    visible: promptVisible,
-    pending: promptPending,
-    error: promptError,
-    dismiss: dismissPrompt,
-} = usePasskeyPrompt();
 
 const initialView: DashboardView = props.canViewLeads ? 'kanban' : 'calendar';
 const view = shallowRef<DashboardView>(initialView);
@@ -260,7 +255,6 @@ const onScheduled = (): void => {
 const pipelineTotal = computed(() =>
     props.columns.reduce((total, column) => total + column.total, 0),
 );
-const hasAnyView = computed(() => props.canViewLeads || props.canViewCalendar);
 const canScheduleNow = computed(() => props.canScheduleAppointment && !scopePending.value);
 </script>
 
@@ -283,12 +277,7 @@ const canScheduleNow = computed(() => props.canScheduleAppointment && !scopePend
         </PageHeader>
 
         <div class="mt-6 flex flex-col gap-5">
-            <PasskeyPrompt
-                v-if="passkeyPrompt === true && promptVisible"
-                :pending="promptPending"
-                :error="promptError"
-                @dismiss="dismissPrompt"
-            />
+            <PasskeyPrompt v-if="passkeyPrompt === true" />
 
             <KpiRow
                 :stats="stats"
@@ -305,7 +294,6 @@ const canScheduleNow = computed(() => props.canScheduleAppointment && !scopePend
                 class="scroll-mt-24"
             >
                 <PipelineToolbar
-                    v-if="hasAnyView"
                     :view="view"
                     :can-view-leads="canViewLeads"
                     :can-view-calendar="canViewCalendar"
@@ -322,7 +310,7 @@ const canScheduleNow = computed(() => props.canScheduleAppointment && !scopePend
                 />
 
                 <div
-                    v-if="!hasAnyView || (view === 'kanban' && canViewLeads && pipelineTotal === 0)"
+                    v-if="view === 'kanban' && canViewLeads && pipelineTotal === 0"
                     class="border-aq-content-line flex flex-col items-center justify-center rounded-xl border border-dashed px-6 py-14 text-center"
                 >
                     <span
@@ -331,14 +319,10 @@ const canScheduleNow = computed(() => props.canScheduleAppointment && !scopePend
                         <KanbanSquare class="size-5" aria-hidden="true" />
                     </span>
                     <p class="text-surface-900 dark:text-surface-0 mt-3 text-sm font-semibold">
-                        {{ hasAnyView ? 'No leads in this period' : 'Pipeline unavailable' }}
+                        No leads in this period
                     </p>
                     <p class="text-surface-600 dark:text-surface-300 mt-1 max-w-sm text-sm">
-                        <template v-if="!hasAnyView">
-                            Your role does not include access to the lead pipeline or the
-                            appointment calendar.
-                        </template>
-                        <template v-else-if="canCreate">
+                        <template v-if="canCreate">
                             Adjust the period or filters, or create a lead to get started.
                         </template>
                         <template v-else>Adjust the period or filters to widen the view.</template>

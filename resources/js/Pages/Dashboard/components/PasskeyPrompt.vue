@@ -1,21 +1,22 @@
 <script setup lang="ts">
 /**
- * Nudge for a user without a passkey. A prompt, not a gate: forcing passkey
- * creation before access is what the FIDO guidance rejects.
+ * Nudge for a user without a passkey. Both dashboard screens mount it while the
+ * server says it is due; dismissing it hides it. A prompt, not a gate: forcing
+ * passkey creation before access is what the FIDO guidance rejects.
  */
 import { useId } from 'vue';
 import { Link } from '@inertiajs/vue3';
 import { ScanFace, X } from '@lucide/vue';
 import { Button } from '@/Components/ui/button';
+import { usePasskeyPrompt } from '@/Modules/Auth/composables/usePasskeyPrompt';
 
-defineProps<{ pending: boolean; error: string | null }>();
-const emit = defineEmits<{ dismiss: [] }>();
-
+const { visible, pending, error, dismiss } = usePasskeyPrompt();
 const titleId = useId();
 </script>
 
 <template>
     <aside
+        v-if="visible"
         :aria-labelledby="titleId"
         class="border-aq-content-line flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border bg-transparent px-3 py-2"
     >
@@ -58,7 +59,7 @@ const titleId = useId();
                 size="icon-xs"
                 :disabled="pending"
                 aria-label="Dismiss passkey suggestion"
-                @click="emit('dismiss')"
+                @click="dismiss"
             >
                 <X class="size-3.5" aria-hidden="true" />
             </Button>

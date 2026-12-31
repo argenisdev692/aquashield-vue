@@ -30,7 +30,7 @@ const paletteOpen = shallowRef(false);
 const navPanelId = useId();
 
 const currentPath = computed(() => page.url.split('?')[0] ?? '/');
-const commands = useAppCommands(currentPath);
+const commands = useAppCommands();
 
 const main = useTemplateRef<HTMLElement>('main');
 useRouteFocus(
