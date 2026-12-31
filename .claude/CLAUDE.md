@@ -12,6 +12,8 @@ Colada · TanStack Table v9 · TypeScript with `vue-tsc`.
 - **Commands:** run them yourself from the project root; do not ask the developer to paste output.
 - **Agent config:** edit only `.opencode/` and `AGENTS.md`, then `npm run syn`. `npm run syn:check`
   fails on drift.
+- **Commits:** finished work or an audit ends with a proposed commit message (Conventional Commits),
+  before any push — format in `.opencode/rules/rules.md`, "Commit message".
 
 ## Read before writing code
 
