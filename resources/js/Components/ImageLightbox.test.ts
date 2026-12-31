@@ -18,11 +18,11 @@ beforeEach(() => {
     document.body.innerHTML = '';
 });
 
-const show = async (index: number | null = 0) => {
+const show = async (index: number | null = 0, list = images) => {
     const wrapper = mount(ImageLightbox, {
         attachTo: document.body,
         props: {
-            images,
+            images: list,
             title: 'Kitchen',
             index,
             'onUpdate:index': (next: number | null) => void wrapper.setProps({ index: next }),
@@ -45,8 +45,10 @@ const click = async (name: string): Promise<void> => {
     await flushPromises();
 };
 
-const shown = (): string | null | undefined =>
-    dialog()?.querySelector('[data-lightbox-stage] img')?.getAttribute('src');
+const picture = (): HTMLImageElement | null | undefined =>
+    dialog()?.querySelector<HTMLImageElement>('[data-lightbox-stage] img');
+
+const shown = (): string | null | undefined => picture()?.getAttribute('src');
 
 describe('ImageLightbox', () => {
     it('shows nothing until a picture is chosen', async () => {
@@ -91,6 +93,76 @@ describe('ImageLightbox', () => {
         await flushPromises();
 
         expect(dialog()?.textContent).toContain('This image could not be loaded.');
+    });
+
+    it('ignores a picture that settles after the viewer has moved on', async () => {
+        await show();
+        const left = picture();
+        await press('ArrowRight');
+
+        left?.dispatchEvent(new Event('load'));
+        await flushPromises();
+        expect(dialog()?.querySelector('[data-lightbox-stage] svg')).not.toBeNull();
+
+        left?.dispatchEvent(new Event('error'));
+        await flushPromises();
+        expect(shown()).toBe('/photo-2.webp');
+    });
+
+    it('closes for good when its picture is removed', async () => {
+        const wrapper = await show(2);
+
+        await wrapper.setProps({ images: images.slice(0, 2) });
+        await flushPromises();
+        expect(wrapper.props('index')).toBeNull();
+
+        await wrapper.setProps({ images });
+        await flushPromises();
+        expect(dialog()).toBeNull();
+    });
+
+    it.each([
+        ['the first of several pictures', images],
+        ['a single picture', images.slice(0, 1)],
+    ])('starts on a control that works, with %s', async (_, list) => {
+        await show(0, list);
+
+        await vi.waitFor(() =>
+            expect(document.activeElement?.getAttribute('aria-label')).toBe('Zoom in'),
+        );
+    });
+
+    it('explains its keys where the focus starts', async () => {
+        await show();
+
+        const zoomIn = document.body.querySelector('button[aria-label="Zoom in"]');
+        const help = document.getElementById(zoomIn?.getAttribute('aria-describedby') ?? '');
+
+        expect(help?.textContent).toContain('plus or minus to zoom');
+    });
+
+    it('announces loading and zoom', async () => {
+        await show();
+        const status = (): string | undefined =>
+            dialog()?.querySelector('[role="status"]')?.textContent?.trim();
+
+        expect(status()).toBe('Loading image');
+
+        picture()?.dispatchEvent(new Event('load'));
+        await flushPromises();
+        expect(status()).toBe('Image fitted to the screen');
+
+        await press('+');
+        expect(status()).toBe('Zoom 150%');
+    });
+
+    it('holds the page still while it is open', async () => {
+        const wrapper = await show();
+
+        expect(document.body.style.overflow).toBe('hidden');
+
+        await wrapper.setProps({ index: null });
+        await vi.waitFor(() => expect(document.body.style.overflow).toBe(''));
     });
 
     it('closes on Escape', async () => {
