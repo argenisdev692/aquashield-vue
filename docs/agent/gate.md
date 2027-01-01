@@ -69,7 +69,7 @@ The baseline for the next task: read it instead of running the suite. Replace th
 after every gate run, pass or fail, and commit it with the work it verified. Format: date, base commit,
 command, result.
 
-Last gate: 2026-12-31, base 3ebbc73 (+ generic dashboard home, uncommitted), `npm run module:codegen` with `NODE_ENV` unset: FAILED (exit 1). Codegen (no generated changes), Vitest, build, doctor, PHPStan 0 errors, Pint and `composer audit` passed; Pest 3555 passed, 1 failed of 3564: `W9ApiTest` "keeps a vendor file and its signature from an admin who cannot see numbers", DivisionByZeroError in dompdf `Cpdf::addSvgFromFile` (outside the diff; the W9ApiTest file passed 45/45 when rerun alone).
+Last gate: 2027-01-01, base 4534dee (+ claim auto-numbering, required cell phone, sign-out confirmation in sidebar and palette, read-only claim number on edit; uncommitted), `npm run module:done` with `NODE_ENV` unset: PASSED (exit 0). Type check, lint, Vitest 994, build, doctor, PHPStan 0 errors, Pint, `composer audit`, Pest 3563 passed, 8 skipped of 3571. The run before it failed on one `ZipArchive::close()` "Permission denied" error in `DocumentTemplateTest`, outside the diff, which did not recur.
 
 The record **covers the current code** only when all of these hold:
 

@@ -225,6 +225,7 @@ const onClose = (): void => {
             <PhoneField
                 label="Cell phone"
                 name="cell_phone"
+                required
                 :disabled="saving"
                 :model-value="form.cell_phone"
                 :error="fieldError('cell_phone')"

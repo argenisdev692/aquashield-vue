@@ -1,5 +1,9 @@
 <script setup lang="ts">
-/** Step 4: the numbers, status, damage type and dates of the claim. */
+/**
+ * Step 4: policy, status, damage type and dates. Editing also shows the claim
+ * number, read-only, and the claim and work dates.
+ */
+import { computed } from 'vue';
 import { FileText } from '@lucide/vue';
 import DateField from '@/Components/Forms/DateField.vue';
 import SelectField from '@/Components/Forms/SelectField.vue';
@@ -16,6 +20,7 @@ const {
     damageTypes,
     canAssign,
     editing = false,
+    claimNumber = undefined,
     statusesLoading = false,
     damageTypesLoading = false,
 } = defineProps<{
@@ -24,6 +29,8 @@ const {
     damageTypes: Option[];
     canAssign: boolean;
     editing?: boolean;
+    /** Assigned by the server; shown, never typed or sent. */
+    claimNumber?: string;
     statusesLoading?: boolean;
     damageTypesLoading?: boolean;
 }>();
@@ -33,6 +40,9 @@ const DATES = [
     ['claim_date', 'Claim date'],
     ['work_date', 'Work date'],
 ] as const;
+
+// The server dates a new claim, and work is scheduled later.
+const dates = computed(() => (editing ? DATES : DATES.slice(0, 1)));
 </script>
 
 <template>
@@ -43,6 +53,13 @@ const DATES = [
     >
         <div class="grid gap-4 sm:grid-cols-2">
             <TextField
+                v-if="claimNumber"
+                name="claim_internal_id"
+                label="Claim number"
+                readonly
+                :model-value="claimNumber"
+            />
+            <TextField
                 name="policy_number"
                 label="Policy number"
                 maxlength="100"
@@ -51,15 +68,6 @@ const DATES = [
                 :disabled="form.disabled"
                 required
                 @update:model-value="(value) => form.setField('policy_number', value)"
-            />
-            <TextField
-                name="claim_number"
-                label="Insurer claim number"
-                maxlength="100"
-                :model-value="form.data.claim_number"
-                :error="form.errorFor('claim_number')"
-                :disabled="form.disabled"
-                @update:model-value="(value) => form.setField('claim_number', value)"
             />
             <SelectField
                 name="claim_status_uuid"
@@ -88,7 +96,7 @@ const DATES = [
                 "
             />
             <DateField
-                v-for="[field, label] in DATES"
+                v-for="[field, label] in dates"
                 :key="field"
                 :name="field"
                 :label="label"
@@ -97,17 +105,6 @@ const DATES = [
                 :disabled="form.disabled"
                 :max="field === 'date_of_loss' ? today() : undefined"
                 @update:model-value="(value) => form.setField(field, value ?? '')"
-            />
-            <TextField
-                name="claim_internal_id"
-                label="Claim number"
-                maxlength="100"
-                :model-value="form.data.claim_internal_id"
-                :error="form.errorFor('claim_internal_id')"
-                :disabled="form.disabled"
-                :hint="editing ? undefined : 'Leave empty to number it on submit (AQ-000123).'"
-                :required="editing"
-                @update:model-value="(value) => form.setField('claim_internal_id', value)"
             />
             <ClaimPicker
                 v-if="canAssign"

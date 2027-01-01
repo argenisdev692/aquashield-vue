@@ -5,7 +5,6 @@
 import { computed, type ComputedRef } from 'vue';
 import { router, usePage } from '@inertiajs/vue3';
 import { LogOut, Moon, Sun } from '@lucide/vue';
-import { useLogout } from '@/lib/auth';
 import type { Command } from '@/lib/commands';
 import {
     DASHBOARD_SECTIONS,
@@ -16,10 +15,10 @@ import {
 } from '@/lib/navigation';
 import { useTheme } from '@/lib/theme';
 
-export function useAppCommands(): ComputedRef<Command[]> {
+/** `askSignOut` opens the confirmation; the command never ends the session itself. */
+export function useAppCommands(askSignOut: () => void): ComputedRef<Command[]> {
     const page = usePage();
     const { isDark, toggleTheme } = useTheme();
-    const logout = useLogout();
 
     return computed(() => {
         const destinations: Command[] = [
@@ -67,7 +66,7 @@ export function useAppCommands(): ComputedRef<Command[]> {
                 label: 'Sign out',
                 icon: LogOut,
                 keywords: 'logout leave',
-                run: logout,
+                run: askSignOut,
             },
         ];
     });

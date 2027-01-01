@@ -6,8 +6,7 @@ import { Card, CardContent } from '@/Components/ui/card';
 import { Tag } from '@/Components/ui/tag';
 import ClaimIcon from './ClaimIcon.vue';
 
-const { number, status, damageType, customer, property } = defineProps<{
-    number: string;
+const { status, damageType, customer, property } = defineProps<{
     status: string;
     damageType: string;
     customer: string;
@@ -32,12 +31,6 @@ const facts = computed(() => [
                     <ClaimIcon :icon="FileText" class="size-6" />
                     Claim overview
                 </h2>
-                <div>
-                    <p class="text-surface-600 dark:text-surface-300 text-xs">Claim number</p>
-                    <p class="text-surface-900 dark:text-surface-0 text-xl font-bold wrap-anywhere">
-                        {{ number === '' ? 'Assigned on submit' : number }}
-                    </p>
-                </div>
                 <div>
                     <p class="text-surface-600 dark:text-surface-300 mb-1 text-xs">Status</p>
                     <Tag variant="warning" class="px-4 py-1 text-sm tracking-normal normal-case">

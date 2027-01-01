@@ -11,14 +11,12 @@ vi.mock('@inertiajs/vue3', () => ({
     usePage: () => page,
 }));
 
-vi.mock('@/lib/auth', () => ({ useLogout: () => () => undefined }));
-
 import { useAppCommands } from './useAppCommands';
 
 const sectionJumps = (component: string): string[] => {
     page.component = component;
 
-    const { result, unmount } = renderComposable(() => useAppCommands());
+    const { result, unmount } = renderComposable(() => useAppCommands(() => undefined));
     const ids = result.value.filter((command) => command.id.startsWith('jump-')).map((c) => c.id);
     unmount();
 
@@ -30,5 +28,15 @@ describe('useAppCommands', () => {
         expect(sectionJumps('Dashboard')).toEqual(['jump-kpis', 'jump-pipeline']);
         // Same URL, different screen: the generic home has no sections.
         expect(sectionJumps('Dashboard/Home')).toEqual([]);
+    });
+
+    it('asks before signing out instead of ending the session', () => {
+        const askSignOut = vi.fn<() => void>();
+        const { result, unmount } = renderComposable(() => useAppCommands(askSignOut));
+
+        result.value.find((command) => command.id === 'sign-out')?.run();
+        unmount();
+
+        expect(askSignOut).toHaveBeenCalledTimes(1);
     });
 });

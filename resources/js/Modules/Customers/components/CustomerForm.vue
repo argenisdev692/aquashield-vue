@@ -19,7 +19,12 @@ import {
 } from '@/lib/forms';
 import { formFailureHandlers } from '@/lib/inertia-errors';
 import { useNavigationGuard } from '@/lib/leave-guard';
-import { customerFormValues, customerSchema, type CustomerFormValues } from '../schemas/customer';
+import {
+    customerFormValues,
+    customerSchema,
+    newCustomerSchema,
+    type CustomerFormValues,
+} from '../schemas/customer';
 
 /* libphonenumber downloads with the field, not with the page shell. */
 const PhoneField = defineAsyncComponent({
@@ -41,7 +46,7 @@ const openedVersion = initial?.updated_at ?? null;
 
 const { form, errors, submit, submitAttempts, touch, setField } = useZodForm<CustomerFormValues>({
     initial: customerFormValues(initial),
-    schema: customerSchema,
+    schema: initial === undefined ? newCustomerSchema : customerSchema,
 });
 
 useUnsavedChangesWarning(() => form.isDirty);
@@ -143,7 +148,13 @@ const onSubmit = (): void => {
         <Card>
             <CardHeader>
                 <CardTitle>Contact</CardTitle>
-                <CardDescription>The email is required; phones are optional.</CardDescription>
+                <CardDescription>
+                    {{
+                        initial
+                            ? 'The email is required; phones are optional.'
+                            : 'The email and cell phone are required.'
+                    }}
+                </CardDescription>
             </CardHeader>
             <CardContent class="grid gap-5 sm:grid-cols-2">
                 <div class="sm:col-span-2">
@@ -164,6 +175,7 @@ const onSubmit = (): void => {
                 <PhoneField
                     label="Cell phone"
                     name="cell_phone"
+                    :required="!initial"
                     :model-value="form.cell_phone"
                     :error="errors.cell_phone"
                     @update:model-value="(value: string) => setField('cell_phone', value)"

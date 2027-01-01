@@ -20,6 +20,7 @@ import FlashToaster from '@/Components/FlashToaster.vue';
 import HeaderFeeds from '@/Components/HeaderFeeds.vue';
 import MotionToggle from '@/Components/MotionToggle.vue';
 import SessionIdleWarning from '@/Components/SessionIdleWarning.vue';
+import SignOutDialog from '@/Components/SignOutDialog.vue';
 import ThemeToggle from '@/Components/ThemeToggle.vue';
 import { useRouteFocus } from '@/lib/route-focus';
 import { useAppCommands } from './useAppCommands';
@@ -30,7 +31,10 @@ const paletteOpen = shallowRef(false);
 const navPanelId = useId();
 
 const currentPath = computed(() => page.url.split('?')[0] ?? '/');
-const commands = useAppCommands();
+const confirmingSignOut = shallowRef(false);
+const commands = useAppCommands(() => {
+    confirmingSignOut.value = true;
+});
 
 const main = useTemplateRef<HTMLElement>('main');
 useRouteFocus(
@@ -157,6 +161,7 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
         />
 
         <CommandPalette v-model:open="paletteOpen" :commands="commands" />
+        <SignOutDialog v-model:open="confirmingSignOut" />
         <CookieConsentBanner />
         <CursorOrb />
         <FlashToaster />

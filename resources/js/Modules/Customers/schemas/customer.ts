@@ -1,6 +1,7 @@
 /**
  * Client contract of the customer form. Mirrors
  * `Modules\Customers\Support\CustomerValidation`, which stays authoritative.
+ * A new customer also needs a cell phone; an update may leave it blank.
  */
 import { z } from 'zod';
 import { personNameSchema } from '@/lib/names';
@@ -22,8 +23,12 @@ export const customerSchema = z.object({
     occupation: bounded(120),
 });
 
+export const newCustomerSchema = customerSchema.extend({
+    cell_phone: phoneField().min(1, 'Enter a cell phone number.'),
+});
+
 /** What the property picker asks for; the full file is edited on the customer's own page. */
-export const quickCustomerSchema = customerSchema.pick({
+export const quickCustomerSchema = newCustomerSchema.pick({
     first_name: true,
     last_name: true,
     email: true,

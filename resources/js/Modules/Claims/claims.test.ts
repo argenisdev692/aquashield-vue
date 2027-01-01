@@ -400,6 +400,11 @@ describe('claim payloads', () => {
         expect(payload).not.toHaveProperty('property_uuid');
         expect(payload).not.toHaveProperty('mortgage_company_uuid');
         expect(payload).not.toHaveProperty('customer_role');
+        // The server numbers and dates a new claim; the insurer's number has no field.
+        expect(payload).not.toHaveProperty('claim_internal_id');
+        expect(payload).not.toHaveProperty('claim_number');
+        expect(payload).not.toHaveProperty('claim_date');
+        expect(payload).not.toHaveProperty('work_date');
     });
 
     it('updates only what changed and clears a removed company', () => {
@@ -417,6 +422,9 @@ describe('claim payloads', () => {
         expect(payload).not.toHaveProperty('customer_uuid');
         expect(payload).not.toHaveProperty('property_uuid');
         expect(payload).not.toHaveProperty('customer');
+        expect(payload).toMatchObject({ claim_date: null, work_date: null });
+        expect(payload).not.toHaveProperty('claim_internal_id');
+        expect(payload).not.toHaveProperty('claim_number');
     });
 
     it('sends a refused field back to the step that shows it', () => {
@@ -425,7 +433,8 @@ describe('claim payloads', () => {
         expect(stepOfField('customer_role')).toBe('property');
         expect(stepOfField('property.address')).toBe('property');
         expect(stepOfField('insurance_company.insurance_company_name')).toBe('companies');
-        expect(stepOfField('claim_internal_id')).toBe('details');
+        expect(stepOfField('claim_internal_id')).toBe('review');
+        expect(stepOfField('claim_date')).toBe('details');
         expect(stepOfField('cause_of_loss_uuids.0')).toBe('damage');
     });
 });
@@ -946,6 +955,13 @@ describe('claim dates, phones and edits', () => {
 
         expect(wrapper.text()).toContain('Mar 5, 2026');
         expect(wrapper.text()).toMatch(/\(713\) 555-0142/);
+    });
+
+    it('shows the claim number on edit as a read-only field', async () => {
+        await editForm();
+
+        expect(field('claim_internal_id').value).toBe('AQ-000123');
+        expect(field('claim_internal_id').readOnly).toBe(true);
     });
 
     it('does not offer a loss date in the future', async () => {

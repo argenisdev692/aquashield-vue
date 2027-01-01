@@ -128,6 +128,7 @@ const onSubmit = (): void => {
             :statuses-loading="statuses.loading"
             :damage-types-loading="damageTypes.loading"
             :can-assign="canAssign"
+            :claim-number="claim.summary.claim_internal_id"
             editing
         />
         <DamageFields :form="api" :causes="causeOptions" :loading="causes.loading" />
@@ -140,7 +141,7 @@ const onSubmit = (): void => {
         />
 
         <StickyFormBar
-            :summary="claim.summary.claim_internal_id"
+            :summary="claim.summary.customer?.label ?? claim.summary.property.label"
             :is-dirty="form.isDirty"
             :processing="form.processing"
             submit-label="Save changes"

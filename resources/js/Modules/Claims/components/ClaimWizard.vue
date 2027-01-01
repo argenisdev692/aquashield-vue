@@ -265,7 +265,6 @@ const propertyText = computed(() =>
                     />
                 </div>
                 <ClaimOverview
-                    :number="form.claim_internal_id"
                     :status="nameOf(statuses.options, form.claim_status_uuid)"
                     :damage-type="nameOf(damageTypes.options, form.type_damage_uuid)"
                     :customer="form.claimant?.label ?? ''"

@@ -2,14 +2,14 @@
 /**
  * The account block at the foot of the rail and the drawer. The avatar and name
  * open settings; sign out is its own button, apart from them and always visible,
- * so it needs no menu and works on touch.
+ * so it needs no menu and works on touch. It asks before ending the session.
  */
-import { computed } from 'vue';
+import { computed, ref, useTemplateRef } from 'vue';
 import { Link, usePage } from '@inertiajs/vue3';
 import { LogOut } from '@lucide/vue';
+import SignOutDialog from '@/Components/SignOutDialog.vue';
 import { Avatar, AvatarFallback, AvatarImage } from '@/Components/ui/avatar';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/Components/ui/tooltip';
-import { useLogout } from '@/lib/auth';
 import { isActivePath, SETTINGS_NAV } from '@/lib/navigation';
 import { cn } from '@/lib/utils';
 
@@ -17,7 +17,6 @@ const { collapsed = false } = defineProps<{ collapsed?: boolean }>();
 
 const page = usePage();
 const user = computed(() => page.props.user ?? null);
-const logout = useLogout();
 
 // The rail has no Settings row, so this block says when that page is open.
 const onSettings = computed(() => isActivePath(page.url.split('?')[0] ?? '', SETTINGS_NAV.href));
@@ -33,12 +32,8 @@ const initials = computed(
             .join('') || 'AS',
 );
 
-// The second click of a double click would post a second sign out.
-const signOut = (event: MouseEvent): void => {
-    if (event.detail <= 1) {
-        logout();
-    }
-};
+const confirming = ref(false);
+const signOutButton = useTemplateRef<HTMLButtonElement>('signOutButton');
 </script>
 
 <template>
@@ -96,15 +91,18 @@ const signOut = (event: MouseEvent): void => {
         <Tooltip>
             <TooltipTrigger as-child>
                 <button
+                    ref="signOutButton"
                     type="button"
                     aria-label="Sign out"
                     class="aq-rail-item text-surface-500 hover:text-surface-900 focus-visible:outline-aq-focus dark:text-surface-300 dark:hover:text-surface-0 grid size-9 shrink-0 place-items-center rounded-lg transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 motion-reduce:transition-none"
-                    @click="signOut"
+                    @click="confirming = true"
                 >
                     <LogOut class="size-4" aria-hidden="true" />
                 </button>
             </TooltipTrigger>
             <TooltipContent :side="collapsed ? 'right' : 'top'">Sign out</TooltipContent>
         </Tooltip>
+
+        <SignOutDialog v-model:open="confirming" :final-focus="() => signOutButton" />
     </div>
 </template>

@@ -359,7 +359,6 @@ const agreement = computed(() => ({
                                 <NotSet v-else />
                             </p>
                             <DetailLine label="Policy #" :value="summary.policy_number" />
-                            <DetailLine label="Claim #" :value="summary.claim_number" />
                             <DetailLine label="Adjuster" :value="claim.public_adjuster?.name" />
                         </div>
                     </ClaimSection>

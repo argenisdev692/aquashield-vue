@@ -100,7 +100,7 @@ import PropertyShow from '@/Pages/Properties/Show.vue';
 import { HttpRequestError } from '@/lib/http';
 import { INTERRUPTED_COPY } from '@/lib/inertia-errors';
 import { directionsHref, fullAddress, initials, mailtoHref, telHref } from './contact';
-import { customerFormValues, customerSchema } from './schemas/customer';
+import { customerFormValues, customerSchema, newCustomerSchema } from './schemas/customer';
 import {
     coordinateText,
     newPropertySchema,
@@ -626,6 +626,25 @@ describe('forms', () => {
         expect(wrapper.text()).toContain('Enter an email address.');
     });
 
+    it('does not post a new customer without a cell phone', async () => {
+        const wrapper = await render(CustomerCreate, {});
+
+        await wrapper.find('input[name="first_name"]').setValue('Ana');
+        await wrapper.find('input[name="last_name"]').setValue('Ruiz');
+        await wrapper.find('input[name="email"]').setValue('ana@example.com');
+        await wrapper.find('form').trigger('submit');
+        await flushPromises();
+
+        expect(post).not.toHaveBeenCalled();
+        expect(wrapper.text()).toContain('Enter a cell phone number.');
+
+        await wrapper.find('input[name="cell_phone"]').setValue('7135550001');
+        await wrapper.find('form').trigger('submit');
+        await flushPromises();
+
+        expect(post).toHaveBeenCalledWith('/customers', expect.anything());
+    });
+
     it('gives a new property three places and no way to add a fourth', async () => {
         const wrapper = await newProperty({ value: CUSTOMER, label: 'Maria Gomez' });
 
@@ -708,6 +727,7 @@ describe('customer picker', () => {
         await type('first_name', 'ana');
         await type('last_name', 'ruiz');
         await type('email', 'ana@example.com');
+        await type('cell_phone', '7135550004');
     };
 
     it('keeps the customers behind the select, however many there are', async () => {
@@ -764,7 +784,7 @@ describe('customer picker', () => {
                 first_name: 'Ana',
                 last_name: 'Ruiz',
                 email: 'ana@example.com',
-                cell_phone: '',
+                cell_phone: '+17135550004',
             },
         });
         expect(body().find('[data-field="customer"]').text()).toBe('Ana Ruiz');
@@ -826,6 +846,20 @@ describe('pure rules', () => {
 
         expect(customerSchema.safeParse(values).success).toBe(false);
         expect(customerSchema.safeParse({ ...values, email: 'ana@example.com' }).success).toBe(
+            true,
+        );
+    });
+
+    it('wants a cell phone for a new customer only', () => {
+        const values = {
+            ...customerFormValues(),
+            first_name: 'Ana',
+            last_name: 'Ruiz',
+            email: 'ana@example.com',
+        };
+
+        expect(newCustomerSchema.safeParse(values).success).toBe(false);
+        expect(newCustomerSchema.safeParse({ ...values, cell_phone: '+17135550001' }).success).toBe(
             true,
         );
     });

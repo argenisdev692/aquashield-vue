@@ -46550,13 +46550,6 @@
             "StoreClaimRequest": {
                 "type": "object",
                 "properties": {
-                    "claim_internal_id": {
-                        "type": [
-                            "string",
-                            "null"
-                        ],
-                        "maxLength": 100
-                    },
                     "policy_number": {
                         "type": "string",
                         "maxLength": 100
@@ -46581,20 +46574,6 @@
                         "format": "uuid"
                     },
                     "date_of_loss": {
-                        "type": [
-                            "string",
-                            "null"
-                        ],
-                        "format": "date"
-                    },
-                    "claim_date": {
-                        "type": [
-                            "string",
-                            "null"
-                        ],
-                        "format": "date"
-                    },
-                    "work_date": {
                         "type": [
                             "string",
                             "null"
@@ -47093,10 +47072,7 @@
                         "maxLength": 255
                     },
                     "cell_phone": {
-                        "type": [
-                            "string",
-                            "null"
-                        ],
+                        "type": "string",
                         "pattern": "^(?=(?:\\D*\\d){7})\\+?[0-9\\s().-]{7,20}$",
                         "maxLength": 20
                     },
@@ -47119,7 +47095,8 @@
                 "required": [
                     "first_name",
                     "last_name",
-                    "email"
+                    "email",
+                    "cell_phone"
                 ],
                 "title": "StoreCustomerRequest"
             },
@@ -48964,10 +48941,6 @@
             "UpdateClaimRequest": {
                 "type": "object",
                 "properties": {
-                    "claim_internal_id": {
-                        "type": "string",
-                        "maxLength": 100
-                    },
                     "policy_number": {
                         "type": "string",
                         "maxLength": 100
@@ -48992,20 +48965,6 @@
                         "format": "uuid"
                     },
                     "date_of_loss": {
-                        "type": [
-                            "string",
-                            "null"
-                        ],
-                        "format": "date"
-                    },
-                    "claim_date": {
-                        "type": [
-                            "string",
-                            "null"
-                        ],
-                        "format": "date"
-                    },
-                    "work_date": {
                         "type": [
                             "string",
                             "null"
@@ -49253,6 +49212,20 @@
                     },
                     "signers": {
                         "type": "string"
+                    },
+                    "claim_date": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date"
+                    },
+                    "work_date": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date"
                     },
                     "updated_at": {
                         "type": [
